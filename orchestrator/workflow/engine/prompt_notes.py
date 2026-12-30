@@ -2,25 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared prompt placeholders, foreground-run instructions, commit and report contracts, and review-item labels.
 
-The two placeholders, for an empty issue body and an empty thread, are spelled
-here once: the issue-context preamble (`prompt_context._issue_context`) reads
-them, and so do the prompts that quote the body or the thread outside it.
-Foreground instructions spell out the one-shot execution model and the AGY
-asynchronous-command contract (waiting within the current response via tools
-like `manage_task` while `RUNNING`). The developer report contract is spelled
-from the marker vocabulary its parser reads, so every developer prompt teaches
-exactly the outcomes `report_outcomes` accepts. Two notes ride in it and in the
-fresh-respawn report note alike. The report's scope -- the final change, its
-rationale, and unresolved risks, with no account of the verification run --
-narrows what a report says and nothing a developer runs. The content restriction
-is spelled from the receipt prefix `github.comments.carries_reserved_marker`
-refuses by substring, so the text a developer is warned off is the text a report
-record refuses, wherever in the report it sits. The two review-item labels are
-spelled here once, so the fix prompt names the heading and the opener the
-reviewer's prompt asked for. The task snapshot request, which only the
-implementing roads append (`completion_roads`), is spelled from the analytics
-attachment vocabulary its reader reads, as is the score request and its rubric
-(`_finding_assessments_note`), spelled here alone."""
+The developer report contract is spelled from the marker vocabulary its parser
+reads (`docs/workflow.md#developer-report-contract-in-developer-prompts`).
+The content restriction is spelled from the receipt prefix
+`github.comments.carries_reserved_marker` refuses by substring, so the text a
+developer is warned off is the text a report record refuses, wherever in the
+report it sits. The two review-item labels are spelled here once, so the fix
+prompt names the heading and the opener the reviewer's prompt asked for. Which
+prompts carry each note is in `docs/workflow.md`,
+whose section on each contract links the full list."""
 from __future__ import annotations
 
 from orchestrator.github import comments as _github_comments
@@ -55,10 +45,6 @@ _FOREGROUND_ONLY_NOTE = (
     "the command."
 )
 
-# The history this note sends an agent to read already carries the ` (#N)`
-# references publication appended to it, so "mirror the style" has to exclude
-# them explicitly: an agent copying one has only the issue number to reach for,
-# and the subject would land naming the issue and the pull request both.
 _COMMIT_STYLE_NOTE = (
     "Before committing, run `git log --oneline -20` to see how recent commit "
     "subjects are formatted, and write your subject in the SAME "
@@ -78,9 +64,7 @@ _COMMIT_STYLE_NOTE = (
     "`git commit -m \"<subject>\"` with a single `-m`."
 )
 
-# The reviewer verifies the head it reviews and the orchestrator publishes what
-# it declares, so a verification section in the report repeats that evidence at
-# length on the pull request. The note still names every check as owed: told
+# The note still names every check as owed: told
 # only to omit the account, a developer could read the omission as leave to
 # skip the run. A check still failing stays a risk the reviewer weighs.
 _REPORT_SCOPE_NOTE = (
@@ -93,10 +77,6 @@ _REPORT_SCOPE_NOTE = (
     "fails, or one you could not run, as an unresolved risk."
 )
 
-# A receipt is found by searching raw comment text, so Markdown that renders a
-# copied one inert -- a code span, a fence, a quotation -- still reads to that
-# search as the step it names, and a report carrying one is refused unpublished.
-# Prose is the one way to discuss a receipt that the refusal lets through.
 _REPORT_RECEIPT_NOTE = (
     "The report must not contain the literal text "
     f"`{_github_comments.RECEIPT_MARKER_PREFIX}` anywhere, including inside "
@@ -108,8 +88,8 @@ _REPORT_RECEIPT_NOTE = (
     "in prose instead of reproducing it."
 )
 
-# Every developer prompt carries this whole, resumes included: a resumed
-# session's transcript may predate the contract or hold another stage's prompt.
+# Carried whole by the resumes that may end on a report too, not only in a
+# first prompt (`docs/workflow.md#developer-report-contract-in-developer-prompts`).
 _DEVELOPER_REPORT_NOTE = (
     "Developer report: you write it, and the orchestrator publishes it. "
     "Whenever this task ends in finished work -- with a new commit or without "
@@ -251,11 +231,6 @@ _CONTINUE_RETRY_PROMPT = (
     "and re-runs the reviewer."
 )
 
-# The style note rides along for the same reason the report contract does, and
-# one more: a developer resume can rotate into a FRESH session, where the only
-# text ahead of this is the respawn preamble. That preamble teaches no subject
-# contract, so a retry asking a brand-new agent to COMMIT would otherwise reach
-# it with nothing said about what its subject may carry.
 _DEVELOPER_CONTINUE_RETRY_PROMPT = (
     f"{_CONTINUE_RETRY_PROMPT}\n\n{_COMMIT_STYLE_NOTE}\n\n"
     f"{_DEVELOPER_REPORT_NOTE}\n\n{_FOREGROUND_ONLY_NOTE}"

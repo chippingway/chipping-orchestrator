@@ -2,12 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared process-local state behind close observations and publication holds.
 
-Every registry is protected by the same lock. Settlement advances the owner
-generation and clears its observation, the cycle that observation was scoped
-to, the moment it was read at, and its receipt memo together; callers hold the
-lock so those changes remain atomic with their own gate decisions. Whether a
-latched close ends a given cycle is answered here too, under that lock
-(`_ends`), for every cancellation barrier and for the retirement window alike.
+Every registry is protected by the same lock, and the callers of `_settled` and
+`_ends` hold it, so what those change stays atomic with their own gate
+decisions.
 """
 from __future__ import annotations
 
@@ -16,16 +13,15 @@ import threading
 from orchestrator.scheduler import claim_notes as _claim_notes
 
 # Closes observed and not yet settled; the cycle a read of the record said each
-# one ends; a moment no later than the read that found each, where its reader
-# knew one; the cycle whose durable receipt each reading has put on the thread;
-# the owners a receipt is being posted for right now; how many readings of each
-# owner a pass has actually settled; the owners whose thread has been asked
-# about an inherited receipt, with the cycle it was asked for and the moment it
-# was asked at; the cycle a worker is retiring off each record right now; and
-# the moment this process last wrote a restarted cycle onto each. Module-level
-# and lock-guarded, like the running-process registry the agent runner keeps:
-# the writer is the polling thread and the readers are workers, so the record
-# has to outlive both.
+# one ends; the latest moment a reader gave its read of each, where one knew it
+# (`observations.observe_close`); the cycle whose durable receipt each reading
+# has posted or found on the thread; the owners a receipt is being posted for
+# right now; how many readings of each owner have been settled; the
+# owners whose thread has been asked about an inherited receipt, with the cycle
+# it was asked for and the moment it was asked at; the cycle a worker is
+# retiring off each record right now; how many publication holds stand on each;
+# the owners whose settlement those postponed; and the moment this process's last
+# write of a restarted cycle onto each ended, landed or not.
 _observed: set[tuple[str, int]] = set()
 _scopes: dict[tuple[str, int], int] = {}
 _since: dict[tuple[str, int], int] = {}
@@ -49,12 +45,7 @@ def _settled(key: tuple[str, int]) -> None:
     """Drop one latched reading with its scope, moment, and memo, and count the drop.
 
     They go together or the record contradicts itself, so this is the one
-    spelling of a settlement and every caller holds the lock across it. The
-    caller that postpones one holds it across the release that discharges it
-    too: released and settled apart, a poll latching in between would have its
-    fresh reading erased by a drop taken for the one before it, and the
-    generation would move twice for a single settlement -- which is exactly
-    how a receipt already on the thread stops suppressing the next post.
+    spelling of a settlement and every caller holds the lock across it.
     """
     _observed.discard(key)
     _scopes.pop(key, None)

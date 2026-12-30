@@ -2,16 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The cycle-retirement window a concurrent close observation must recognize.
 
-The held cycle id and the close noticed during retirement share the process
-observation lock. Leaving the window always drops its cycle marker and hands
-the retiring caller the close that its own remote write could not reread.
-Another poller on this host cannot read this process's registry, so the window
-is also noted on the issue's writer claim, which is what that poller asks when
-the claim refuses it.
-
-A restart this process writes is fenced as well (`restarting`): no claim note
-records a write of this process's own, so a barrier ties a close to the fresh
-cycle by its read moment only where it was read after that write."""
+A retirement takes the cycle identity off the record a write before the barrier
+that answers a close, and a restart puts a fresh one on it. Each window here
+keeps a close read around its write from being lost, or from ending the wrong
+cycle. The argument for the first is in `docs/state-machine.md#stage-handlers`
+("Closed-owner cleanup sweep") and for the second in
+`docs/architecture.md#process-model`.
+"""
 from __future__ import annotations
 
 import contextlib
@@ -28,8 +25,8 @@ class RetiringCycle:
 
     Mutable where `ReceiptClaim` is frozen, because the answer is not known
     when the window opens: `observed` is written as the window CLOSES, under
-    the lock that closes it, so what a caller reads afterwards is every close
-    latched while the cycle was still advertised and nothing latched after.
+    the lock that closes it, and says whether a close latched by then ends this
+    cycle.
 
     Built before the write it covers rather than by the `with` that holds it,
     so the answer outlives the block that decided it.
@@ -44,42 +41,16 @@ class RetiringCycle:
     def held(self):
         """Advertise this cycle for as long as the retirement write runs.
 
-        A retirement is the one write that takes a cycle identity OFF a
-        record, and everything that decides what a close is worth reads that
-        identity: a poll asks the record whether there is a cycle a close
-        would end, and the ending itself is entered from the mark a cycle
-        carries. So between that write and the barrier behind it the record
-        answers "nothing to end" about an issue whose worker is still holding
-        the reading -- and a poll that believed it would drop the observation
-        the worker is about to ask for.
-
-        Held across the write, so both orderings answer the same: a poll that
-        reads the record first sees the cycle, and one that reads it after
-        sees this. What is advertised is the cycle id, which is what makes the
-        observation DURABLE across the retirement -- the receipt a poll leaves
-        on the thread is scoped to a cycle, and a retired record has none to
-        scope it to.
-
         What the window OBSERVED is taken as it closes, under the same lock
-        that closes it. That is the whole of the handoff: a barrier the worker
-        takes before the exit leaves an interval -- however short -- in which
-        a poll can still latch a close and post a receipt against the cycle
-        this is advertising, and the worker would pass on having seen neither.
-        Deciding it at the exit leaves no such interval: every observation
-        made while the cycle was advertised is reported, and one made after it
-        finds a record with no cycle and no window to correlate against, so it
-        is dropped rather than written down. Reported, that is, where it ends
-        THIS cycle, as every cancellation barrier asks: a close scoped to a
-        cycle another poller on this host settled and restarted from is not
-        this retirement's to put back.
+        that closes it; what a barrier taken earlier would miss is in
+        `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What a
+        cleared split actually does"). A close that does not end THIS cycle is
+        not this retirement's to put back, and is not reported.
 
         A cycle id of zero is no cycle at all -- an umbrella the initial
         decomposer made retires nothing -- and advertising one would have a
         poll keep a reading against an identity nothing could ever correlate
         it to. Nothing is advertised and nothing is observed.
-
-        A worker holds one for one issue at a time, because the scheduler
-        admits no second worker for an issue one is already running.
 
         A poller in another process on this host reads none of that, so the
         cycle is noted on the writer claim this worker holds as well, where a
@@ -88,7 +59,8 @@ class RetiringCycle:
         cannot tell from outside is whether the close it read landed before
         this write or inside it, and a close kept over a cycle this hold went
         on to retire is reconciled under the claim afterwards, where one
-        dropped is lost. Nothing is noted where the repository id is not known.
+        dropped is lost. Nothing is noted where the repository id is not known, and
+        `claim_notes.note_retirement` says where else.
         """
         if not self.cycle_id:
             yield

@@ -4,47 +4,10 @@
 
 A rebase that returned cleanly has left a candidate in the checkout, and this
 is the workflow's road from that candidate to the issue's next stage. The git
-owner reads it (`git/base_sync/rewrite_facts.py`) -- the head the replay
-produced and the anchor it replaced, the tree, the checkout's status, the base
-it sits over, and where the remote has the branch -- and every decision about
-it is made here, in the order the auto rebase has always kept:
-
-- A head nobody can name parks for a human with the checkout reset onto the
-  anchor, and a rebase that moved nothing drops the attempt and leaves the
-  label as it is. Neither leaves a replay standing, so both come before the
-  replay is recorded.
-- The replay is recorded before the first step that can leave it standing,
-  and a checkout git names uncommitted paths in is reset, cleaned, and parked
-  rather than published.
-- The size gate and the transfer permit rule on the candidate before anything
-  is pushed (`stages/implementing/late_push.py`): they hold it, hand it to an
-  adjudication, or -- where the permit refuses -- measure it cumulatively like
-  any other candidate. A hold that handed the replay to an adjudication hands
-  the attempt over with it (`rewrite_takeover`), so the live generation owns
-  the replay and its next tick adjudicates it rather than meeting an anchor
-  the dispatcher holds it behind; every park the gate takes instead keeps the
-  attempt for the recovery its reply brings back. A reply to this refresh's
-  park that let the rebase start and only asked for the retry was already
-  recorded read by the anchor's own write (`base_rewrite`, `rewrite_replies`),
-  so the adjudication never meets it as guidance. The push they license is the
-  git owner's publication of exactly that candidate under its original lease
-  (`git/base_sync/rewrite_transport.py`), which reads the checkout and the
-  remote once more first; the gate asks whether the publication ended between
-  that reading and the push. A remote that reading finds already on the
-  candidate is proved there by a push leased to the candidate itself rather
-  than taken on the reading's word. The receipt, the debt it settles, the
-  exemption it rotates, and the proof of the checkout behind it stay the
-  gate's own, as for every other publication onto an open pull request.
-- A publication that sent nothing or did not land -- a moved checkout, base,
-  or remote, a rejected lease -- resets the checkout onto the anchor and parks
-  for a human. One that landed is handed to the one finish every landing gets
-  (`rewrite_finish`), which owns the report debt, the notice and the event, the
-  evidence the landed head is routed with, the route, and the attempt's
-  retirement.
-
-Run under the issue writer claim the base refresh (`base_refresh`) takes
-before the issue is read and holds through the route; the finish asks for none
-of its own.
+owners read, push, and prove it; what ends the attempt, what the size gate and
+the transfer permit are asked, and what a push that did not land comes to are
+decided here. The road, and the finish and the handoff it ends in, are in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -82,11 +45,15 @@ log = logging.getLogger("orchestrator.workflow")
 def publishes(context: _AutoRebaseContext, anchor: str) -> None:
     """Publish the candidate a clean rebase of `anchor` left in the checkout, and finish what landed.
 
-    A gate that held the candidate -- parked it, or handed it to an
-    adjudication -- owns the issue from there, so nothing is announced or
-    routed; its park's flags are written as the gate left them, and the
-    attempt is offered to the adjudication the hold may have left
-    (`rewrite_takeover`), whose proof is what tells that hold from a park.
+    A publication `late_push._publishes` holds does not reach the finish, even
+    where its push landed and the checkout proof behind it refused the handoff.
+    A write of the state as the hold left it is asked for and its answer not
+    checked, and the attempt is offered to the adjudication the hold may have
+    left (`rewrite_takeover`), whose proof is what tells that hold from every
+    other. One neither held nor landed takes the reset-and-park tail
+    (`git/base_sync/persistence._reset_clear_and_park`); one not held that the
+    remote is proved standing on already sent nothing and is handed to the
+    finish all the same.
     """
     candidate = _prepared(context, anchor)
     if not _gateable(context, candidate):
@@ -123,21 +90,14 @@ class CandidatePush:
 
     The git owner's publication of exactly `candidate`, leased to the anchor
     it replaced, in the two steps the gate asks its ending barrier between:
-    the checkout and the remote read again as the push will find them, then
-    the push. The gate was entered on that candidate and refuses a checkout it
-    cannot prove standing on it, so every answer it lets through names this
-    commit -- the one its receipt is settled for. The retry of a replay an
-    interrupted tick never published (`rewrite_retry`) pushes through the same
-    transport, and the settlement of a push one already landed
-    (`rewrite_landed`) proves it through it, so no two roads can come to
-    publish a candidate differently.
+    the refusals ahead of the push, then the push. The gate was entered on that
+    candidate and refuses a checkout it cannot prove standing on it, so every
+    answer it lets through names this commit -- the one its receipt is settled
+    for.
 
-    A remote that reading finds already on the candidate is sent nothing, and
-    it is not taken on that reading's word either: a foreign push can overtake
-    it before the settlement, so it is proved at the remote first, by a push
-    leased to the candidate itself that git answers only while the branch is
-    still there. `landing` is what the publication came to, None until it is
-    read for, and it is the record the finish is handed.
+    A remote read already on the candidate is proved there rather than taken on
+    that reading's word (`rewrite_transport._proves_the_landing`). `landing` is
+    what the publication came to, None until a refusal or the push answers.
     """
 
     candidate: _RewriteCandidate
@@ -149,7 +109,7 @@ class CandidatePush:
         _branch: str,
         _published: _late_publication._PublishedCandidate,
     ) -> bool:
-        """Read the checkout and the remote again; whether the candidate may be pushed or proved."""
+        """Whether the candidate may be pushed or proved, as `_refused_before_the_push` finds it."""
         self.landing = _rewrite_transport._refused_before_the_push(
             gate.spec, gate.worktree, self.candidate,
         )
@@ -173,9 +133,9 @@ class CandidatePush:
 def _prepared(context: _AutoRebaseContext, anchor: str) -> _RewriteCandidate:
     """Read the candidate the rebase of `anchor` left, for the attempt pinned before git ran.
 
-    The branch is resolved the way every push and recovery of this issue
-    resolves it, so the candidate names the branch the gate freezes its entry
-    on and the debt behind the landing names too.
+    The branch is the live resolver's, and the candidate carries it, so the gate
+    checks the pull request against, and the debt behind the landing names, the
+    branch it was read for.
     """
     attempt = _RewriteAttempt(anchor=anchor, pr_number=context.pr_number, stage=context.label)
     branch = _naming._resolve_branch_name(context.state, context.spec, context.issue.number)
@@ -183,12 +143,13 @@ def _prepared(context: _AutoRebaseContext, anchor: str) -> _RewriteCandidate:
 
 
 def _gateable(context: _AutoRebaseContext, candidate: _RewriteCandidate) -> bool:
-    """Whether `candidate` goes on to the gate; where not, the attempt is ended or parked here.
+    """Whether `candidate` goes on to the gate; where not, it has gone to the no-op's clear or to a park.
 
-    The replay is recorded between the two answers that end the whole attempt
-    and the first that can leave a rewritten branch behind. A checkout git
-    named uncommitted paths in is the dirty park whatever else the candidate
-    says, since those paths would ride the push; every other refusal is the
+    The replay is recorded once the two answers with no replay to name are past
+    (`git/base_sync/attempts._records_the_replay`). Past those two, a
+    checkout git named uncommitted paths in is the dirty park whatever else the
+    candidate says, since the reviewer would vote on a tree the pull request does
+    not have (`git/base_sync/guards.py`); every other refusal is the
     gate's to rule on first and the publication's to refuse after it.
     """
     anchor = candidate.original_head

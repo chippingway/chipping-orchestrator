@@ -3,8 +3,9 @@
 """Submit family and fanout work with capacity rules and publication claims.
 
 Family issues drain in order under active tracking. Fanout claims are
-released after execution or refused submission, and observed closes keep
-their capacity exemption and durable cleanup retry.
+released after execution or refused submission, and an observed close that fans
+out is submitted exempt from the caps. What the scheduler admits and refuses is
+in `docs/configuration.md#parallel-processing` ("Parallel processing").
 """
 from __future__ import annotations
 
@@ -27,9 +28,9 @@ from orchestrator.workflow.engine import (
 log = logging.getLogger("orchestrator.workflow")
 
 
-# Every isolated per-issue failure reports through one line so an operator
-# grepping a tick's log sees the same shape whether the direct driver
-# dispatched the issue on the caller's thread or the family bucket drained it.
+# One line, so an operator grepping a tick's log sees the same shape whether
+# the direct driver dispatched the issue on the caller's thread or the family
+# bucket drained it; a fan-out task's failure is the scheduler's to log.
 _PROCESSING_FAILED_LOG = "repo=%s issue=#%s processing failed"
 
 _FAMILY_BUCKET_ISSUE: int = 0
@@ -44,28 +45,18 @@ def _drain_scheduler_family_bucket(
     """Drain this tick's family-aware issues sequentially under one bucket.
 
     Runs as the single ``family=True`` scheduler submit per repo, so the
-    family slot is held for the whole drain: a concurrent tick mid-drain
-    cannot squeeze a second family worker past the gate and no two
-    family-aware handlers ever run at once. ``scheduler.track_active`` wraps
-    each iteration so ``is_active(repo, n)`` reports True for the issue
-    currently being processed inside the bucket -- the pre-tick base refresh
-    relies on that signal to avoid rebasing a worktree under a running agent;
-    without the per-iteration claim only the bucket's sentinel key would
-    appear in the in-flight set and a concurrent refresh would race the agent.
+    family slot is held for the whole drain and this process runs no two
+    family-aware handlers for the repo at once. ``scheduler.track_active``
+    wraps each iteration because the base refresh and a later submit skip an
+    issue by its own key, and the in-flight set would otherwise hold only the
+    bucket's sentinel.
 
-    ``track_active`` yields a ``claimed`` bool: when False the issue is
-    already in flight on another worker (e.g. a fanout submit accepted on a
-    previous tick before this issue was relabeled into the family bucket), so
-    the drain skips ``_process_issue`` for that iteration and the next polling
-    pass picks it up once the other worker exits -- two workers running the
-    same handler concurrently would race the worktree and pinned state.
-    Per-issue exception isolation lives inside the loop so one raising family
-    handler does not abort the rest of the bucket.
+    An iteration whose claim the scheduler refuses is skipped, its issue left to
+    a later polling pass, and the drain goes on. Per-issue exception isolation
+    lives inside the loop so one raising family handler does not abort the rest
+    of the bucket.
 
-    Each per-issue call mirrors the fanout path (``_fanout_task``): it takes
-    the issue's writer claim, mints a fresh ``GitHubClient`` via
-    ``gh._for_worker_thread()``, and refetches the Issue against it (PyGithub
-    is not documented thread-safe). The claim is taken inside the tracked
+    The issue's writer claim is taken inside the tracked
     iteration, so an issue another poller on this host holds costs that one
     iteration and the drain moves on to the next. Each carries the poll's
     reading, and a capacity-exempt bucket's admits it to a dependency walk alone.
@@ -119,12 +110,12 @@ def _submit_scheduler_family_bucket(
     if submitted:
         return
 
-    # The scheduler logs the precise skip reason (closed, family_slot_held,
-    # cap, ...) inside `submit`; this line gives the dispatch-layer context
-    # -- which issues were waiting on this bucket -- so an operator can
-    # correlate "umbrella not advancing" with a previous tick's bucket
-    # still in flight. A closed reading one of them carried is already
-    # latched by the partition, so the next polling pass finds it owed.
+    # Where a gate refused it, `submit` logs the precise skip reason, at debug for
+    # a previous tick's bucket still running (`duplicate_active`); this line
+    # gives the dispatch-layer context -- how many issues were waiting on this
+    # bucket -- so an operator can correlate "umbrella not advancing" with it.
+    # A closed reading one of them carried was handled by the partition, so
+    # one still owed is found by the next polling pass.
     log.info(
         "repo=%s family bucket (%d issues) not submitted this "
         "tick; next polling pass retries",
@@ -140,12 +131,9 @@ def _submit_scheduler_fanout_issues(
     per_repo_cap: int,
 ) -> None:
     for issue_number in partition.fanout_numbers:
-        # Held from here rather than from wherever the worker first reads
-        # something: the claim exists the moment this submit is admitted, and
-        # a poll meeting the issue between that and the handler is refused
-        # because a worker has it -- which is exactly when its own reading
-        # must not be dropped. Given back by the task, or below if the submit
-        # was refused and no task will run.
+        # Held from the submit rather than from the worker's first read, so a
+        # close polled in that gap is not dropped. Given back by the task, or
+        # below if the submit was refused and no task will run.
         _publication_holds.claim_publication(spec.slug, issue_number)
         submitted = scheduler.submit(SubmissionRequest(
             spec.slug,
@@ -154,12 +142,6 @@ def _submit_scheduler_fanout_issues(
                 gh, spec, issue_number, reading=partition.reading(issue_number),
             )),
             family=False,
-            # A closed issue's handler is a cheap terminal finalization with
-            # no agent spawn -- exempt it from the per-repo / global caps so
-            # a merged-PR or closed-question issue flips to `done` promptly
-            # instead of being starved behind active agent work under
-            # `parallel_limit=1` (mirrors the `_CAP_EXEMPT_FAMILY_LABELS`
-            # exemption for `blocked` / `umbrella`).
             cap_exempt=(issue_number in partition.fanout_closed),
             per_repo_cap=per_repo_cap,
         ))
@@ -172,13 +154,7 @@ def _submit_scheduler_fanout_issues(
 def _released_after(
     spec: _config_models.RepoSpec, issue_number: int, task: Callable[[], None],
 ) -> Callable[[], None]:
-    """The submitted task with the claim's own hold given back behind it.
-
-    The hold starts at the submit and has to outlive the queue, so the worker
-    is what ends it -- and it ends whichever way the task goes, since a pass
-    that raised is one that stopped holding the issue just as surely as one
-    that returned, and a task refused the issue's writer claim never held it.
-    """
+    """The submitted task with the claim's own hold given back behind it."""
     return functools.partial(_releases_the_claim, spec.slug, issue_number, task)
 
 
@@ -188,8 +164,7 @@ def _releases_the_claim(
     """Run one submitted task, and give the claim's hold back after it.
 
     Registered before the task runs rather than called after it, so a pass
-    that raises gives the hold back too: one that stopped holding the issue
-    did so whichever way it ended.
+    that raises gives the hold back too.
     """
     with contextlib.ExitStack() as given_back:
         given_back.callback(

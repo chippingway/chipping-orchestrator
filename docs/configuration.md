@@ -739,10 +739,11 @@ examples.
   [hold](state-machine/delivery-stages.md#the-agent-run-limit-hold-every-dispatch-ahead-of-every-handler), which
   steps aside only for work that has ended, and what lifts that park is one trusted
   [`/orchestrator add-agent-runs N`](../README.md#holding-and-unsticking-an-issue) on the thread, bounded per
-  command by `MAX_RUNS_PER_COMMAND` (50), which records `agent_run_allowance` = `used + N` on the issue and so takes
-  it off this setting for good. Each charge taken, spawn paid for, lifetime ended, and ceiling widened is an
-  `agent_run_budget` record on both observability sinks, carrying this setting beside the allowance in force
-  ([`observability/event-streams.md`](observability/event-streams.md#agent-run-budget-records-both-sinks)).
+  command by `MAX_RUNS_PER_COMMAND` (50), which writes `agent_run_allowance` = `used + N` on the issue and, once that
+  lands, takes it off this setting for good. Each charge, start, and lifetime park whose write is known to have landed,
+  and each grant made, is offered to both observability sinks as an `agent_run_budget` record, carrying this setting
+  beside the allowance held to or asked for; what a failing sink costs is in
+  [`observability/event-streams.md`](observability/event-streams.md#agent-run-budget-records-both-sinks).
 - `MAX_ADDED_LINES` — default `4000`. size ceiling a pull request may publish under, counted in the
   textual lines it **adds**: the frozen remote base commit against the exact committed
   candidate commit, across every path. It is applied to the first publication and to every dev fix pushed onto a
@@ -1010,9 +1011,9 @@ command ran names the reading that refused it instead. Output is redacted via `c
   tree would advertise the PR as ready for human merge with state the dev never committed.
 - `verify_head_changed` — Command exited 0, tree clean, but the command moved `HEAD` (e.g. ran `git commit` on its
   own). The subsequent squash + force-push would otherwise publish an unreviewed commit; the park comment surfaces the
-  before / after SHAs.
+  before / after SHAs the run could read.
 - `verify_tree_changed` — Command exited 0 and left `HEAD` on the tested commit, but its tree no longer read as the
-  tree recorded before the run; the park comment surfaces the before / after tree ids.
+  tree recorded before the run; the park comment surfaces the before / after tree ids the run could read.
 
 The final docs pass's own run on the docs commit it published parks on `workflow:documenting` under the same tokens,
 with its docs receipt left standing, and adds one of its own:
@@ -1090,12 +1091,14 @@ cap-exempt: it does not consume cap slots and runs on a dedicated executor pool.
 from being starved by ordinary implementation work; in particular a blocked parent waiting on its own children would
 otherwise deadlock those children for the only per-repo slot under the default `parallel_limit=1`. The family mutex
 still applies. A bucket containing `workflow:decomposing` (spawns the decomposer agent) or an unlabeled-pickup issue
-stays cap-counted. A CLOSED issue on `workflow:decomposing` / `workflow:umbrella` never joins the bucket: its handler
-is the cleanup sweep over a snapshot owner's obligation ledger rather than the stage its label names, so it fans out
-with its own `cap_exempt=True` submit and cannot be starved by whatever else the bucket holds. On the ticks
-`DEPENDENCY_POLL_EVERY_N_TICKS` skips, an open `workflow:blocked` / `workflow:umbrella` issue is dropped before the
-split, with the exceptions [the setting's entry](#cadence-and-budgets) names, so a bucket left with nothing else is not
-submitted and mints no worker client.
+stays cap-counted. A CLOSED issue the poll read on `workflow:decomposing` / `workflow:umbrella` / `workflow:blocked`
+never joins the bucket: its handler is the cleanup sweep over a snapshot owner's obligation ledger rather than the stage
+its label names, so it fans out with its own `cap_exempt=True` submit and cannot be starved by whatever else the bucket
+holds. A closed issue whose label the poll could not read does join it, and leaves it cap-counted, unless a close an
+earlier tick observed is still owed on that issue. On the ticks `DEPENDENCY_POLL_EVERY_N_TICKS` skips, an open
+`workflow:blocked` / `workflow:umbrella` issue is dropped before the split, with the exceptions
+[the setting's entry](#cadence-and-budgets) names, so a bucket left with nothing else is not submitted and
+mints no worker client.
 
 **Family vs fan-out labels:**
 

@@ -3,15 +3,11 @@
 """Frame a developer reply on its original lines for reports, notices, and observations.
 
 One pass locates the report markers and checks where an attachment header can be
-active. Fenced and indented attachment examples stay public. The public reply
-reserves task-snapshot v1 and finding-assessments v1, malformed or unasked,
-with analytics on or off, so neither reaches a report, its digest, or a notice.
-
-A reply this framing withholds nothing from is published as the backend read it
-and its outcome read by `report_markers`, whose grammar a reply with a withheld
-snapshot is held to on its original lines here: a marker line may render as code
-where it sits four columns in or behind a tab, or where `report_fences` finds a
-code fence may enclose it.
+active. A reply with a withheld snapshot has its outcome checked on this framing;
+how any other is read is `read_return`'s to say. What is withheld from the public
+reply, and when a marker line reads as code, are in
+`docs/workflow.md#developer-report-contract-in-developer-prompts` ("Developer
+report contract in developer prompts").
 """
 from __future__ import annotations
 
@@ -96,7 +92,7 @@ class ReplyFrame:
 
     @property
     def withheld(self) -> bool:
-        """Whether the public text leaves out a snapshot the original holds."""
+        """Whether the public text leaves out an attachment line the original holds."""
         return len(self.public_text) != len(self.attachment.message)
 
     @property
@@ -274,7 +270,7 @@ def _pairs_a_return(pieces: list[str], message: str, cursor: int) -> bool:
 
 
 def frame(message: str) -> ReplyFrame:
-    """Use Markdown fences for attachments and possible fences for report markers.
+    """Use Markdown fences for attachments, and those and possible fences for report markers.
 
     Attachments are located on the reply as kept, read as if no withheld header
     were written, nor the empty line a header's removal joins to a lone

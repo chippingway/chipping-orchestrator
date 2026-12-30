@@ -1,13 +1,17 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Keep poll and refetch close readings durable across processing and refused submissions.
+"""Keep poll and refetch close readings across processing and refused submissions.
 
-The shared observation registry retains a close until its cycle is settled.
+The shared observation registry retains a close until it is settled.
 Receipt recording is its stage owner's, and a refused worker
 submission leaves the obligation as the enumeration's own reconciliation left
-it, for the next poll. A close on an issue whose pinned record admission
-refuses is retained with nothing written for it, since that record says
-neither what a receipt would name nor that nothing is owed.
+it, save that a cleanup's receipt is tried again. A close on an issue whose
+pinned record admission refuses is retained with nothing written for it, since
+that record says neither what a receipt would name nor that nothing is owed.
+
+Why a reading is latched before anything can fail, and why its receipt is a
+comment, are in `docs/state-machine.md#stage-handlers` ("Closed-owner cleanup
+sweep").
 """
 from __future__ import annotations
 
@@ -32,11 +36,8 @@ from orchestrator.workflow.stages.decomposition import late_close_observation as
 log = logging.getLogger("orchestrator.workflow")
 
 
-# The three ways a cleanup observation goes unspent, said in the one line that
-# holds it, so an operator watching a closed owner sit still for a tick can
-# tell a worker holding the issue from a pass that reached it and broke, and
-# either from a pass that ran the whole ending, left it owed, and could not
-# get the issue back under a label a later tick would find it by.
+# Why a held observation went unspent, as `_said_deferred` logs it; the
+# reasons of a cleanup pass that ran are `cleanup_observation`'s.
 _HELD_BY_A_WORKER = "a worker is already running it"
 
 
@@ -46,20 +47,18 @@ def _recorded_at_poll(
     issue: Issue,
     read_at: int | None,
 ) -> bool:
-    """Latch this closed reading and get its durable half written.
+    """Latch this closed reading and try to get its durable half written.
 
     Latched FIRST, because the reading is the one thing this exists to keep
     and everything after it is a request that can fail. Dropped again only
-    where the record positively says there is nothing to end -- a closed issue
-    with no late cycle is owed a turn, not an observation, and carrying one
-    would send it through a cleanup pass it never earned. A record admission
-    refuses never says that, and is kept with nothing posted for it.
-    `read_at` is a moment no later than the read `issue` is, which the latch
-    keeps as a `fresh` reading; without one this is an owed reading retried,
-    which withdraws nothing.
+    where the record positively says there is nothing to end -- such an issue
+    is owed a turn, not an observation, and carrying one would send it through
+    a cleanup pass it never earned. A record admission refuses never says that,
+    and is kept with nothing posted for it. `read_at` is the moment the latch
+    is given, as a `fresh` reading; without one this is an owed reading
+    retried, which withdraws nothing.
 
-    Answers whether the reading was kept, so a caller that has to hold one
-    across the pass it is handing it to knows whether it is holding anything.
+    Answers whether the reading was kept.
     """
     issue_number = int(issue.number)
     observations.observe_close(spec.slug, issue_number, read_at, fresh=read_at is not None)
@@ -80,23 +79,10 @@ def _refetched_close(
 ):
     """Hold a close the REFETCH established and the enumeration could not.
 
-    An issue open when it was listed and closed by the time its pass refetches
-    it carries a reading nothing else in this process holds: no latch was
-    taken, because there was nothing to latch, and nothing was written down.
-    Every step behind the refetch can fail -- the pinned read the guard is
-    built on, the write that marks the cancellation -- and a human who reopens
-    the issue before the next poll takes the reading off the remote for good,
-    leaving the stage handler its label names to resume a cycle a close ended.
-
-    So it is taken here, where it first exists and before anything acts on it,
-    exactly as the enumeration takes its own: latched, written down from the
-    same object, and dropped again where the record says there is nothing to
-    end. What the pass then does with it is the ordinary thing -- the guard
-    reads the same close off the same object -- and what a pass that could not
-    finish leaves behind is the reading, held for the next tick.
-
-    A pass already carrying a closed reading holds nothing here: the poll's
-    own is the older of the two and is already latched and already written.
+    Taken before anything acts on it, as the enumeration takes its own, and
+    held across the pass where `_recorded_at_poll` kept it. A pass already
+    carrying a closed reading holds nothing here, the poll having taken that
+    one.
 
     The moment it is latched at is read after the refetch, which is sound
     only because the refetch was taken under this pass's claim: every other
@@ -122,11 +108,11 @@ def _refused_submit(
 ) -> None:
     """Hold whatever observation a refused fan-out submit was carrying, as the enumeration left it.
 
-    The enumeration reconciled each reading a moment before, and that stands:
-    the worker this refusal names may restart the cycle, so a reading revived
+    What the enumeration reconciled under the issue's claim just before stands:
+    a worker still running the issue may restart the cycle, so a reading revived
     or re-bound here could end a cycle started after it. Only a cleanup still
-    held -- maybe an owed close never yielded -- is written down again,
-    alongside that worker and with no moment.
+    held -- maybe an owed close never yielded -- has its receipt tried again,
+    where the claim is granted alongside any such worker, and with no moment.
     """
     if not observations.close_observed(spec.slug, issue_number):
         return
@@ -150,13 +136,12 @@ def _closed_reading(
 ):
     """Hold one closed issue's reading across the pass that would spend it.
 
-    Asked on the way out however the pass ends, because a pass can fail to
-    spend the reading without failing at all: the pinned read the guard is
-    built on answers a refusal of its own, so a tick that could not read the
-    record refuses the issue and marks nothing. What a pass that DID mark it
-    leaves behind is a record positively saying there is nothing to end,
-    which is exactly what drops the reading again. `read_at` is the moment
-    the reading was taken at, where its taker knew one.
+    Asked on the way out however the pass ends, since a pass that returned may
+    not have spent the reading (`docs/state-machine.md#stage-handlers`, the
+    closed-owner cleanup sweep). What a pass that DID mark it leaves behind is
+    a record positively saying there is nothing to end, which drops the reading
+    again. `read_at` is the moment the reading was taken at, where its taker
+    knew one.
     """
     try:
         yield
@@ -172,22 +157,9 @@ def _kept_closed_reading(
 ) -> None:
     """Hold a closed reading no pass acted on, unless the record says not to.
 
-    Latched FIRST and dropped again only where the record positively says
-    there is nothing to end. The order is the whole of it: the probe is a
-    request, and a request can fail -- so a reading conditioned on it would be
-    lost to that, and the reading is the one thing this path exists to keep. A
-    latch held over an issue with no cycle costs the next tick one cleanup
-    pass that settles it; a reading dropped costs the close itself.
-
-    The probe and the durable receipt are ONE read for the same reason. They
-    ask the same record about the same reading, and two reads of a record the
-    worker is writing can disagree: one saw a cycle and kept the observation
-    while the other saw the retirement behind it and left the thread saying
-    nothing, which leaves the reading in memory alone for a restart to take.
-    So the owner writes the receipt from the read that decides this, and
-    answers with what that read established -- latched `fresh`, since that
-    read decides the reading anew, and a drop postponed for it before may not
-    outlive a decision to keep it.
+    Latched before the record is asked, since that read can fail and a reading
+    dropped costs the close itself, and `fresh`, so a drop postponed before
+    does not outlive a decision to keep it.
     """
     observations.observe_close(spec.slug, issue_number, read_at, fresh=True)
     if not _late_close_observation._record_observed_close(gh, spec, issue_number):
@@ -202,31 +174,10 @@ def _deferred_cleanup(
     issue_number: int,
     reason: str,
 ) -> None:
-    """Latch a close no pass took, say why, and write it down once.
+    """Latch a close no pass settled, log why, and try to get its receipt written.
 
-    A cleanup submission is the only kind whose loss costs an OBSERVATION
-    rather than a turn: this poll saw the issue closed, and a human who
-    reopens it before the next pass takes that reading away. Two things can
-    cost one. The scheduler admits no second worker for an issue one is
-    already running, so a submit can be refused outright; and a pass that was
-    admitted can fail before it has marked anything.
-
-    Either way the reading is latched rather than discarded, and it is read
-    by both of the parties that could not otherwise have it. The next tick
-    routes the issue to the sweep on the strength of it -- whatever the issue
-    reads as by then -- and the run already holding the issue asks the same
-    latch before every step the remote keeps, so a close it could never see
-    for itself still ends its cycle where it stands.
-
-    The durable half is attempted by every pass that latches one and settled
-    by the first that lands it. A comment rather than a pinned write for the
-    reason the latch exists at all -- the pinned comment is written whole, so
-    writing it from here would drop whatever the worker holding the issue
-    recorded in between -- and retried rather than tried once, because a post
-    GitHub refuses leaves an observation with no durable half at all, which a
-    restart before the run reaches a barrier takes away for good. The owner
-    itself is what bounds the repeats: it writes nothing where the thread
-    already says this, and remembers the attempt that landed.
+    It hands back an owed reading, so it latches no moment and withdraws no
+    drop a publication hold postponed.
     """
     observations.observe_close(spec.slug, issue_number)
     _said_deferred(spec, issue_number, reason)

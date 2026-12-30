@@ -4,7 +4,7 @@
 
 A quoted line whose content opens a fence starts code in the quote, and every
 line after it set behind as many quote markers, through a run of the same
-character at least as long right behind them, is that code: never a paragraph
+character at least as long alone behind them, is that code: never a paragraph
 a later line could continue lazily. A line behind fewer markers ends the
 innermost quotes, and the fence with them, since code continues no block quote
 lazily.
@@ -58,7 +58,8 @@ class QuotedFences:
 
         `paragraph` says a paragraph in the line's quote runs into it, which
         a line indented four columns continues rather than opening code, and
-        which only an HTML block with an explicit end condition interrupts.
+        which every HTML block but the seventh kind interrupts
+        (`markdown_html_blocks.end_condition`).
         """
         inside = _behind_markers(line, column, self._depth)
         if inside is not None and (self._run or self._html_end is not None):
@@ -78,7 +79,7 @@ class QuotedFences:
         )
 
     def _read_inside(self, line: str, inside: int) -> None:
-        """Read a line of the open fence or raw HTML block, whose content starts at `inside`: does it end the block?"""
+        """Read a line of the open fence or raw HTML block, from its content at `inside`, closing the block it ends."""
         if self._run:
             closing = _CLOSING_RE.match(line, inside)
             if closing is not None and closing.group("run").startswith(self._run):

@@ -2,51 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one command that moves an issue off its spent agent-run ledger.
 
-The park beside this owner is the whole ending of an issue that has spent its
-lifetime: no clock returns a run, and every stage road below reads
-`awaiting_human` as something else. What is left is a human deciding this
-issue is worth more runs than it was allowed, and this is where that decision
-is written down.
-
-`/orchestrator add-agent-runs N` is that decision and nothing else. What the
-words have to be before any of them read as a request -- a line of their own,
-an exact positive count inside the bound -- is settled by
-`run_grant_request.py` and handed here as one record that already knows
-whether it buys anything. Everything else about the reading is decided here.
-It is read only while the park stands, because the park is the only thing it
-can lift: on a running issue it would be a ceiling nobody was held to, and on
-any other park it would answer a question it was not asked. And it is read
-only from a trusted author, because what it buys is agent time on somebody's
-word -- the same allowlist every other workflow-driving comment on a public
-thread goes through.
-
-What a valid command buys is an allowance of exactly `used + N` -- the runs
-already spent plus the ones just granted -- rather than a count added onto
-whatever the field said before. Written that way it says the same thing
-however often it is read: nothing spends a run while the park stands, so a
-tick that dies between the receipt and the write grants the same ceiling again
-on the next one rather than a second N on top of it.
-
-Everything else is refused rather than acted on, and refused the same way: the
-park stands, the ledger is left exactly where the request found it, and the
-thread is told what a request has to say. Both answers carry a marker scoped
-to the comment that asked, because a post and the write that consumes what it
-answers cannot be made one operation -- so the thread is read before either
-sentence is written again, exactly as every other receipt in this repository
-is. An untrusted account is answered with nothing at all: a reply is a comment
-somebody else's word paid for, and consuming the thread for one would spend
-the watermark a trusted operator's command is read against.
-
-Neither ending returns a run. What the ledger has spent is spent, and both
-counts stay where they were: this widens what an issue may spend, and there is
-nothing here that unspends anything.
-
-Only the ending that moves the ceiling reaches the shared `agent_run_budget`
-stream (`run_budget.py`), and only once the write that moves it has landed.
-That is the transition an operator is counting: how often a deployment's limit
-has to be bought past, and by how much. A refusal moved nothing, so it stays
-where it already is -- on the park's own audit stream, beside the phase that
-records the receipt it earned.
+`/orchestrator add-agent-runs N` is read here only while the park stands and
+only from a trusted author, once `run_grant_request.py` has settled what the
+words ask for. It sets what an issue may spend and returns no spent run. What a
+grant writes, what a refusal leaves, and which comments either consumes are in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -75,11 +35,7 @@ log = logging.getLogger("orchestrator.workflow")
 # Stamped on the answer one request earns, whichever answer it is, and scoped
 # to the comment that carried it. A second request is a second decision and
 # owes its own sentence, while an unscoped marker would read the first answer
-# as the answer to every request after it. Both are HTML comments, so they are
-# invisible in the rendered thread -- and both are what makes an answer
-# idempotent: the comment and the write that consumes the request it answers
-# cannot be made one operation, so the thread is read for the receipt before
-# it is written a second time.
+# as the answer to every request after it.
 _REFUSED_MARKER = (
     "<!--orchestrator-add-agent-runs-refused"
     ":issue={issue}:comment={comment}-->"
@@ -112,30 +68,13 @@ def _lifts_the_park(
 ) -> bool:
     """Whether a human has just bought this issue past its spent ledger.
 
-    True means the park is down, the grant is durable, and the tick may go on
-    to the stage its label names -- which is the point of answering here
-    rather than leaving the command for the next poll: the run a human paid
-    for is the one this issue was stopped for.
+    True means the grant has gone to the pinned writer with the park down, and
+    this hold no longer stops the tick.
 
-    False is every other reading, and the caller holds the tick on all of
-    them: no command on the thread, an untrusted one, a request this park
-    cannot act on (which earns its receipt on the way past), and a thread that
-    could not be read at all. Those last two are not symmetric with a grant --
-    a park held one poll too long is answered by the next read, while a grant
-    handed out on a thread nobody could read buys runs no human asked for.
-
-    The park is asked for again here rather than taken from the caller,
-    because it is the whole of what this command may touch: what it lifts is
-    an issue held on a spent ledger, and read anywhere else the same words
-    would clear a park waiting for something they do not say -- or hand a
-    running issue a ceiling nobody decided.
-
-    A park that still owes the thread its sentence is left alone. The hold
-    above says that sentence, and until it has, a command read here would be a
-    command written before the question was put. Saying it records the thread
-    read through our own comments and no further, so replies a refused resume
-    was handed stay unread under it -- and the consumption below leaves them
-    there rather than answering them with the command above.
+    False is every other reading: no such park standing, one that still owes
+    the thread its sentence, no command on the thread, an untrusted one, a
+    request this park cannot act on (which earns its receipt on the way past),
+    and a thread that could not be read at all.
     """
     unanswerable = (
         not _park_notices.stands(state, _run_limit_state.RUN_LIMIT_PARK)
@@ -174,38 +113,11 @@ def _grant_runs(
 ) -> None:
     """Buy this issue the runs one request asks for, and take its park down.
 
-    The allowance is written as the whole number this issue may spend rather
-    than as an increment onto the field, because that is what the ledger holds
-    and what makes a replayed grant harmless: the count spent has not moved
-    while the park stood, so the same command read twice writes the same
-    ceiling twice.
-
-    Said once per REQUEST rather than once per tick, for the reason the
-    refusal beside it is: the acknowledgement and the write that consumes the
-    command cannot be made one operation, so a tick that died between them
-    reads the same command again -- and the marker its own receipt carries is
-    what keeps that second reading from saying the same sentence twice.
-
-    An obligation is dropped on the way out. There is none to drop on a park
-    whose sentence was said, which is the only kind that reaches this -- but a
-    record left in a shape nothing can read is one the park it belonged to no
-    longer has, and the park is what is ending here.
-
-    The budget stream is told last, after the write that makes the wider
-    ceiling durable, and that order is what makes the record a transition. A
-    command re-read because a tick died between its receipt and its write is
-    a grant that never landed, so the reading it reports is the one that
-    finally did; a grant that landed takes its own park down, and nothing
-    reaches this owner again to report it twice.
-
-    Nothing gives a run back. What is spent stays spent, and the issue stops
-    on this same park the moment it reaches the ceiling this bought it.
-
-    What comes down is this park and nothing under it: the park the refused
-    launch was on is put back (`run_limit_state._restore_displaced`), so a
-    resume refused on a reply is resumed on that same reply from its own frozen
-    batch -- not quoted by an ordinary spawn that records nothing, or handed to
-    a reviewer on `validating` when it was written for the developer.
+    The allowance is written as `used + N`, the acknowledgement is said once per
+    request (`_said`), and the park the refused launch was on is put back
+    (`run_limit_state._restore_displaced`). A notice record nothing can read is
+    dropped with the park it belonged to. The budget stream is told last, after
+    the write that carries the new ceiling, and without asking whether it landed.
     """
     ledger = _run_ledger._read_ledger(state)
     allowance = ledger.used + request.added
@@ -237,17 +149,7 @@ def _refuse_request(
     request: _run_grant_request._Request,
     thread: list,
 ) -> None:
-    """Tell the thread what a request has to say, once, and stay parked.
-
-    Once per REQUEST rather than once per tick, by the same receipt the grant
-    beside this one writes: the marker is scoped to the comment that asked,
-    and the thread is read for it before the sentence is written again.
-
-    Nothing is charged and nothing is bought. The allowance and the runs spent
-    against it are exactly what they were, which is what the sentence tells a
-    human: this is a request that was not acted on, rather than a grant of
-    some other size.
-    """
+    """Tell the thread what a request has to say, once, and stay parked with both counts as they were."""
     log.info(
         "issue=#%d asked for more agent runs in a request this park cannot "
         "act on; leaving the ledger where it was and saying so",
@@ -274,15 +176,7 @@ def _said(
     """Write one answer to the thread, unless the thread already carries it.
 
     `said` is the marker that identifies this receipt and the body carrying
-    it. Both answers this owner writes go through here, because both are the
-    visible half of a step whose durable half is a separate write: a tick that
-    posts and then fails to record what it posted reads the same request again
-    on the next poll, and what stops it saying the same sentence twice is the
-    receipt already on the thread.
-
-    Both halves of "ours" are asked of that receipt -- the scoped marker and
-    the author -- since a marker is plain text anybody may paste, and read
-    from anybody it would silence the answer a human is owed.
+    it. Which comment counts as one is `github.comments.carries_own_marker`'s to say.
     """
     marker, body = said
     if carries_own_marker(
@@ -299,25 +193,17 @@ def _consumed(
     answered: tuple,
     phase: _run_limit_values.RunLimitPhase,
 ) -> None:
-    """Consume exactly what this tick read and answered, and record the tick.
+    """Consume what this tick may claim to have answered, and record the tick.
 
-    `answered` is the request and the read it came out of. The mark moves to
-    the last comment of that read, and then over the answer written under it
-    -- and no further. What it may never move over is a comment nobody here
-    has seen: the thread is read once, the receipt is written after that
-    read, and a human who commented in between would be marked answered by a
-    tick that never looked at their words. A watermark is how every stage
-    below decides what is still unread, so a comment swept under it is not
-    delayed, it is lost.
+    `answered` is the request and the read it came out of, and
+    `_answered_through` says how far the mark may move. It is ratcheted rather
+    than set, so a mark already past what this tick saw is left where it is.
 
-    It is ratcheted rather than set, so a mark already past what this tick saw
-    is left where it is.
-
-    The write is taken here rather than left to the caller, because both
-    endings leave the tick: one returns to a hold that dispatches nothing, and
-    the other to a stage handler that reads this issue's state back from the
-    pinned comment. A grant that is not durable by then is a park the next
-    read puts straight back.
+    The write is taken here rather than left to the caller, which has none for
+    it: a refusal returns to a hold that dispatches nothing, and a grant goes on
+    toward a stage handler, which reads this issue's state back from the pinned
+    comment. A grant that is not durable by then is a park that read puts
+    straight back.
     """
     consumed = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     through = _answered_through(gh, issue, state, *answered)
@@ -334,35 +220,21 @@ def _answered_through(
     request: _run_grant_request._Request,
     thread: list,
 ) -> int | None:
-    """The last comment this tick may claim to have answered.
+    """The last comment this tick may claim to have answered, or None with no mark to stay at.
 
-    The batch the request was read out of, extended over the receipts written
-    under it, and stopped by the first comment that is neither. Both halves
-    matter. Without the extension the answer just posted stays unread, and the
-    road a grant opens would find the orchestrator's own acknowledgement where
-    it looks for a human's words. Without the stop, a comment somebody wrote
-    between the read and the post -- the one window in which the thread can
-    grow under this owner -- would be marked answered by a tick that never
-    read it.
-
-    Unless the read BEGINS below a notice of ours. The bounded park leaves a
-    reply it could not walk past under its own notice, and that reply is no
-    answer to the park: it is the input a refused resume was handed and no
-    agent read. A watermark is one number, so the command above it cannot be
-    consumed without it: the walk starts at the mark instead, crosses our own
-    comments, and stops at that reply. The command is left unread with its
-    receipt on the thread, and every later reader cuts a bare one out.
-
-    Ours is settled by the id ledger the post itself records and, failing
-    that, by the marker every comment this orchestrator writes carries, since
-    a write that never landed leaves the id nowhere. Anything else stops the
-    walk, whoever wrote it: what is at stake is somebody's unread comment, and
-    a mark that stops one comment short costs a tick rather than a word. Both
-    reads leave out the pinned comment by its id alone, since a reply quoting
-    the state marker is somebody's unread comment too.
+    The batch the request was read out of, extended over our own comments written
+    under it, so the road a grant opens finds no answer of ours where it looks
+    for a human's words, and stopped by the first that is not ours: a mark that
+    stops one comment short costs a tick rather than somebody's unread word. A
+    read in which somebody else's comment comes before one of ours -- a reply
+    before the park's notice, a command before the receipt of an answer whose
+    write was lost -- is walked from the mark instead, which leaves the command
+    unread with its receipt on the thread. Both reads leave out the pinned
+    comment by its id alone, since a reply quoting the state marker is
+    somebody's unread comment too.
 
     A thread that cannot be re-read answers with the batch alone -- or with
-    nothing, where the batch begins below our notice. The receipt is then read
+    the mark, where the walk would have started there. The receipt is then read
     back as a fresh comment by a later tick, which is what its marker and the
     id ledger are there to settle -- and far cheaper than a mark past comments
     nobody has read.
@@ -398,6 +270,7 @@ def _answered_through(
 def _ours(posted, ours: tuple) -> bool:
     """Whether one comment is this orchestrator's, by ledger or by marker.
 
+    The marker answers where a write that never landed left the id nowhere.
     `ours` is the id ledger and the login this client posts under, read once
     by the caller for every comment it asks about.
     """

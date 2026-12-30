@@ -8,42 +8,23 @@ from datetime import timedelta
 from enum import StrEnum
 
 # The durable reason an exhausted budget parks under. It is a wire string on
-# live issues and the one thing that makes this park recognizable to the tick
-# after it: a park with no reason is one nothing can tell from any other
-# stage's, and the gate would go on re-deciding the same exhausted budget.
+# live issues.
 PARK_RETRY_CAP = "retry_cap"
 
-# The sentence the standing park has still to say out loud. Held beside the
-# flag, dropped only by a post that landed or by the park itself ending, and
-# spelled without the mention the delivery prefixes -- what is durable is what
-# the park has to explain, not how a thread was addressed.
+# The sentence the standing park has still to say out loud, spelled without
+# the mention the delivery prefixes.
 RETRY_CAP_NOTICE = "retry_cap_notice"
 
-# How many of the attempts a continuation bought are still unspent. Its
-# PRESENCE is what says this issue runs on grants rather than on the setting:
-# a human answered a park here, and what they answered it with is a count of
-# attempts, not a licence to read whatever `MAX_RETRIES_PER_DAY` happens to
-# say when the spawn is finally asked for. Stored as the count itself so it
-# survives every change to that setting in both directions -- widened, and
-# turned off. Written by the continuation, spent by the gate, dropped where
-# the rest of the budget is: the publication that moves the issue on.
-#
-# Its ABSENCE is the only thing that means "no grant" -- an issue nobody has
-# continued, or one the publication reset cleared back to null. Present, it
-# governs: a real count is read into the range a continuation can produce (a
-# bigger number a hand edit left buys the one attempt a continuation buys, a
-# negative buys nothing), and a value that is not a number at all proves no
-# attempt and so hands out none. Nothing a hand edit can leave here widens
-# what this issue may spend.
+# How many of the attempts a continuation bought are still unspent. Any value
+# but null is what says this issue runs on grants rather than on the setting
+# (`retry_ledger._granted_attempts`).
 RETRY_CAP_CONTINUED = "retry_cap_continued"
 
 # What one continuation buys. Spelled here because it is the bound the notice
 # quotes when the attempt is spent, as well as the number written down.
 _GRANTED_ATTEMPTS = 1
 
-# Which stage's fresh spawn ran out. The budget is shared, so the flag alone
-# cannot say what the human is being asked about, and the audit records below
-# would have no stage to report the park under once the label has moved on.
+# Which stage's spawn ran out, since the budget is shared between stages.
 RETRY_CAP_STAGE = "retry_cap_stage"
 
 _RETRY_CAP_EVENT = "retry_cap"
@@ -56,10 +37,8 @@ _WINDOW = timedelta(hours=24)
 class RetryCapPhase(StrEnum):
     """Which step of a retry-cap park one audit record describes.
 
-    The four are deliberately distinguishable. A delivery and a reconciliation
-    both end with the thread carrying the notice, but only one of them paid a
-    comment for it; a standing park and a continuation both follow an
-    exhausted budget, but only one of them lets an agent run again.
+    What each one records is in `docs/observability.md#audit-event-log-event_log_path`
+    ("Audit event log").
     """
 
     DELIVERED = "delivered"
@@ -70,14 +49,10 @@ class RetryCapPhase(StrEnum):
 
 @dataclass(frozen=True)
 class RetryDecision:
-    """What one stage's fresh spawn was told, and the accounting behind it.
+    """What one stage's spawn was told, and the accounting behind it.
 
-    Carried back rather than acted on here: the caller owns the park, the
-    write under it, and the sentence it explains. `cap` and `window_start` are
-    reported because the notice quotes both -- a human who is asked for manual
-    intervention is owed the numbers the refusal was made on. `cap` is the
-    bound that was actually in force, which is the configured one everywhere
-    but on an issue a continuation has already had to buy.
+    `cap` is the bound that was actually in force: what one continuation buys on
+    an issue that runs on a grant, and the configured cap everywhere else.
     """
 
     allowed: bool

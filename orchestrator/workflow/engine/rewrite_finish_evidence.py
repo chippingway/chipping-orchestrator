@@ -2,73 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The evidence a landed base rewrite's head is routed with, made durable before anything announces or routes it.
 
-The finish (`rewrite_finish`) asks this once the debt is measured and before
-it announces the landing, resets the round, relabels to `workflow:validating`,
-or retires the attempt (`settles`), for a head it routes: a head the base
-advanced past again is rebased once more, and the head that rebase lands is
-decided then. The decision is the evidence policy's
-(`rewrite_evidence.decides`); what it requires of the pinned comment is staged
-here and lands in one guarded commit (`rewrite_finish_writes.EVIDENCE`) before
-the finish goes on:
+`settles` lands what the evidence policy decides (`rewrite_evidence.decides`)
+in one guarded commit (`rewrite_finish_writes.EVIDENCE`): the current evidence
+the rewrite moved past invalidated, a fresh run or a carry recorded as the
+pending transaction, or a failed run's notice. A pending transaction is made
+current only by its settlement (`rewrite_finish_settlement`). A decision an
+earlier finish of the landing made durable is taken up, not made again.
 
-- Current evidence the rewrite moved past -- a changed full tree or
-  verification context -- is retired into history as INVALIDATED, whole, on
-  every route, so evidence of the replaced head never stands current beside
-  the rewritten one.
-- A FRESH run of the rewritten head, or a CARRIED decision, is recorded as the
-  evidence transaction's pending record (`verification_record_state`), with
-  the room its settlement and its later invalidation need, and its receipt is
-  put on the attempt in the same write (`rewrite_landing_records.records`), so
-  a recovery reading it before any mark knows it for this finish's own rather
-  than one another road recorded meanwhile. Its artifact is not
-  posted here: the finish's next step (`rewrite_finish_settlement`), with the
-  anchor still standing, proves the whole binding again over the settled
-  report, the applicable review subject, and the base, and publishes and
-  settles it through the reconciliation's own answer -- and only that
-  settlement makes it current. A result the comment cannot take is recorded
-  nowhere, and the head goes to the fresh reviewer instead.
-- A REVIEWER decision records nothing: the fresh reviewer is handed no current
-  evidence (`stages/validating/review_evidence.py`), so its prompt tells it to
-  run the verification itself (`review_evidence_prompts`). So does a MOVED
-  result, refused whatever it said, and a FAILED run -- whose notice, the
-  failing command, how it failed, and its output's tail, is recorded in the
-  same write and then put on the pull request once (`rewrite_finish_failures`)
-  before the route, so the failure stays actionable.
-
-The route is held instead -- nothing announced, relabelled, or retired, the
-attempt left standing for a later tick's recovery to finish -- for a decision
-short of a reading nobody could take, a base that moved after the head was
-counted against it among them (HELD), an invalidation the comment has no room
-for (HELD), an evidence write refused or never confirmed (REFUSED,
-UNCONFIRMED), and a failure notice whose publication nobody could confirm
-(HELD). Each of these stops a captured transaction's route only behind the
-last word, which still proves it again and abandons it where anything moved
-under it. The standing anchor holds every handler meanwhile, so no reviewer is
-handed the head.
-
-The finish that completes it -- the recovery of the push already landed --
-repeats nothing an earlier one made durable. One that died before its
-evidence write landed, before its commands ran or behind a run that
-completed, captured nothing, and the decision is taken afresh, running the
-commands again where the policy runs them. A failure notice it recorded is
-the decision itself, taken again with no second run and published only where
-the pull request does not carry it yet. A transaction it recorded for the
-landed head is a captured run or carry, never made again: proved again over
-what this finish reads (`rewrite_finish_captured`), it is routed exactly as
-recorded, or -- something it is bound to moved since, the base included --
-abandoned into history in its own write, with nothing run again and the
-fresh reviewer owing the evidence; and once abandoned it is still a run this
-landing captured, so the finish after one that stopped short of its route
-decides nothing afresh either. A head the base advanced past again is decided
-nothing for here: a transaction recorded for it is abandoned before the
-attempt retires (`rewrite_finish_captured.sets_aside`), since the next rebase
-replaces that head.
-
-Whether the current evidence has to be invalidated is asked as the write is
-staged, on every road, rather than taken from a decision read before its
-commands ran: the configuration can move while they run, or between a finish
-and the one that retries it, and either way an equal tree spares the
-evidence only under the context configured when it is written.
+What each decision requires of the comment, and what holds the route instead,
+is in `docs/state-machine.md#pinned-state` ("The verification-evidence
+transaction", under base-rewrite evidence, made durable and recovered).
 """
 from __future__ import annotations
 
@@ -103,23 +46,16 @@ def settles(finish: LandedFinish) -> FinishOutcome | None:
 
     Anything else is where the finish stops, with nothing routed and the
     attempt standing. A decision an earlier finish of this landing made
-    durable is taken again with nothing run, behind the invalidation the
+    durable is taken up with nothing run, behind the invalidation the
     current evidence is owed now: the failure notice it recorded published,
-    and the transaction it recorded proved again first -- routed as it was
-    captured, or abandoned where something moved under it
-    (`rewrite_finish_captured`). One it recorded and a later finish already
-    abandoned is still a run this landing captured: nothing is decided or
-    run afresh, and the fresh reviewer owes the evidence. This route ends
-    in the last word behind every request made for it
-    (`rewrite_finish_captured.stands_before_the_route`) whatever stopped it
-    -- an invalidation the comment has no room for, an evidence write refused
-    or never confirmed, a failure notice nobody could confirm: the captured
-    transaction is still proved again and, where anything moved under it,
-    abandoned or refused for good in a write of its own, so no stop leaves it
-    standing for a later route once what moved is back -- an evidence write
-    refused over a bound record it read moved hands that movement to the word
-    as its proof, so a record put back meanwhile is abandoned over all the
-    same. The stop is the outcome all the same.
+    the transaction it recorded proved again. With neither recorded, evidence
+    already settled or retired for the head leaves nothing to decide, and the
+    fresh reviewer owes it. Whichever of these it finds, this step ends in the
+    last word (`rewrite_finish_captured.stands_before_the_route`) unless it
+    stopped with no transaction recorded; one something moved under is put to
+    its abandonment behind a stop too. An evidence write refused over a bound record it read moved hands
+    that movement to the word as its proof (`rewrite_finish_writes._BOUND_MOVED`).
+    The stop is the outcome all the same.
     """
     failure = _failures.recorded(finish.state, finish.head)
     captured = _captured.recorded(finish)
@@ -160,13 +96,9 @@ def _decides(finish: LandedFinish) -> FinishOutcome | None:
 def _invalidates(finish: LandedFinish, staged: PinnedState) -> bool:
     """Stage the invalidation the current evidence is owed now on `staged`; False only where it has no room.
 
-    Owed is asked here, behind any commands the decision ran, rather than
-    taken from the decision, whose answer was read before them: a command or
-    a timeout configured otherwise while they ran moves the context the
-    current evidence was taken under, and an equal tree no longer spares it
-    (`rewrite_evidence.invalidates_current`). Through the settlement owner's
-    own retirement, which keeps the whole binding and measures the comment's
-    room; logged where that room is not there.
+    Owed is asked here, behind any commands the decision ran, rather than taken
+    from the decision, whose answer was read before them
+    (`rewrite_evidence.invalidates_current`).
     """
     if not _rewrite_evidence.invalidates_current(finish) or _settlement.retire_current_evidence(staged):
         return True
@@ -181,12 +113,9 @@ def _invalidates(finish: LandedFinish, staged: PinnedState) -> bool:
 def _records(finish: LandedFinish, decided: RewriteEvidence, staged: PinnedState) -> None:
     """Stage the transaction a fresh or carried result is recorded as, where the comment can take it.
 
-    Minted past every revision the issue spent and recorded through the
-    transaction's own owner, which measures the record, its settlement, and
-    the invalidation that settlement leaves room for -- with the attempt's
-    receipt of it beside it, which is what says, before any mark is down,
-    that the transaction is this finish's own (`rewrite_landing_records.records`).
-    One it refuses leaves `staged` as it was, and the fresh reviewer owes the
+    Staged with the attempt's receipt of it, which says, before any mark is
+    down, that the transaction is this finish's own. One the comment cannot
+    take leaves `staged` as it was, and the fresh reviewer owes the
     evidence.
     """
     licensed = _licensed(decided)

@@ -83,7 +83,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
   label_reading.py          canonical-only label lookup, the first canonical label as an issue's state, strict coercion
                             that refuses obsolete bare names, and the current workflow labels a write replaces
   transitions.py            the forward spine and declared interrupt sources, and the stage sets publication and
-                            base-refresh eligibility read
+                            the rewrite evidence read
   transition_guard.py       the same-label allowance and off/warn/enforce write guard, with strict rejection details and
                             the literal `orchestrator.state_machine` channel operators filter on
   engine/                   what every stage is driven by
@@ -105,8 +105,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     delivery_fields.py      the names a prompt's delivery is spelled in: the four input surfaces, input statuses,
                             refusal reasons, and the pinned watermark fields a settlement writes, two of them named
                             from `typed_values/pinned_keys.py`
-    delivery_records.py     the record of which inputs entered a developer prompt, each under its own surface and status
-                            (`PromptDeliverySnapshot`, `IssuePromptDelivery`), and the `apply_bounds` excerpt bound
+    delivery_records.py     the record of the inputs a developer prompt's settlement is decided on, each under its own
+                            surface and status (`PromptDeliverySnapshot`, `IssuePromptDelivery`), and the `apply_bounds`
+                            excerpt bound
     prompt_delivery.py      the classification of the raw inputs a caller hands it, the delivery snapshot built over
                             them, and `human_replies`, the same classification asked as a list question
     delivery_settlement.py  the conservative settlement of a delivery record: `consumed_pairs` derives the forward
@@ -192,7 +193,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     publication_holds.py    counted holds taken when a worker is admitted and nested around handler execution; only the
                             final release settles a deferred close
     content_hash.py         the user-content hash and its filters (pinned records, orchestrator output, bots, untrusted
-                            authors, whole-comment operator commands), `recorded_revision`, and `unbaselined`
+                            authors, three whole-comment operator commands), `recorded_revision`, and `unbaselined`
     drift.py                baseline persistence and comparison, and the dev resume a requirements edit earns
     drift_delivery.py       the prompt a requirements edit is answered with and the record of what it quoted, frozen
                             together off ONE read
@@ -494,7 +495,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             park stands, bot-authored reconciliation and its watermark repair, delivery, and the held
                             replay
     retry_values.py         daily-retry decisions, notice phases, pinned keys, and the bounded continuation and
-                            rolling-window constants
+                            fixed-window constants
     retry_ledger.py         daily slot consumption, window expiry, and the remaining granted attempt; a standing
                             retry-cap park refuses even when time or configuration would otherwise reopen the budget
     retry_park_state.py     the durable retry-cap park, its recorded stage, and the exact notice still owed to the
@@ -505,18 +506,19 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     retry_hold.py           the hold a standing retry-cap park takes: the owed notice asked before the thread is read,
                             then the trusted command, the grant, and the refusal recorded, on each stage's answers;
                             the guard a stage wraps its own thread read in, holding the park when that read fails
-    run_budget_models.py    the four durable budget-event phases, refusal vocabulary, and the logical launch identity
+    run_budget_models.py    the four budget-event phases, refusal vocabulary, and the logical launch identity
                             used to correlate a charge
     run_budget_fields.py    the complete ledger payload, explicit unlimited remainder, reservation id combining a
-                            bounded fingerprint and used count, and guarded stage lookup for a durable extension
-    run_budget.py           budget events emitted only after the transition is durable; audit and analytics writes are
-                            guarded independently so either may fail without costing the other or the tick
+                            bounded fingerprint and used count, and guarded stage lookup for an extension
+    run_budget.py           budget events its callers emit behind the write each describes, an extension whether or not
+                            that write is known to have landed; audit and analytics writes are guarded
+                            independently so either may fail without costing the other or the tick
     run_charge_state.py     the issue and caller-state context of a launch charge, its fresh pinned reads and guarded
                             durable writes, and the launch owed once (`OwedLaunch`)
     run_circuit.py          the ordered reserved and started writes before the sole process invocation; each durable
                             step emits its budget event, and exhaustion parks on the same reading
     run_grant.py            the one command that answers the spent-ledger park below: a trusted `/orchestrator
-                            add-agent-runs N`, which persists an allowance of exactly `used + N`
+                            add-agent-runs N`, which writes an allowance of exactly `used + N`
     run_grant_request.py    what a `/orchestrator add-agent-runs N` comment has to say before the owner above acts on
                             it: a whole line of its own with a positive count no larger than `MAX_RUNS_PER_COMMAND`
     run_ledger_models.py    immutable allowance, used-count, and reservation snapshots; the reserved/started vocabulary

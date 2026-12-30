@@ -8,10 +8,10 @@ far is nothing but link reference definitions: Markdown takes those out of the
 paragraph, and the underline is then its first text. A definition is a label,
 which may run over lines, a colon, a destination that may stand on the next
 line, and an optional title on the destination's line or the next, before the
-line ends; a title followed by more text leaves the definition without it.
+line ends; a title on that next line followed by more text is paragraph text.
 
 A GFM table opens on a delimiter row -- cells of dashes, each with a colon at
-either end or neither, split by pipes, the outer ones optional -- set at most
+one end, both, or neither, split by pipes, the outer ones optional -- set at most
 three spaces in, right below the last line of a paragraph in the same container
 and block quote, when that line holds as many cells. Cells split on every pipe
 no backslash escapes. Every line after the delimiter row that opens no other
@@ -39,7 +39,7 @@ _TEXT_START_RE = re.compile(rf"{_QUOTE_MARKERS}[ \t]*+")
 # A link reference definition's parts, read over a paragraph's lines joined by line feeds.
 _LABEL = r"\[(?![ \t\n]*\])(?:[^\\\[\]]|\\.){1,999}\]"
 _SPACE = r"[ \t]*+(?:\n[ \t]*+)?"
-# A bare destination's character: a backslash escapes any but a space or line feed after it.
+# A bare destination's character: a backslash escapes any but whitespace after it.
 _BARE = r"[^ \t-\r()\\]|\\[^ \t-\r]?"
 # A parenthesis a bare destination opened closes, or the destination ends with it still open.
 _CLOSE = r"(?:\)|(?=[ \t-\r]|\Z))"
@@ -54,8 +54,7 @@ _DESTINATION = (
 )
 _TITLE = r"(?:\"(?:[^\"\\]|\\.)*+\"|'(?:[^'\\]|\\.)*+'|\((?:[^()\\]|\\.)*+\))"
 
-# A paragraph made of link reference definitions alone. The title is optional
-# so that one followed by more text can be given up, as Markdown gives it up.
+# A paragraph made of link reference definitions alone.
 _DEFINITIONS_RE = re.compile(
     rf"(?:{_LABEL}:{_SPACE}{_DESTINATION}(?:(?:[ \t]++(?:\n[ \t]*+)?|\n[ \t]*+){_TITLE})?[ \t]*+(?:\n|\Z))+",
     re.DOTALL,
@@ -101,7 +100,7 @@ class Paragraphs:
     def paragraph(self, line: str, column: int, *, text: bool, headed: bool) -> bool:
         """Whether `line`, read from `column`, is paragraph text rather than an underline, a delimiter row, or a row.
 
-        `text` says the line opens no other block, and `headed` that a
+        `text` says the line is not blank and opens no other block, and `headed` that a
         paragraph in its container and block quote runs into it. Any line
         read here but a row ends the table. A quoted line that is not
         `headed` starts a paragraph of its own; one that is not quoted

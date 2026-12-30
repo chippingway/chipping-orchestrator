@@ -2,30 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which agent invocations an issue's usage meter already covers: the bounded receipt ledger.
 
-One pinned field, `issue_usage_receipts`, written in the same commit as the
-increment it receipts (`usage_checkpoint`) and spelled
-`{"floor": <count>, "recent": [[<ordinal>, "<nonce>"], ...]}`. An invocation is
-covered where its ordinal and nonce are one of the `recent` pairs, or its
-ordinal is at or below `floor`. The ordinal is the lifetime charge the process
-was started under, which orders an issue's invocations and is never reused
-(`invocations`), so the floor needs no list behind it.
-
-Bounded by retirement: past `RETAINED_RECEIPTS` pairs, taking another retires
-the lowest-ordinal ones and raises the floor to the highest ordinal retired. A
-retired invocation is still covered, so a retry, a lost response, or a later
-settlement of it adds nothing however many receipts came after. What a
-retirement costs is the other direction: an invocation never accounted while
-the floor passed it can no longer be, which is an undercount and never a second
-count.
-
-`latest` is the highest charge the ledger covers a process of, which a
-decomposer manifest correction reads as a process that returned after the run
-its allowance was armed for (`stages/decomposition/correction_standing`).
-
-Read strictly. Absent is an issue that accounted nothing; anything else this
-build would not write -- `null`, a flag or a negative for a count, a nonce of
-another shape, pairs out of order, at or below the floor, or past the bound --
-is damaged, answered None, and neither counted on nor written over.
+One pinned field, `issue_usage_receipts`, spelled `{"floor": <count>, "recent":
+[[<ordinal>, "<nonce>"], ...]}`. What a pair names, what a retirement under the
+floor costs, and what a damaged ledger answers are in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -53,13 +33,13 @@ _Receipt = tuple[int, str]
 
 @dataclass(frozen=True)
 class UsageReceipts:
-    """One issue's receipt ledger: the floor every retired receipt is under, and the receipts kept above it."""
+    """One issue's receipt ledger: the floor every retired receipt is at or under, and the receipts kept above it."""
 
     floor: int = 0
     recent: tuple[_Receipt, ...] = ()
 
     def covers(self, invocation: AgentInvocation) -> bool:
-        """Whether `invocation`'s usage is already this issue's: receipted, or at or under the floor."""
+        """Whether `invocation` is one not to count again: receipted, or at or under the floor."""
         if invocation.ordinal <= self.floor:
             return True
         return (invocation.ordinal, invocation.nonce) in self.recent

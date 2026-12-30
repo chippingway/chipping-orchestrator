@@ -2,45 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a landed base rewrite's finish says about it on the pull request, and the once-only post of that notice.
 
-Said once per publication, by whichever finish first gets that far, and the
-announcement mark the finish writes behind it and the event is what keeps a
-later one from saying it again (`rewrite_finish`). What is said depends on
-whose push put the remote where it stands. The tick that published its own
-rebase reports how far the pull request was behind the base and the head it
-now stands on, and a recovery the head it pushed again. A head this tick
-sent nothing for -- one a recovery observed, or a publication refused because
-the remote already stood on it, whichever road reached it -- is reported as
-already published. Both recovery notices say whether the base has advanced
-past that head since, in which case another rebase comes first. The texts are
-the ones every finish has always posted, and live pull requests already carry
-them, so each road's is spelled here exactly as it always has been; the
-`base_rebased` event filed beside it, its payload, and the method it names are
-`rewrite_finish_events`'s, spelled there as every finish has always filed
-them.
+What is said depends on whose push put the remote where it stands. The tick
+that published its own rebase reports how far the pull request was behind the
+base and the head it now stands on, and a recovery the head it pushed. A head
+this tick sent nothing for -- one a recovery observed, or a publication refused
+because the remote already stood on it, whichever road reached it -- is
+reported as already published. Both recovery notices say so where the base has
+advanced past that head since, in which case another rebase comes first. The
+texts are the ones live pull requests already carry, and `_found` recognizes an
+announcement by how every road's opens and names the head.
 
-The notice and the event are each said once per landed head, though the
-announcement mark lands only behind them (`announces`), and each is
-recovered on its own. The pull request's conversation is read first, and a
-comment of ours already announcing the head -- one an earlier finish posted
-before its checkpoint was refused, went unconfirmed, or the process died -- is
-that notice made: entered in the ledger and not posted again. The event is
-filed behind it (`rewrite_finish_events`), recorded on the attempt ahead of
-it, and only where the event stream does not already carry it. A conversation
-nobody could read, or a post that raised and is not found on the conversation
-read again, holds the finish with nothing filed, for the next tick to ask
-again. A notice that lands enters the ledger of this orchestrator's comments
-on the state the caller stages, so the write that records the announcement
-carries it.
-
-A landed head whose configured verification failed is said once more, and
-ahead of its announcement (`failure`): the finish's evidence step records and
-posts that notice before the landing is announced, so the failing command, how
-it failed, and the tail of what it printed -- worded as the approval's own
-verify gate words a failure (`verify_failure_notices`) -- stay actionable
-on the pull request although nothing records them as evidence. That notice is
-not best effort: it is recorded before it is posted and neither the
-announcement nor the route goes on until the pull request carries it
-(`rewrite_finish_failures`); only its wording is here.
+`announces` posts a landing's notice only where the conversation does not already
+carry it, since the mark that says it was made lands only behind it. How a lost
+notice or event is recovered is in `docs/state-machine.md#pinned-state` ("The
+verification-evidence transaction", under base-rewrite evidence, handed off).
+`failure` only words the notice of a failed verification, which
+`rewrite_finish_failures` records and posts.
 """
 from __future__ import annotations
 
@@ -71,10 +48,9 @@ def announces(finish: LandedFinish, staged: PinnedState) -> FinishOutcome | None
     """Say `finish`'s landing once -- its notice, then its `base_rebased` event; None to land the checkpoint.
 
     The notice's comment is recorded on `staged`, the state the announcement
-    write is made from, whether this tick posted it or found an earlier
-    finish's on the conversation (`_found`) -- which is that notice made, so
-    it is not posted again. The event is filed behind it, once
-    (`rewrite_finish_events.files`). HELD, with nothing filed, where the
+    write is made from, by its id: the one found on the conversation, or this
+    tick's own post's, unless that came back with none
+    (`comments._post_pr_comment`). HELD, with nothing filed, where the
     conversation would not read, or where the post raised and the
     conversation read again does not show it; the event's outcome otherwise.
     """
@@ -133,10 +109,8 @@ def notice(finish: LandedFinish) -> str:
 def failure(finish: LandedFinish, run: VerifyResult) -> str:
     """The pull-request notice of the configured verification `finish`'s landed head failed.
 
-    The output is quoted exactly as the runner left it, redacted and then
-    truncated, since redacting a tail again cannot catch a secret the cut
-    split. No evidence is recorded for the head, so the fresh reviewer it is
-    routed to runs the verification itself.
+    The output is quoted as the runner left it, already redacted and cut
+    (`git/verification/output._truncate_verify_output`).
     """
     short_head = finish.head[:_SHORT_SHA]
     said = (
@@ -155,10 +129,9 @@ def _found(finish: LandedFinish) -> tuple[bool, int | None]:
     """Whether `finish`'s pull-request conversation read, and the id of a comment of ours announcing its head on it.
 
     An announcement is a comment of this orchestrator's -- its author held to
-    this deployment (`github.comments.authored_by_us`), since text on a public
-    thread is trivially copied -- opening as every road's notice opens and
-    naming the landed head as every road's notice names it, whichever road's
-    wording it carries.
+    this deployment (`github.comments.authored_by_us`) -- opening as every
+    road's notice opens and naming the landed head as every road's notice names
+    it, whichever road's wording it carries.
     """
     gh = finish.gh
     try:
@@ -180,7 +153,7 @@ def _found(finish: LandedFinish) -> tuple[bool, int | None]:
 
 
 def _published(finish: LandedFinish) -> str:
-    """The notice of a rebase this tick published itself, which routes it to review."""
+    """The notice of a rebase this tick published itself, worded as routed to review."""
     spec = finish.spec
     short_head = finish.head[:_SHORT_SHA]
     return (

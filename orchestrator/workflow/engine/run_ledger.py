@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read, reserve, and start the lifetime agent-run ledger in pinned state.
 
-Validated values and the immutable snapshot have sibling owners. Mutations keep
-the used count monotonic and leave a started reservation standing until the next
-charge replaces it.
-PROJECTED_KEYS names the allowance and count that issue-state projection keeps."""
+Mutations are in memory only. They keep the used count monotonic and leave a
+started reservation standing until the next charge replaces it. What each
+field records is in `docs/state-machine.md#pinned-state` ("Pinned state")."""
 from __future__ import annotations
 
 from orchestrator import config
@@ -16,16 +15,12 @@ from orchestrator.workflow.engine import (
 )
 
 # What an issue-state projection keeps of this ledger. The allowance and the
-# spend are facts about the ISSUE -- what it may have, and what it has already
-# taken -- so they outlive any one attempt on it, and a projection that
-# dropped them would hand a restarted issue a fresh lifetime. The reservation
-# is not one of those facts: it describes a launch, and a projection rebuilds
-# an issue that has none.
+# spend are facts about the ISSUE, while the reservation describes a launch.
 PROJECTED_KEYS = (_run_ledger_values.AGENT_RUN_ALLOWANCE, _run_ledger_values.AGENT_RUNS_USED)
 
 
 def _read_ledger(state: PinnedState) -> _run_ledger_models.AgentRunLedger:
-    """This issue's allowance, what it has spent, and the launch in flight."""
+    """This issue's allowance, what it has spent, and the launch its latest charge was taken for."""
     return _run_ledger_models.AgentRunLedger(
         configured=config.MAX_AGENT_RUNS_PER_ISSUE,
         allowance=_run_ledger_values._allowance_in_force(state),
@@ -42,24 +37,14 @@ def replacement_owed(state: PinnedState, owed_at: int | None) -> bool:
 
 
 def owed_start_stands(state: PinnedState, owed_at: int | None) -> bool:
-    """Whether the recorded start satisfies this handoff, including a replacement for a known session failure."""
+    """Whether the start recorded for this handoff still answers it: not while its replacement is owed."""
     if owed_at is None or _run_ledger_values._owed_started(state) != owed_at:
         return False
     return not replacement_owed(state, owed_at)
 
 
 def _reserve_run(state: PinnedState, fingerprint: str) -> _run_ledger_models.AgentRunLedger:
-    """Charge one run to this issue and record the launch it was charged for.
-
-    In memory only, like every other field a tick stages: what makes the
-    charge durable is the caller's own write, which keeps the count and the
-    launch it was taken for in one write rather than two.
-
-    The charge lands ahead of the spawn on purpose. Charged behind it, a run
-    that crashed, timed out, or was killed mid-flight is a run the issue spent
-    and the ledger never saw -- and those are exactly the runs a lifetime
-    ceiling exists to stop an issue repeating.
-    """
+    """Charge one run to this issue and record the launch it was charged for, in memory only."""
     state.set(_run_ledger_values.AGENT_RUNS_USED, _run_ledger_values._runs_used(state) + 1)
     state.set(_run_ledger_values.AGENT_RUN_RESERVATION, _run_ledger_models.RunPhase.RESERVED)
     state.set(_run_ledger_values.AGENT_RUN_FINGERPRINT, fingerprint)
@@ -67,15 +52,14 @@ def _reserve_run(state: PinnedState, fingerprint: str) -> _run_ledger_models.Age
 
 
 def _start_reserved_run(state: PinnedState, owed_at: int | None = None) -> bool:
-    """Move a standing reservation to the phase a launch that ran is in.
+    """Move a standing reservation to `started`.
 
     Returns whether there was one to move. An issue holding no reservation is
     not given one here: the charge is what a reservation stands for, and one
     minted at the spawn would be a launch nothing paid for. A launch owed
     exactly once records the count it was owed at, `owed_at`, in this same
-    staging (`run_ledger_values.AGENT_RUN_OWED_STARTED`), so its start is told
-    apart from any other road's charge -- and a caller reserving room for that
-    start measures it through this writer.
+    staging (`run_ledger_values.AGENT_RUN_OWED_STARTED`), and settles the
+    replacement it was still owed.
     """
     if _run_ledger_values._reservation(state) is None:
         return False

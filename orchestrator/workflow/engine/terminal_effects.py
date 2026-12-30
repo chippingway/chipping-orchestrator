@@ -1,17 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Persist terminal stamps, labels, usage verdicts, and events before closing and cleanup.
+"""Put a terminal ending's stamp, label, usage verdict, and event ahead of its close and cleanup.
 
-Merged and rejected work retain their effect order and event attribution.
 A human-closed issue with an open publication records its end while leaving
 that publication available to its own terminal decision.
-
-Every ending's event -- `pr_merged`, `pr_closed_without_merge` from a drained
-arc, and the one a closed issue's closed pull request is said in -- is built
-by `_emit_terminal_event`, with the conflict round the context attributes
-(`terminal_context._ReviewTerminalContext.conflict_round`), a conflict stage's
-unrecorded round reading 0 -- save the closed issue's, which carries the round
-as recorded, absent where none was, whatever label the issue wears.
 """
 from __future__ import annotations
 

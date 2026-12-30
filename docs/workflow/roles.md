@@ -555,7 +555,7 @@ to publish the candidate unsplit would license. A settlement of a candidate take
 and then continues at the stage the record names, rather than sending every one of them back to `implementing`: that
 stage is the only owner of the completion the candidate still owes, and the settlement is the last tick holding the
 head the reading was taken over. The one exception is an auto-rebase replay the generation took over, which continues
-at `workflow:validating` as every rebase this orchestrator publishes does, since its report and its review are owed
+at `workflow:validating` as every rebase the rewrite finish routes does, since its report and its review are owed
 there. It proves its pull request before either — and a pull request already standing on the
 accepted candidate is that proof answering "this settlement's own push landed and the tick died before the label", not
 "somebody moved it", but only where a durable record vouches for the push: the approval written in the write ahead of
@@ -2242,8 +2242,9 @@ that park is waiting on is a human deciding to spend more of the issue's day on 
 is not — so the tick ends at the park, the fingerprints are not even read, and the frozen commit, the late session,
 the recorded generation, and the hold all stay where they are. The one reply that lifts it is a trusted
 `/orchestrator continue`, and what it buys is one adjudication; the notice explaining the park has to have reached
-the thread before any comment on it is read as that answer, since saying it is what moves the response boundary.
-The grant spends the batch the command came in, words beside it included, on the adjudicator it buys — and since that
+the thread before any comment on it is read as that answer, since a post that came back with an id moves the response
+boundary. The grant spends the batch the command came in, words beside it included, on the adjudicator it buys — and
+since that
 run reads the thread through a bounded excerpt of its tail, the words are also recorded as owed a whole quote (below).
 So it consumes that reading whole: the local fingerprints, the shared watermark, and `user_content_hash` — on a
 generation whose first late baseline is still to be taken as well, which takes it here, over what the issue-wide
@@ -2265,9 +2266,10 @@ until a human says what the edit meant. A comment rewritten in place is drift fo
 it moves no comment id, so there is no new comment to read the change out of.
 
 The park is a *response boundary*, not a one-tick delay. What counts as a reply is read against the higher of the
-generation's own comment watermark and the issue-wide `last_action_comment_id`, which every announced park advances past
-the notice it just posted — so an answer written before the human was told anything cannot resolve the park on the next
-poll either. Nothing else advances that watermark without consuming what it advances past, and what a notice advances
+generation's own comment watermark and the issue-wide `last_action_comment_id`, which an announced park advances past
+the notice it just posted where that post came back with an id — so an answer written before the human was told
+anything cannot resolve such a park on the next poll either. Nothing else advances that watermark without consuming what
+it advances past, and what a notice advances
 it past is held back rather than lost (below), so the conservative reading costs no real reply. Consuming is not
 delivering, though: that watermark is the issue's reply boundary, and the delivered stretch the review stages read
 ([pinned state][delivered-stretch]) follows it only over guidance a developer revision quoted whole and over nobody's

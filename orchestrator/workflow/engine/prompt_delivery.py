@@ -8,29 +8,19 @@ and ownership rules, and builds the delivery record of that read
 (`create_prompt_delivery_snapshot`, `create_issue_prompt_delivery`): each
 input as the `DeliveredInput` the record keeps (`delivery_records`), the
 admitted ones cut to the excerpt bound, and the starting watermarks the read
-was bounded by, so a settlement (`delivery_settlement`) can tell an omission
-already below a cursor from one that still holds it. A caller joining entries
-that earlier snapshots already classified and bounded hands them in as
-`entries` with their rendered text instead, and they are recorded as given,
-neither classified nor bounded again. `human_replies` asks the same
-classification as a list question for the roads that decide who OWNS a batch
-before anything builds a prompt from it.
+was bounded by. A caller joining entries that earlier snapshots already
+classified and bounded hands them in as `entries` with their rendered text
+instead, and they are recorded as given, neither classified nor bounded again.
 
 The two IssueComment surfaces and the two review surfaces are classified by
-different rules, because the orchestrator posts on the first pair and on
-neither of the second. A body carrying our hidden marker that the id ledger
-cannot vouch for is forged on a surface we post on and is refused there; on a
-surface we never post on it is a reviewer quoting the marker, and refusing it
-would hide their words from the prompt AND stall the watermark that would have
-recorded them, since a refused entry is neither delivered nor blocking.
+different rules (`classify_comment`, `classify_review`): only the first refuses
+a comment that carries our hidden marker under an id the ledger does not name.
+Why is in `docs/state-machine.md#_handle_fixing-label-workflowfixing`, under the
+feedback rescan of its full flow.
 
-Untrusted comments and forged orchestrator markers are refused, so nothing a
-settlement derives can be authorized by them. The pinned state comment is
-excluded by its id where a caller names it, so a human reply quoting its
-marker is still a reply. Unseen PR comments are classified too: an admitted
-one is recorded as omitted rather than dropped, so it bounds the PR
-conversation cursor without entering the prompt, while a refused one is
-recorded as filtered and, like every filtered entry, bounds nothing.
+Unseen PR comments are classified too: an admitted one is recorded as omitted
+rather than dropped, a refused one as filtered. What an entry's status does to a
+watermark is `delivery_settlement`'s to say.
 """
 from __future__ import annotations
 
@@ -83,12 +73,12 @@ class _CandidateClassifier:
 
         The pinned state comment is answered by IDENTITY where the caller can
         name it, and by its marker only where it cannot -- the same split the
-        thread reader makes. The marker is text a human can quote, and read as
-        the pinned comment it hides that human's reply from every prompt.
+        thread reader makes. The marker is text a human can quote, and a read
+        that cannot name the pinned comment drops that human's reply with it.
 
         The login is no evidence either way. A comment under the token's own
-        account that the ledger does not name is a human sharing that token,
-        admitted like any other author; one carrying our marker without a
+        account that the ledger does not name is taken for a human sharing that token,
+        judged like any other author; one carrying our marker without a
         ledger entry is refused as forged whoever posted it.
         """
         body_text = getattr(comment, _ATTR_BODY, None) or ""
@@ -121,18 +111,7 @@ class _CandidateClassifier:
 
         The same classification `evaluate` records per entry, asked as a list
         question, for a road that has to decide who OWNS a batch before
-        anything builds a prompt from it. One answer rather than two: a
-        command classifier reading the raw thread and a delivery record
-        reading the filtered one disagree the moment a comment is in exactly
-        one of them -- a park notice of ours above a bare command makes the
-        batch look mixed to the classifier, which passes it through to a
-        resume that then delivers the command as prose.
-
-        Four kinds come out: an untrusted author, the pinned state comment,
-        our own posts by recorded id, and a body carrying our marker that the
-        ledger cannot vouch for. `state_comment_id` names the pinned comment
-        for a read that was taken by it, so a reply quoting the state marker
-        is a reply like any other.
+        anything builds a prompt from it.
         """
         return [
             reply for reply in read
@@ -147,25 +126,10 @@ class _CandidateClassifier:
         review: object,
         retained_ids: frozenset = _EMPTY_IDS,
     ) -> tuple[bool, str | None]:
-        """Whether one inline comment or review summary may enter a prompt.
+        """Whether one inline comment or review summary may enter a prompt, and why not where it may not.
 
-        The IssueComment classifier's forged-marker rule is deliberately NOT
-        here, and its absence is what keeps these two surfaces readable. That
-        rule exists because the orchestrator POSTS on the issue thread and the
-        pull request's conversation, and the bounded id ledger forgets old
-        posts -- so a body carrying our marker that the ledger cannot vouch
-        for has to be refused, or an evicted post of ours is re-fed as
-        feedback. This orchestrator posts no review and no inline comment at
-        all, so there is no identity of ours for a marker to forge on either:
-        a review body quoting it is a reviewer quoting it, and nothing else.
-
-        Refused here, that reviewer's words are both hidden from the prompt
-        and left unrecorded -- a refused entry is neither delivered nor
-        blocking, so its watermark never moves and the surface hands the
-        identical comment to a developer again on the next tick, forever.
-
-        The id ledger is still honoured where a caller hands one over, so a
-        surface this orchestrator ever does post on stays describable.
+        Unlike `classify_comment`, it refuses no body for carrying our hidden
+        marker. The id ledger is still honoured where a caller hands one over.
         """
         if getattr(review, _ATTR_ID, None) in retained_ids:
             return True, _fields.REASON_ORCHESTRATOR_COMMENT
@@ -333,7 +297,7 @@ def create_prompt_delivery_snapshot(
     surface_batches: Batches | None = None,
     **options,
 ) -> _records.PromptDeliverySnapshot:
-    """Build process-local record of exact inputs delivered to a prompt."""
+    """Build the process-local record of the inputs handed in, and of the text a prompt quotes."""
     return _records.PromptDeliverySnapshot(
         requirements_revision=options.get("requirements_revision"),
         **_SnapshotAssembler.build(surface_batches, options),

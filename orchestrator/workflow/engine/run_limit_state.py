@@ -2,16 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Durable lifetime-limit parks and the exact allowance a notice explains.
 
-An owed notice is valid only for the count and allowance it names. A changed
-ledger replaces that obligation; settlement clears the notice, never the
-lifetime charge or the separate park waiting for an operator grant. Taking
-the park records the park it goes up in front of, and `_restore_displaced` is
-how the grant puts that one back.
-
 `RUN_LIMIT_PARK` declares this park to the shared notice protocol
-(`park_notices.py`), which reads its sentence off the record through
-`_owed_message`, delivers and repairs it bounded, and reports it under the
-label the issue wears."""
+(`park_notices.py`). What the park records beside its flag, and why a notice is
+held to the counts it names, are in `docs/state-machine.md#pinned-state`
+("Pinned state")."""
 from __future__ import annotations
 
 from github.Issue import Issue
@@ -30,31 +24,17 @@ from orchestrator.workflow.state import stage_name
 
 
 def _stage_park(state: PinnedState, ledger: AgentRunLedger) -> bool:
-    """Record the park a spent ledger takes, and what it owes a thread.
+    """Record the park a spent ledger takes, and what it owes a thread, in memory only.
 
-    In memory only, like every other field a refused tick stages: what makes
-    it durable is the caller's own write, which is what keeps the park and the
-    obligation it carries in one write rather than two.
-
-    The park it goes up in front of is recorded as it goes up, and only
-    then: it is what the grant puts back (`_restore_displaced`), and a park
-    re-taken over itself would record itself.
+    The park it goes up in front of is recorded as it goes up, and only then;
+    why is in the section the module links.
 
     Returns whether the thread is now owed a sentence. A park already standing
-    whose notice has been said is not announced again -- that repeat is the
-    whole failure this protocol exists to stop, and nothing else would stop
-    it, since a park is re-asked on every dispatch that reaches it. Nor is such a
-    park rewritten: the flag and the reason under it are already what this
-    refusal would say.
+    whose notice has been said owes no other and is not rewritten.
 
     A park whose sentence was never said keeps that sentence verbatim for as
-    long as it is about the reading the ledger still shows. The obligation is
-    a claim about a comment that may already be on the thread, and the thread
-    is searched for exactly the text the park recorded, so a sentence reworded
-    by a later tick would find nothing and post a second notice. A sentence
-    about some other reading is the one thing worth replacing: it quotes an
-    allowance or a spend this issue has moved off, and a human shown those
-    numbers is being asked about a state that is over.
+    long as it is about the reading the ledger still shows, and takes this
+    refusal's otherwise.
     """
     if not _park_notices.stands(state, RUN_LIMIT_PARK):
         state.set(
@@ -76,12 +56,7 @@ def _stage_park(state: PinnedState, ledger: AgentRunLedger) -> bool:
 def _restore_displaced(state: PinnedState) -> None:
     """Put back the park a grant lifts the run-limit park off of, and forget it.
 
-    What the tick the grant hands on then reaches is the road the refused
-    launch was on -- for an awaiting-human resume, the reply it was handed is
-    still unread there and is delivered from its own frozen batch -- so the
-    run a human paid for is the one this issue was stopped for. A park with
-    nothing recorded -- one taken before the field existed, or a hand-edited
-    one -- comes down to no park at all.
+    A park with nothing recorded comes down to no park at all.
     """
     displaced = _run_limit_values.DisplacedPark.recorded(
         state.state_data.pop(_run_limit_values.AGENT_RUN_LIMIT_DISPLACED, None),
@@ -93,9 +68,7 @@ def _restore_displaced(state: PinnedState) -> None:
 def _owed_notice(state: PinnedState) -> _run_limit_values.OwedNotice | None:
     """The sentence this park has still to say, and what it is about.
 
-    Anything but a whole record reads as nothing owed: an issue recorded
-    before this field existed, and a hand-edited one, both leave a park that
-    says nothing rather than a tick that raises over the shape of a note. The
+    Anything but a whole record reads as nothing owed. The
     counts are part of that record rather than decoration -- a sentence with
     no reading behind it is one nothing can hold up against the ledger, so it
     is no obligation this owner can honor.
@@ -129,12 +102,7 @@ def _owed_message(state: PinnedState) -> str | None:
 
 
 def _label_stage(gh: GitHubClient, issue: Issue, state: PinnedState) -> str | None:
-    """The stage an agent-run-limit audit record names: the label the issue is wearing.
-
-    That is the whole of what this park can say about where the issue
-    stopped: the ledger is spent by every role at every stage, so there is no
-    one stage that ran out of it.
-    """
+    """The stage an agent-run-limit audit record names: the label the issue is wearing."""
     return stage_name(gh.workflow_label(issue))
 
 

@@ -2,35 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Decomposition prompts, and what a decision hands the implementation after it.
 
-The child limit comes from the manifest validator. Prompt markers and manifest
-fields agree with their readers -- the `depends_on` list every child is told to
-state is the one a fresh split reply is refused without -- and file lists
-remain bounded in the notice. The prompt's last instruction is a check of the
-block against that schema, because a reply that is valid JSON can still leave
-out a list the validator refuses it without. That whole reply contract is
-spelled once (`_MANIFEST_CONTRACT`): the decompose prompt closes on it, and the
-correction prompt a rejected answer earns hands it back beside the exact error
-the parser refused that answer with, so both ask for the same manifest. Only
-the correction launch builds that prompt
-(`stages/decomposition/correction_source.resumed`), resuming the rejected
-run's own session once.
+The child limit comes from the manifest validator. The reply contract
+(`_MANIFEST_CONTRACT`) ends on a check of the manifest block against the schema it
+spells, because a reply that is valid JSON can still leave out a list the validator
+refuses it without.
 
-The prompt sizes an issue by its complete deliverable -- implementation, tests,
-the documentation it makes stale, and the final documentation pass -- judged by
-the behaviors it delivers, their coupling, and the effort to verify them, never
-by a file or commit count, and asks for the coarsest split whose children each
-stay manageable. That is the policy the repository's `decompose` skill holds,
+How the decompose prompt sizes an issue is the policy the repository's `decompose` skill holds,
 so the two change together.
 
-An unsplit decision hands its groundwork on through a comment the implementer
-reads in the thread. A split hands its rationale on through the parent's own
-record instead: on a parent that is no umbrella it names the residual scope
-the split kept for the parent's own pass, which the developer prompts quote
-in a section of their own. That section is read off the record rather than
-left to the thread, because the thread excerpt a prompt carries is bounded and
-the split summary quoting the rationale is long past by the time every child
-is done; and it is read off the record of the issue being implemented, so a
-child, which records no split of its own, is handed none of its parent's.
+A split hands its rationale on through the parent's own record rather than the
+thread: why, and who is quoted it, is in `docs/workflow.md#roles-at-a-glance`
+("Session lifecycles").
 """
 from __future__ import annotations
 
@@ -174,7 +156,7 @@ def _build_decompose_prompt(
 
 
 def _build_correction_prompt(diagnostic: str) -> str:
-    """The one correction a rejected manifest earns, asked of the session that wrote it.
+    """The one correction a rejected manifest may earn, asked of the session that wrote it.
 
     Handed to the resumed conversation, which already holds the issue and the
     reasoning behind its answer, so it carries only the exact error the
@@ -222,21 +204,16 @@ def _single_manifest_files(manifest: dict) -> list[str]:
 def _build_single_decision_comment(manifest: dict) -> str:
     """Compose the `single`-decision comment posted on the parent issue.
 
-    Beyond the decomposer's rationale, this surfaces the context the
-    decomposer already gathered while sizing the issue -- the affected
-    files and any implementation notes -- so the develop agent that picks
-    the issue up in `implementing` starts from that groundwork instead of
-    re-deriving it. The implementer's initial prompt includes the retained
-    comment in its issue-thread excerpt.
-    A comment (not a body edit) is deliberate: rewriting the issue body
-    would shift the user-content hash and trip `_detect_user_content_change`
-    into re-decomposing the issue on the next tick.
+    Beyond the decomposer's rationale, this surfaces the affected files and any
+    implementation notes. A comment (not a body edit) is deliberate: rewriting
+    the issue body would shift the user-content hash and trip
+    `_detect_user_content_change` into re-decomposing the issue on the next
+    tick.
 
-    Every field beyond `decision` is best-effort. `_parse_manifest` only
-    validates the decision string for the single branch, so `rationale` /
-    `affected_files` / `notes` may be any JSON value or missing; coerce
-    non-strings / non-lists to empty rather than parking a valid single
-    decision after the agent already ran.
+    Every field beyond `decision` arrives unvalidated
+    (`manifest._parse_manifest`), so one of another type than it is rendered
+    from is read as missing rather than parking a valid single decision after
+    the agent already ran.
     """
     rationale = _single_manifest_text(
         manifest, "rationale", "(no rationale provided)",
@@ -258,12 +235,8 @@ def _build_single_decision_comment(manifest: dict) -> str:
 def _handed_split_rationale(state: PinnedState) -> str | None:
     """The rationale this issue's own developer prompts are handed, or None where they are handed none.
 
-    The issue's latest split's, as `_recorded_split_rationale` reads it back,
-    so a record an older binary or a hand edit left without usable text hands
-    nothing, and whatever superseded the split has already cleared it. It does
-    not ask whether the split still holds `split_attempt`: the parent's
-    hand-back drops that once every child is done, which is exactly when the
-    implementation this is for begins. An umbrella's rationale is withheld,
+    The one `_recorded_split_rationale` reads back, whether or not the split
+    still holds `split_attempt`. An umbrella's rationale is withheld,
     since an umbrella keeps no work of its own for the account to scope.
     """
     if state.get(_decomposition_state._UMBRELLA):

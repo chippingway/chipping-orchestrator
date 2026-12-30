@@ -4,27 +4,12 @@
 
 A role that resumes a conversation pins the full command it first ran under
 -- backend AND arguments -- and the session id that run handed back, because a
-session id means something only to the CLI that issued it and a configuration
-flip between two ticks must not move a live conversation onto a backend or an
-argument set that never ran on the issue. Each role pins under keys of its own
-(`SessionPins`) and falls back to its own configured agent (`configured`), so
-the developer's, the decomposer's, the question's, the discussion's, and the
-late adjudication's locks stay independent on the same issue; what they share
-is the one reading here (`read_locked_session`) and the one record it answers
-with (`LockedSession`).
+session id means something only to the CLI that issued it
+(`docs/workflow.md#in-flight-session-lock--pinned-full-spec-until-the-session-ends`,
+"In-flight session lock").
 
-A pinned command is parsed again through `config._parse_agent_spec` under the
-role's own agent key, so a pin that does not parse is refused with the same
-abort a bad setting gets at import, naming the key it was read from. A plain
-backend value (`"codex"` / `"claude"`) is a current command like any other and
-parses to `(backend, ())`. Only an issue that pinned no command falls through
-to the configured agent, and the reader answers no session id with it.
-
-The roles do not read their pins alike, and nothing here smooths that over.
-`SessionPins` carries each difference as a field the role sets: whether a
-pinned command that is not a string reads as no pin at all, whether an empty
-session id reads as no session, and whether the role's read answers a session
-id at all.
+The roles do not read their pins alike, and nothing here smooths that over:
+`SessionPins` carries each difference as a field the role sets.
 """
 from __future__ import annotations
 
@@ -75,7 +60,9 @@ def read_locked_session(
     """The session `state` locks the role `pins` describes to, or `configured` where it pinned no command.
 
     `configured` is the role's agent as configured now, with no session id:
-    what an issue that never spawned the role runs under, and pins.
+    what an issue that never spawned the role runs under, and pins. A pinned
+    command that does not parse aborts naming `agent_key`, as a bad setting
+    does at import, rather than falling back to `configured`.
     """
     stored = state.get(pins.agent_key)
     if pins.text_command_only and not isinstance(stored, str):
@@ -112,12 +99,7 @@ def configured_developer() -> LockedSession:
 
 
 def configured_decomposer() -> LockedSession:
-    """The `DECOMPOSE_AGENT` command as configured now, with no session.
-
-    The fallback of every role that borrows the decomposer's agent: the
-    decomposer itself, the question and discussion stages, and the late
-    adjudication.
-    """
+    """The `DECOMPOSE_AGENT` command as configured now, with no session."""
     return LockedSession(
         spec=config.DECOMPOSE_AGENT_SPEC,
         backend=config.DECOMPOSE_AGENT,

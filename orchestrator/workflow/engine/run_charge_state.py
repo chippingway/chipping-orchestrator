@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fresh pinned reads and durable state writes at the agent-launch charge boundary.
 
-A failed or unreadable record refuses the launch, and so does one showing a
-launch its caller owed once already made by another road, or no longer
-standing on what its caller holds it to, and a strict one's write over a
-comment moved since its reading. Only fields changed by this charge are merged
-back into the caller state, preserving its staged changes."""
+Only fields this circuit changed are merged back into the caller state, keeping
+what it staged on any other. What refuses a launch, and what a launch owed once is
+held to, are in `docs/state-machine.md#pinned-state` ("The agent-run
+circuit")."""
 from __future__ import annotations
 
 import logging
@@ -38,22 +37,14 @@ _CHARGE_ABANDONED = "abandoning the launch and the stage handler that asked for 
 
 @dataclass(frozen=True)
 class OwedLaunch:
-    """A launch owed exactly once -- a handed change request's developer -- and what else it stands on.
-
-    A decomposer manifest correction's one launch is owed the same way, at its
-    source's charge (`stages/decomposition/correction_standing.owed_launch`),
-    asked by the initial decomposition at the rejection that armed it or on
-    the tick that finds it still owed (`stages/decomposition/correction_road.launch`).
+    """A launch owed exactly once, and what else it stands on.
 
     `at` is the lifetime run count it is owed at, which its start records
-    (`run_ledger_values.AGENT_RUN_OWED_STARTED`). Whatever its caller held
-    the launch to is requests old by the time the circuit charges and starts
-    it, so the circuit asks again at that boundary: `resolves` makes the
-    requests its standing takes beyond the pinned comment -- the subject
-    resolved again -- right behind the charge, and `stands` judges each
-    reading of the comment the charge is written from, the one its start is
-    written over last. False from either refuses the launch. None of either is
-    a launch standing on nothing but its count.
+    (`run_ledger_values.AGENT_RUN_OWED_STARTED`). `resolves` makes the requests
+    its standing takes beyond the pinned comment, ahead of the start, and
+    `stands` judges each reading of the comment the charge is written from, the
+    one its start is written over last. False from either refuses the launch,
+    and None for either asks nothing.
 
     `pays` stages whatever else the launch's charge pays -- a manifest
     correction's daily retry -- on the reading the charge is written over, so
@@ -64,16 +55,10 @@ class OwedLaunch:
 
     `strict` lands the charge and the start each only over the very reading it
     was decided on (`record_admission.strictly_written`), for a caller whose
-    `stands` asks the issue behind that reading: a human or another road can
-    write the comment while those requests are out -- a session pinned in
-    place of the one the launch resumes -- and a whole-state write would put
-    it back and invoke the conversation it replaced. Each of those edits asks
-    `resolves` once more, and then the comment -- by its id as well as its
-    record -- immediately before it leaves (`edit_questions`), so a hold, a
-    move, or a comment posted in its place landing while the editor's own walk
-    to the comment was out sends nothing either. An edit that does not
-    land refuses the launch and withholds the caller's state, which read no
-    later than it. False keeps the whole-state write every other launch takes.
+    `stands` asks the issue behind that reading, with `resolves` asked again
+    before each edit. An edit not known to have landed refuses the launch and
+    withholds the caller's state (`_lands`). False keeps the whole-state write
+    every other launch takes.
     """
 
     at: int
@@ -87,12 +72,9 @@ class OwedLaunch:
 class AgentRunBudget:
     """What a launch has to name for its charge to be askable at all.
 
-    Two objects rather than one, because they answer different halves and
-    neither substitutes for the other. The `issue` is what a charge is written
-    on, what a park is taken against, and what a notice is said to. The
-    `state` is the caller's own in-memory object, which the charge is merged
-    back into so the write that dispositions the run at the end of it does not
-    hand the issue back the count of one that never launched.
+    The `issue` is what a charge is written on, what a park is taken against,
+    and what a notice is said to. The `state` is the caller's own in-memory
+    object, which the charge is merged back into.
 
     `owed` is for a caller whose launch is owed exactly once, and names the
     count it is owed at and what else it stands on; None for every launch
@@ -100,11 +82,8 @@ class AgentRunBudget:
 
     `spends` stages what the launch uses up by starting -- an authorization
     its caller may honor for one started run only -- on the reading the start
-    is written over, so both land in the one write a process follows: a launch
-    turned away before that write, or whose start write the comment refused,
-    spends nothing, and one whose start write landed has spent it whatever
-    becomes of the run -- including a start write that landed unconfirmed,
-    after which the circuit invokes nothing. None spends nothing.
+    is written over, so both land in the one write a process follows. None
+    spends nothing.
     """
 
     issue: Issue
@@ -120,17 +99,10 @@ class AgentRunBudget:
     def made_elsewhere(self, durable: PinnedState) -> bool:
         """Whether `durable` shows the launch this budget is owed once already made by another road.
 
-        Asked on the very reading the charge is taken on, since whatever the
-        caller checked before it is requests old by then, and a launch another
-        road started in between is there alone to see. That launch is the one
-        whose start recorded `owed_at` (`run_ledger_values._owed_started`) --
-        not merely a count past it, which a reviewer or any other road's run
-        moves just the same -- save a start the caller's own state carries:
-        every write this circuit takes is merged back onto that state, so a
-        recovery prompt recognizes the caller's own start. Dropping a lost
-        session marks a replacement as owed and the fresh start pays its own charge. A charge standing
-        unstarted recorded no start, and a reservation taken for this very
-        launch is honored.
+        A start standing at `owed_at` (`run_ledger.owed_start_stands`) shows it,
+        save where one stands on the caller's own state: a start this circuit saw
+        land is merged back onto that state, so a recovery prompt recognizes the
+        caller's own start.
         """
         owed_at = self.owed_at
         if owed_at is None:
@@ -153,22 +125,11 @@ class AgentRunBudget:
 
 
 def _durable_state(gh: GitHubClient, issue: Issue) -> PinnedState | None:
-    """The pinned state a charge may be written onto, or nothing.
+    """The pinned state a charge may be written onto, or None where it could not be read.
 
-    Two readings are refused rather than charged. A request that failed leaves
-    no count to charge against at all, and is answered None: the launch is
-    refused as a run that never started, and the poll comes back. A pinned
-    comment admission refuses -- one that would not parse, or one under a
-    version this build does not admit -- reads back empty, which is
-    indistinguishable from an issue that has spent nothing, so a charge taken
-    on it would both hand the issue a fresh lifetime and overwrite whatever the
-    comment was still holding. That one RAISES (`pinned_refusal.RecordRefused`)
-    rather than answering: this is the one boundary every agent launch is
-    charged at, so a comment a human edited into a refused record mid-tick
-    launches nothing however deep in a handler the launch is -- and a handler
-    told only "never invoked" would go on to its own exit roads, a scratch
-    checkout's teardown among them, over an issue whose every artifact is now
-    a human's to dispose of. The dispatcher abandons the handler on it.
+    A pinned comment admission refuses reads back empty, as an issue that has
+    spent nothing does, so this RAISES (`pinned_refusal.RecordRefused`) rather
+    than answering.
     """
     try:
         durable = gh.read_pinned_state(issue)
@@ -190,26 +151,14 @@ def _persist(
     durable: PinnedState,
     recorded: dict,
 ) -> bool:
-    """Take one staged phase of the charge durably, and hand it to the caller.
+    """Write one staged phase of the charge, and hand it to the caller where it landed.
 
     `recorded` is what the durable state carried before the phase was staged
-    on it, so the whole of one phase goes out in one write and the count and
-    the launch it was taken for are never on the issue apart. What the caller
-    learns is only what this write actually landed: a refused request leaves
-    the issue exactly as it was, so nothing is merged and the caller's own
-    state goes on describing a charge nobody took.
-
-    The writer raises `pinned_refusal.RecordRefused` over a record a human
-    edited into one admission refuses since the charge read it, with nothing
-    written, and that refusal propagates past this owner so the handler is
-    abandoned rather than told only that nothing was invoked. Every other
-    failure it raises is a write nobody took, answered False. Its quiet
-    refusals -- a withheld state, a state the next reading would refuse --
-    return without raising, so the write is asked whether that very attempt
-    landed (`record_admission.written`) rather than trusted for not raising.
-    A strict launch's write lands only over the comment `durable` was read as
-    (`_lands`). Each of these invokes nothing: the reservation and the start
-    are each a write a process may only follow.
+    on it. A write that is not known to have landed answers False with nothing
+    merged, the writer's quiet refusals included (`record_admission.written`),
+    since the reservation and the start are each a write a process may only
+    follow. `pinned_refusal.RecordRefused` propagates, so the handler is
+    abandoned rather than told only that nothing was invoked.
     """
     try:
         landed = _lands(gh, budget, durable)
@@ -236,15 +185,12 @@ def _persist(
 
 
 def _lands(gh: GitHubClient, budget: AgentRunBudget, durable: PinnedState) -> bool:
-    """Write `durable` whole -- for a strict launch only over the comment it was read as; whether it landed.
+    """Write `durable` whole -- for a strict launch only over the comment it was read as; whether it is confirmed.
 
-    A strict edit goes out only while the caller's requests (`OwedLaunch.resolves`)
-    still stand immediately before it leaves, the comment read once more
-    behind them (`record_admission.strictly_written`). One refused over a
-    moved comment, held, or never confirmed withholds the caller's state as
-    well as `durable`: the caller read the comment no later than `durable`
-    did, so its own whole-state write would put back whatever moved just the
-    same.
+    A strict edit (`record_admission.strictly_written`) not known to have
+    landed withholds the caller's state as well as `durable`: the caller read
+    the comment no later than `durable` did, so its own whole-state write would
+    put back whatever moved just the same.
     """
     if not budget.strict:
         return _record_admission.written(gh, budget.issue, durable)
@@ -259,10 +205,8 @@ def _announces(gh: GitHubClient, budget: AgentRunBudget, durable: PinnedState) -
 
     A strict launch's park is said only where its caller's requests
     (`OwedLaunch.resolves`) and then the comment, read once more as that
-    park's write left it, still stand (`record_admission.stands`): a hold, a
-    move, or a comment posted in its place while the notice's thread was
-    read says nothing, the notice left owed, and a moved or replaced comment
-    withholds the caller's state as well as `durable`.
+    park's write left it, still stand (`record_admission.stands`). A moved or
+    replaced comment withholds the caller's state as well as `durable`.
     """
     if not budget.strict:
         return True
@@ -278,21 +222,11 @@ def _merge_circuit_fields(
 ) -> None:
     """Carry this owner's own writes onto the state the caller still holds.
 
-    Scoped by what actually changed between the durable read and the durable
-    write, which is the only definition of "this owner's fields" that stays
-    true as the park beside it grows a field. Everything else the durable
-    state carries is left alone: the caller's copy may hold a staged edit of
-    the same field, and this is not the write that decides it.
-
-    Without this the caller's own write at the end of the run would put the
-    charge back the way its read found it -- the issue would have paid for the
-    run and be handed the count of an issue that never launched one.
-
-    The comment carries them once this owner's write has landed, so the caller's
-    state takes a copy of each and remembers them as read
-    (`pinned_adoption.lays_back`): a guarded commit behind this one counts them
-    as the comment's rather than as its own, and the charge's next phase,
-    staged on `durable`, moves nothing the caller holds.
+    Scoped by what changed on the durable state since it was read, the only
+    definition of "this owner's fields" that stays true as the park beside it
+    grows a field. Everything else the durable state carries is left alone: the
+    caller's copy may hold a staged edit of the same field, and this is not the
+    write that decides it.
 
     The pinned comment's identity travels with them where the caller has none.
     An issue whose state was created by this write is one the caller would

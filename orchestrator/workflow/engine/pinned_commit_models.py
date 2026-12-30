@@ -2,27 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a guarded pinned-state commit holds, and what it can come to.
 
-A commit is captured from the reading a caller decided on, before anything is
-staged over it (`PinnedCommit.capture`): the comment that reading came from, how
-it spelled every field, which of those fields the decision depends on, and which
-the caller owns. Everything is held as the comment's JSON spells it -- canonical,
-keys sorted -- because that is the only comparison that tells apart what a
-reader tells apart: a field written `null` from one never written, `true` from
-`1`, `1.0` from `1`, at any depth. Python equality, and a `get` answering None
-for both a `null` and a missing field, call each of those pairs equal, and a
-write that took one for the other would put back a record a later reader
-decides differently on.
+A captured reading is held as the comment's JSON spells it -- canonical, keys
+sorted -- and compared that way (`PinnedState.reads_as`), which tells a field
+written `null` from one never written too. A write that took one for the other
+would put back a record a later reader decides differently on.
 
 The spellings are strings in a read-only mapping, so nothing the caller does to
 its own state afterwards moves what the commit was captured over.
 
-An outcome is one of four. PREPARED is a candidate measured and written
-nowhere; REFUSED wrote nothing and names why; COMMITTED is a record GitHub
-confirmed carrying the candidate, or one the fresh reading already showed
-carrying it; UNCONFIRMED is a rewrite that went out and was never confirmed,
-so the record may read either way. That last one is not a refusal and not a
-success: whatever domain receipt the caller already keeps is what settles it
-on a later reading.
+Of the four outcomes, COMMITTED is a record GitHub confirmed carrying the
+candidate, or one the fresh reading already showed carrying it, and UNCONFIRMED
+a rewrite that went out and was never confirmed, so the record may read either
+way. The guarded commit itself is in `docs/state-machine.md#pinned-state`
+("Pinned state").
 """
 from __future__ import annotations
 
@@ -75,7 +67,8 @@ class CommitRefusal(enum.Enum):
     MOVED = "moved"
     # A record the decision depends on is no longer spelled as captured.
     PREREQUISITE_CHANGED = "prerequisite_changed"
-    # Another writer moved an owned field the caller staged a value for.
+    # Another writer moved an owned field to another value than the caller staged,
+    # or the transformation of one answered CONFLICT.
     OWNED_CONFLICT = "owned_conflict"
     # The caller staged or transforms a field it did not declare.
     UNDECLARED_WRITE = "undeclared_write"
@@ -83,9 +76,8 @@ class CommitRefusal(enum.Enum):
     OVERFLOW = "overflow"
     # The caller's own domain refused the complete candidate.
     INADMISSIBLE = "inadmissible"
-    # A recovery finishing the captured completion this write moves no longer
-    # stands on readings that admit it, asked by the editor behind its own
-    # walk and immediately before the edit (`github/edit_questions`).
+    # A question the caller had asked immediately before the edit
+    # (`github/edit_questions`) said the edit no longer stands.
     MOVED_BEHIND = "moved_behind"
 
 
@@ -150,8 +142,8 @@ class PinnedCommit:
         Taken before anything is staged on `state`, since what the caller
         changes is told by its difference from this. A field may be both a
         prerequisite and owned: a record the decision rests on and the commit
-        replaces. `admits` is asked of every candidate derived under this
-        guard, the one a commit sends included.
+        replaces. `admits` is asked of a candidate derived under this guard
+        once that is measured to fit, the one a commit sends included.
         """
         return cls(
             comment_id=state.comment_id,

@@ -2,49 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """How much of the issue thread a developer prompt has been handed, apart from where a reply starts.
 
-`last_action_comment_id` is the boundary a park waits above: everything past
-it is a human's reply, and a resume delivers those replies whole and moves the
-boundary over them. Plenty moves it with nothing delivered, though. The pickup,
-the `ready` handoff, a disabled decomposition's handoff, and the relabel out
-of a read-only conversation stand it past a thread nobody was handed, since
-nothing on it is a reply to anything; a park stamps it at its own notice, over
-whatever a human wrote while the agent was out; a grant consumes its command.
-Read as delivery, every one of those would record unread input as answered.
-
-So delivery is recorded on its own, as one stretch of the thread: the
+Delivery is recorded as one stretch of the thread: the
 comments numbered above `delivered_after_comment_id`, through
-`delivered_through_comment_id`. Nothing but a prompt that quoted the thread
-moves either. The implementer's first prompt quotes it whole but bounded,
-dropping the oldest comments first, and its run records the stretch it
-quoted (`records_delivery`): from the newest comment its excerpt cut -- or 0,
-where it cut nothing -- through the newest it read that was quoted or is
-nobody's input. The documenting resume's full prompt quotes it the same way
-and records the same way, so a reply its excerpt cut stays unread while the
-boundary it answered moves over it. Every settlement after that moves the
-upper end from its own value (`delivery_settlement`), stopping below the first
-omission above it, and only where it already reaches the boundary the settled
-read began at -- below that, a park's stamp may stand over a reply the read
-never saw. A road that moves the boundary over replies it read -- a resume
-quoting chosen replies whole, a late consumption answering controls --
-carries the upper end only where the thread, read again, shows nothing
-between the two but those replies and nobody's input (`DeliveredThread.carry`);
-a bounded park walking over posts of ours carries it only where it already
-reaches the boundary (`reads_through`). A record carrying neither counts
+`delivered_through_comment_id`. A record missing either counts
 nothing as delivered: no reader may take a missing field as feedback somebody
-answered.
+answered. Which roads move each end, and why the stretch is kept apart from the
+reply boundary `last_action_comment_id`, is in `docs/state-machine.md#pinned-state`
+("Pinned state", under its in-review watermarks).
 
-The PR-feedback readers ask it (`DeliveredThread`); parks and resumes never
-do -- their question is whether a new reply exists, and the boundary still
-answers that.
-
-`known_through` sits here because every reader of the shared IssueComment id
-space needs it: the two surfaces are read one after the other, and what a
-watermark over both may cross is bounded by what those two reads prove
-complete. A fix round settles that watermark over the comments it DELIVERED,
-pull-request comments included, so its bound reads the thread once more
-where the first bound would hold one of those below it
-(`known_through_both`): left there, the comment is handed to a developer again
-on every round.
+`known_through` and `known_through_both` bound what a watermark over the shared
+IssueComment id space may cross.
 """
 from __future__ import annotations
 
@@ -64,11 +31,12 @@ from orchestrator.workflow.engine import (
     run_grant_request as _run_grant_request,
 )
 
-# The newest issue-thread comment below the delivered stretch: one the first
-# prompt's excerpt cut, or 0.
+# The newest issue-thread comment below the delivered stretch: one the excerpt
+# of a prompt over the whole thread cut, or 0.
 DELIVERED_AFTER = "delivered_after_comment_id"
 
-# The newest issue-thread comment a developer prompt has been handed.
+# Where the delivered stretch ends: the newest issue-thread comment it holds, or
+# where it starts if it holds none.
 DELIVERED_THROUGH = _delivery_fields.PINNED_DELIVERED_THROUGH
 
 # What the floor reads as where the prompt that set it left nothing out.
@@ -93,7 +61,8 @@ def _answered(seen, ours: set) -> bool:
     anybody; or a bare operator control -- a whole-comment `/orchestrator
     continue`, `add-agent-runs`, or `authorize-oversized` -- which carries no
     words for a developer, so a road answering it spends nothing anybody is
-    owed. Prose around any of them is guidance, and is not answered here.
+    owed. Text on any line beside the command's is guidance, and is not
+    answered here.
     """
     if seen.id in ours or not is_trusted_author(getattr(seen, "user", None)):
         return True
@@ -123,7 +92,7 @@ class DeliveredThread:
         return cls(after, _whole(state.get(DELIVERED_THROUGH)))
 
     def covers(self, comment_id: int) -> bool:
-        """Whether the issue-thread comment `comment_id` has been in a developer prompt."""
+        """Whether the stretch holds the issue-thread comment `comment_id`: handed to a developer, or nobody's input."""
         if self.after is None or self.through is None:
             return False
         return self.after < comment_id <= self.through
@@ -135,7 +104,7 @@ class DeliveredThread:
         return after <= self.through and self.after <= through
 
     def recorded(self) -> tuple:
-        """The ids this record names, each a comment that existed when it was written."""
+        """Both ends: None where unrecorded, 0 for the thread's beginning, else a comment that existed when written."""
         return (self.after, self.through)
 
     @classmethod
@@ -159,12 +128,12 @@ class DeliveredThread:
     ) -> bool:
         """Whether nothing unread stands between this stretch and `boundary`.
 
-        Answered without a read where the stretch already reaches it. Below
-        it, the thread may hold comments some road crossed -- a park's own
-        notice, or a thread an anchor or a park stamped over unread -- and
+        Answered without a read where the stretch already reaches it, and False
+        where an end is unrecorded. Below it, the thread may hold comments some road crossed
+        -- a park's own notice, or a thread an anchor or a park stamped over unread -- and
         with `gh` and `issue` the thread above the stretch is read to say
-        which: every comment up to `boundary` has to be nobody's input, or one
-        of the `quoted` comments a prompt handed a developer whole.
+        which (without them, False): every comment up to `boundary` has to be nobody's input
+        (`_answered`), or one of the `quoted` comments a prompt handed a developer whole.
         """
         if self.after is None or self.through is None:
             return False
@@ -182,11 +151,8 @@ class DeliveredThread:
     ) -> None:
         """Carry this stretch in `state` to `through`, where nothing unread stands between.
 
-        For a road that moves the reply boundary over replies it read: every
-        comment above the stretch up to `through` has to be one of the
-        `quoted` replies its prompt handed a developer whole, or nobody's
-        input -- ours, an outsider's, a bare control the road answered. The
-        thread is read to say so, never taken on the road's word, so a reply
+        The rule is `reaches`'s: what stands above the stretch is read off the
+        thread, the road's word taken for the `quoted` comments alone, so a reply
         a recovered notice was stamped over, or guidance a grant left owed,
         keeps the stretch below it while the boundary moves on.
         """
@@ -200,13 +166,10 @@ def records_delivery(
     """Record what `delivered`, a prompt over the WHOLE issue thread, quoted of it.
 
     `delivered` is the prompt's record, or the stretch it quoted
-    (`DeliveredThread.quoted`) where that was kept apart from the prompt --
-    a captured completion keeps it, for the road that records it once the
-    report is handed on. A pickup above the thread it quoted is inside the
-    stretch, so a settlement after the boundary standing there can carry it.
+    (`DeliveredThread.quoted`) where that was kept apart from the prompt.
     A thread with no human comment on it is recorded all the same, as the
     stretch over our own posts: a stretch left unrecorded there would count
-    no reply a later resume hands over as delivered. That stretch joins the
+    no reply a later resume hands over as delivered. The stretch joins the
     one recorded where the two meet, and otherwise replaces it: a gap between
     them is comments no prompt quoted, and one stretch cannot leave them out.
     """
@@ -223,13 +186,10 @@ def records_delivery(
 def reads_through(state: PinnedState, through: int) -> None:
     """Move the reply boundary to `through` over posts of ours, carrying the delivered stretch with it.
 
-    For a bounded park's walk, which crosses only the comments our ledger
-    names. The stretch follows only where it already reaches the boundary
-    the walk began at (`DeliveredThread.reaches`): the boundary may stand over
-    comments a road crossed with nobody handed them -- an anchor's thread,
-    what a park stamped its notice over -- and the stretch may not step over
-    those to whatever comes after. A road that reads the thread as well
-    carries the stretch itself (`DeliveredThread.carry`).
+    The caller vouches that `through` crosses only posts of ours; the thread is not
+    read. The stretch follows only where it already reaches the boundary the walk
+    began at: the boundary may stand over comments a road crossed with nobody handed
+    them, and the stretch may not step over those to whatever comes after.
     """
     delivered = DeliveredThread.read(state)
     boundary = _whole(state.get(_pinned_keys.LAST_ACTION_COMMENT_ID))
@@ -239,18 +199,17 @@ def reads_through(state: PinnedState, through: int) -> None:
 
 
 def known_through(first_read: list, *recorded) -> int | None:
-    """The newest id a snapshot taken in two reads proves complete beneath, or None.
+    """The newest id beneath which a snapshot's two reads missed no comment landing between them, or None.
 
-    The two IssueComment surfaces share one id space and are read one after
-    the other, so a comment landing on the surface read first, after that
-    read, is in neither read, while a comment numbered above it can land on
-    the surface read second and be in the snapshot. What is certain is that
-    every comment numbered at or below one that already existed when the
-    first read began is in one of the two: the newest comment `first_read`
-    carries, and every id in `recorded` -- ids a record named before either
-    read, such as the ledger of our own posts, the delivered stretch, a
-    persisted watermark, or the frozen record of a prompt this tick built.
-    Anything in `recorded` that is not a whole comment id names nothing.
+    Why two reads of the shared id space need a bound is in the section the
+    module links. What is certain is that every comment numbered at or below
+    one that already existed when the first read began was there for both,
+    though a read may leave some out (those quoting the pinned-state marker,
+    say). Such an id is the newest comment `first_read` carries, and every id
+    in `recorded` -- ids a record named before either read, such as the ledger
+    of our own posts, the delivered stretch, a persisted watermark, or the
+    frozen record of a prompt this tick built. Anything in `recorded` that is
+    not a whole comment id names nothing.
     """
     known = [comment.id for comment in first_read]
     known.extend(found for found in map(_whole, recorded) if found is not None)
@@ -263,11 +222,12 @@ def known_through_both(gh: GitHubClient, issue: Issue, thread: list, conversatio
     Where every comment the second read carries is under `known_through`'s own
     bound, that bound is the answer and nothing more is read. Where one is
     above it, the thread is read again past its first read's newest comment,
-    behind the second read: every comment created before that second read is
-    then in one of the reads, so the bound rises to the newest either carried
-    -- but stays below the first comment the thread read again finds, a reply
-    that landed between the two reads and is in neither batch. Held there, the
-    shared cursor never steps over it, and the next scan delivers it.
+    behind the second read, and the bound rises to the newest id a batch or
+    `recorded` carries -- but stays below the first comment that read finds,
+    one that landed since the first read and is in neither batch. That read
+    names no pinned comment, so a comment quoting the pinned-state marker is
+    left out of it and holds nothing back. What becomes of a comment above the
+    bound is for the scan that next reads it to say.
     """
     bound = known_through(thread, *recorded)
     if all(bound is not None and seen.id <= bound for seen in conversation):

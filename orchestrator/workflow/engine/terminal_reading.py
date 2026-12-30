@@ -24,9 +24,7 @@ log = logging.getLogger("orchestrator.workflow")
 # What a pull request a human already landed reads as.
 _MERGED = "merged"
 
-# The two attributes a pull request's tip is reached through. Named because
-# every arc here reads one of them off a lazily fetched object, and a literal
-# repeated at each site is one a rename would leave behind at some of them.
+# The two attributes a pull request's tip is reached through.
 _HEAD_ATTR = "head"
 _HEAD_SHA_ATTR = "sha"
 
@@ -35,25 +33,14 @@ _HEAD_SHA_ATTR = "sha"
 class _LinkedPullRequest:
     """The pull request an issue records, fetched once and read once.
 
-    One object rather than a fetch per question, because the two terminal
-    states a pull request can be in are two readings of ONE fact. Asked with a
-    fetch each, a merge landing between them answers `open` to the first and
-    `merged` to the second -- which a closed-without-merge arc is right to
-    ignore -- and the stage behind both carries on over a pull request that is
-    finished, spawning a reviewer or measuring a candidate onto work that has
-    landed.
-
     Three shapes, and each is a different answer for a caller. `pr` set is a
-    reading any terminal may act on. `unreadable` is a request that did not
-    come back, which says nothing about either state. Neither set is an issue
+    reading any terminal may act on. `unreadable` is a reading that failed,
+    which says nothing about either state. Neither set is an issue
     that records no pull request at all.
 
-    The HEAD travels with the state for the same reason the two states do. A
-    caller that has to tell what a pull request IS before deciding what to do
-    about it -- the `implementing` stage, whose recorded number can still be
-    the `discussion` plan -- classifies on the head and finalizes on the
-    state, and taking those from two fetches is two moments: a head that moved
-    between them classifies one snapshot and ends another.
+    The head travels with the state so that both describe one snapshot; what
+    needs that is under
+    `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
     """
 
     pr: Any = None
@@ -72,9 +59,8 @@ def _linked_pull_request(
 ) -> _LinkedPullRequest:
     """Read the pull request this issue records, once, guarded.
 
-    The state is read INSIDE the guard with the lookup, because a fetched pull
-    request is lazy: `get_pr` asks GitHub nothing and the request that can fail
-    is the attribute access behind it.
+    The state is read INSIDE the guard with the lookup, so a failure of either
+    is an unreadable pull request rather than an exception to the caller.
 
     `checking` is what the log says the reading was for, since what a failure
     costs differs by the caller that took it.
@@ -93,7 +79,7 @@ def _linked_pull_request(
 
 
 def _pull_request_facts(gh: GitHubClient, number: int) -> _LinkedPullRequest:
-    """The lookup and the lazy reads behind it, as one reading."""
+    """The lookup, and the state and head read off it, as one reading."""
     pull_request = gh.get_pr(number)
     return _LinkedPullRequest(
         pr=pull_request,

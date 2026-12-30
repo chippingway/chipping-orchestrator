@@ -1,31 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The configured verification a landed base rewrite's head failed, kept until the pull request carries it.
+"""The notice of the configured verification a landed base rewrite's head failed, kept until the attempt is retired.
 
 A failed run records no evidence, so the notice on the pull request is the
-whole of what makes the failure actionable: the failing command, how it
-failed, and the tail of what it printed (`rewrite_finish_notices.failure`).
-A notice posted only best effort would be lost with a post that failed, and
-repeated by a retry that ran the commands again. So the finish's evidence
-write records the notice itself on the pinned comment first, beside the
-head it is about (`auto_base_rebase_failed_verification`), before anything
-is posted, and the record stays until the retirement that routes the head
-clears it (`rewrite_finish_writes.retirement`).
+whole of what makes the failure actionable. The notice's whole text is its
+identity: `publishes` posts it only where no comment of ours carries it.
 
-Publishing it (`publishes`) reads the pull request's conversation and posts
-the notice only where no comment of ours already carries it: the notice's
-whole text is its identity, as a park notice's sentence is, and the author
-is held to this orchestrator (`github.comments.authored_by_us`), since text
-on a public thread is trivially copied. So a post whose response was lost is
-found where it landed, and a retry after a write that did not land posts
-nothing a second time. A finish that finds the record for its own landed
-head runs nothing again and publishes the notice it recorded
-(`rewrite_finish_evidence`). A thread nobody could read, or a post that
-raised, holds the route with the record standing for the next tick.
-
-The record is additive and read fail-closed: absent or `null` is none, and
-anything but an object naming a commit and a notice is read as none, which a
-retry answers by deciding afresh.
+Why it is recorded on the pinned comment before it is posted, and the record's
+lifecycle, are in `docs/state-machine.md#pinned-state` ("Pinned state", under
+`auto_base_rebase_failed_verification`).
 """
 from __future__ import annotations
 
@@ -65,7 +48,7 @@ def publishes(finish: LandedFinish, notice: str | None) -> FinishOutcome | None:
     """Put `notice` on `finish`'s pull request once; None where it stands there, HELD where that is unknown.
 
     Its comment is entered in the ledger of this orchestrator's comments on
-    the tick's state, which the retirement behind the route lands -- a post
+    the tick's state, for the finish's next write to land -- a post
     whose id came back, or one an earlier tick landed and the thread shows.
     Nothing is read or posted for no notice.
     """

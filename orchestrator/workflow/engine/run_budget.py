@@ -1,10 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Record durable lifetime run-budget transitions to audit and analytics streams.
+"""Record lifetime run-budget transitions to the audit and analytics streams.
 
 Each sink is guarded independently so one failure cannot cost the other or the
-workflow tick. The shared model owner defines phases and launch identities; the
-field owner renders the ledger and correlation values without changing them."""
+workflow tick. What each phase carries is in
+`docs/observability.md#analytics-sink-analytics_log_path` ("Agent-run budget
+records")."""
 from __future__ import annotations
 
 import logging
@@ -35,13 +36,7 @@ def _emit_charge(
     ledger: AgentRunLedger,
     launch: _run_budget_models.AgentRunLaunch,
 ) -> None:
-    """Record one durable phase of the charge a launch took.
-
-    Both phases are the same record under a different `phase`, because they
-    describe the same launch against the same counts: what separates them is
-    only how far it got, and a reader counting reservations against starts is
-    exactly the reader this pair exists for.
-    """
+    """Record one phase of the charge a launch took; both phases carry the same fields under a different `phase`."""
     _emit(gh, issue.number, launch.stage, {
         **_run_budget_fields._ledger_fields(phase, ledger),
         "agent_role": launch.agent_role,
@@ -60,11 +55,6 @@ def _emit_exhaustion(
     The reading is the one the refusal was actually made on rather than one
     taken again here, so the record and the sentence the park says to the
     thread quote the same numbers.
-
-    No `reservation_id`: a refused launch never took a charge, and a record
-    naming one would correlate against a reservation nothing wrote. The stage
-    and the role are still here -- they are what an operator needs to see
-    which work the ceiling is stopping.
     """
     _emit(gh, issue.number, launch.stage, {
         **_run_budget_fields._ledger_fields(_run_budget_models.BudgetPhase.EXHAUSTED, ledger),
@@ -76,16 +66,10 @@ def _emit_exhaustion(
 def _emit_extension(
     gh: GitHubClient, issue: Issue, ledger: AgentRunLedger,
 ) -> None:
-    """Record the wider ceiling a trusted operator command just bought.
+    """Record the ceiling a trusted operator command asked for, which is no proof that its pinned write landed.
 
     The stage is read off the label the issue is wearing rather than named by
-    a caller, because a grant has no launch to take one from. What it says is
-    where the issue was standing when a human answered its park, which is the
-    whole of what an extension can say about where it happened.
-
-    No role and no reservation, though. The ledger is spent by every role at
-    every stage, so there is no one role a human bought runs for -- and a
-    grant is not a launch, so there is no charge for a correlation to name.
+    a caller, because a grant has no launch to take one from.
     """
     _emit(
         gh,
@@ -101,14 +85,7 @@ def _emit(
     stage: str | None,
     payload: dict[str, Any],
 ) -> None:
-    """Write one budget record to both sinks, under their own envelopes.
-
-    Two independent writes rather than one, and neither is allowed to skip the
-    other: they are separate observability surfaces, and one being unavailable
-    is not a reason to lose the other. Each rides its own guard, so a client
-    or a sink that raises costs the record and nothing else -- the transition
-    it describes is already durable on the issue.
-    """
+    """Offer one budget record to both sinks, each under its own envelope and its own guard."""
     _emit_audit(gh, issue_number, stage, payload)
     _emit_analytics(gh, issue_number, stage, payload)
 

@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The events this process is filing behind a durable word that they may be out, for a caller with no log to ask.
 
-A caller that leaves such a word on GitHub -- a landed rewrite's `base_rebased` record -- asks the stream before filing
-the event again (`events.filed`); with no audit log that stream is this process's tail alone, so the word counts as the
-event filed, at most once, unless this process noted it owing (`owes`) and never filed it (`pays`). The note lives on
-the repository's client, shared with its worker clients (`github/client.GitHubClient._for_worker_thread`), so a worker
+What such a word counts as with no audit log configured is in `docs/state-machine.md#base-refresh` ("The base-rewrite
+finalization contract"). The note lives on the repository's client, shared with its worker clients
+(`github/client.GitHubClient._for_worker_thread`), so a worker
 taking over from one lost mid-filing still owes it, and another repository's never mixes in.
 """
 from __future__ import annotations

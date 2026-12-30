@@ -1,48 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The `base_rebased` event a landed base rewrite's finish files, once per landed head.
+"""The `base_rebased` event a landed base rewrite's finish files, unless it finds the event filed already.
 
-The event goes out behind the landing's notice and ahead of the checkpoint
-that marks the head announced (`rewrite_finish`), and no write lands in the
-same breath as it: the event stream is not the pinned comment. A finish lost
-between the two -- or one whose checkpoint was refused or never confirmed
-behind the event -- leaves an attempt with no mark, whose event may already be
-out, and nothing on the comment can say it is not: a finish from before the
-attempt recorded its events (`pending_auto_base_rebase_announced_event`)
-filed the event and died behind it with no record at all. So until the mark
-is down, every finish asks the event stream itself first
-(`github.events.filed`: the client's in-memory tail, then the whole audit log
-and every rotated copy of it beside it, however long the retry took and
-however often the log was rotated meanwhile), record or no record, and files
-the event only where the stream does not carry it. A stream that would not
-read is nobody's answer: the finish is held with nothing filed, relabelled, or
-retired, for the next tick to ask again -- so an audit log the process cannot
-read holds every landed rewrite's route until it reads. Once the mark is down,
-no later finish announces the head at all.
-With no audit log the stream is this process's tail alone, so the attempt's
-record of the event is taken as the event filed -- once at most, never twice:
-a process lost between record and event files none, while this process's
-finish cut short there still owes it (`owed_events`), and one whose record was
-refused outright for another producer's owes nothing it noted for that write.
-
-The attempt records the event ahead of filing it, in a guarded write of its
-own (`rewrite_finish_writes.ANNOUNCED_EVENT`), decided on the attempt: the
-event goes out only behind a write proving the attempt still stands as the
-finish read it, and the record tells whoever reads the comment that the event
-may be out. It lands over a copy of the tick's state, and the tick takes in
-that one field and nothing else the write read, so the checkpoint behind it
-is still decided on every other record as the tick read it. A record that did
-not land is where the finish stops, with nothing filed. That write is
-prepared ahead of the notice too (`prepares_the_record`), beside the
-checkpoint's own preparation: it is made over the comment as the tick read
-it, its round included, which only the checkpoint resets, so a comment with
-room for the checkpoint can still have none for the record, and nothing is
-posted or filed for an announcement whose first write could not land.
-
-The event reports the round the reviewer is asked to spend afresh on the
-landed head, which every finish resets, and how the head reached its finish
-(`method`) -- the payload every finish has always filed, which live issues and
-the audit sink already carry.
+The event goes out ahead of the mark that says it did, and no write lands in
+the same breath as it: the event stream is not the pinned comment. So until the
+mark is down a finish asks the stream before it files (`files`), and files only
+behind a guarded write recording the event on the attempt. What a reading of
+the stream proves, with an audit log and without one, and what the attempt's
+record says beside it, is in `docs/state-machine.md#pinned-state` ("Pinned
+state", under `pending_auto_base_rebase_announced_event`).
 """
 from __future__ import annotations
 
@@ -80,14 +46,16 @@ def method(finish: LandedFinish) -> str:
 
 
 def files(finish: LandedFinish, staged: PinnedState) -> FinishOutcome | None:
-    """File `finish`'s `base_rebased` event once, recorded on the attempt ahead of it; None to go on.
+    """File `finish`'s `base_rebased` event unless it is filed already, recorded on the attempt ahead; None to go on.
 
     The event stream is asked first, whatever the attempt records, and
     nothing is filed where it carries the event; HELD where it would not read.
     With no audit log, an attempt recording the event is taken as having
-    filed it, save where this process owes it (`owed_events.unfiled`).
-    `staged` is the checkpoint's own state, which carries the record too. The
-    outcome of the record's own write where that did not land.
+    filed it, save where this process owes it (`owed_events.unfiled`); a record
+    refused outright leaves no debt this call noted. `staged` is the
+    checkpoint's own state, which carries the record too. Where the record's
+    own write was refused or never confirmed, nothing is filed and its outcome
+    is the answer.
     """
     named = {"issue_number": finish.issue.number, "sha": finish.head}
     found = _github_events.filed(finish.gh, _REBASED, **named)
@@ -129,7 +97,9 @@ def files(finish: LandedFinish, staged: PinnedState) -> FinishOutcome | None:
 def prepares_the_record(finish: LandedFinish) -> FinishOutcome | None:
     """None where the record of `finish`'s event would land now, or the attempt already carries it; REFUSED otherwise.
 
-    Measured over the comment read afresh, as `_records` would write it.
+    Measured over the comment read afresh, with the round as the tick read it:
+    the checkpoint behind it resets that, so a comment with room for the
+    checkpoint can still have none for the record.
     """
     if finish.state.get(_FILED) == finish.head:
         return None
@@ -143,10 +113,9 @@ def _records(finish: LandedFinish, staged: PinnedState) -> FinishOutcome | None:
     the record alone: every other field the checkpoint is decided on stays as
     the tick read it, so a record that reads otherwise before the checkpoint
     still refuses the checkpoint behind it. What else the tick staged and had
-    not written rides this write too and is taken in by neither, so the
-    checkpoint behind it lands it again, spelled as before: nothing a tick
-    stages adds up -- a run's usage is accounted at the tracked spawn, never
-    staged -- so the second landing counts nothing twice.
+    not written lands here too, and again with the checkpoint
+    (`docs/state-machine.md#base-refresh`, "The base-rewrite finalization
+    contract", under **Open**).
     """
     held = copy.deepcopy(finish.state)
     recorded = _recording(finish)

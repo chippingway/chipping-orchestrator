@@ -2,36 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pinned issue usage totals and the receipt posted when a workflow ends.
 
-The totals keep what each run's usage record states its cost and tokens mean
-(`usage.cost_evidence`, `usage.token_evidence`) rather than one figure merging
-them. `issue_cost_evidence` is every counted run's cost reduced the way
-`reduce_costs` reduces many -- an amount per basis, beside the dates an
-estimate's rates were verified on, and the weakest completeness any run states
--- so a CLI-reported amount, each provider's API estimate, unpriced usage, and an
-amount whose basis nothing states stay apart, and a subtotal never reads as
-complete spend. `issue_total_tokens` adds each run's non-overlapping total
-(`token_evidence.non_overlapping_total`) where its evidence settles one; a run
-whose total that evidence leaves unknown adds nothing to it and is counted in
-`issue_total_tokens_unknown_runs` instead. `issue_total_cost_usd` sums each
-complete cost and `issue_cost_sources` keeps the distinct cost tags, but no
-receipt reads either where the evidence stands.
-
-Runs an earlier build counted carry no evidence, and none is inferred for them:
-not from `issue_cost_sources`, a backend, or a model. Their totals read as one
-usage record without evidence (`EarlierUsage`) -- their summed cost under the
-`unknown` basis with an `unknown` completeness, and their tokens as that build
-summed them, with a cache overlap nothing establishes. The first run this build
-counts over them folds that reading into `issue_cost_evidence` and keeps how
-many they were in `issue_unevidenced_runs`, so the runs counted after them
-never make their basis or overlap known.
-
-Updating these cumulative usage counters decides nothing about the separate
-lifetime launch allowance, whose ledger reads the run count only as a floor
-under its own charges.
-
-The field names are shared with the accounting checkpoint
-(`usage_checkpoint`), the one writer of these totals, whose arithmetic over a
-fresh reading and spelling rules live on `usage_counters`."""
+What each total states, what an earlier build's totals read as, and how the
+receipt words both are in `docs/state-machine.md#pinned-state` ("Pinned
+state")."""
 from __future__ import annotations
 
 import math
@@ -75,11 +48,12 @@ _EARLIER_READS = (COST_EVIDENCE, _pinned_keys.ISSUE_AGENT_RUNS, TOTAL_COST)
 
 @dataclass(frozen=True)
 class EarlierUsage:
-    """The runs an earlier build counted on an issue's totals, with no evidence of what their cost and tokens mean.
+    """The runs an issue counted with no evidence of what their cost and tokens mean, and the cost read with them.
 
-    Read as one usage record without evidence (`cost_evidence.recorded_cost`):
-    their summed `issue_total_cost_usd` under the `unknown` basis with an
-    `unknown` completeness, none where they summed no amount.
+    Off totals that keep no evidence, `of` reads both as
+    `docs/state-machine.md#pinned-state` ("Pinned state") says. Beside
+    evidence, `IssueUsage.read` takes the recorded count and that evidence, or
+    an unknown cost where it is damaged.
     """
 
     runs: int
@@ -117,7 +91,10 @@ class IssueUsage:
 
     @classmethod
     def read(cls, record: Mapping[str, Any]) -> IssueUsage:
-        """The totals `record` carries: one keeping no evidence read as an earlier build's, a damaged one as unknown."""
+        """The totals `record` carries: without evidence read as an earlier build's, damaged evidence as unknown.
+
+        A count spelled as none reads as 0.
+        """
         earlier = EarlierUsage.of(record)
         if earlier is None:
             earlier = EarlierUsage(
@@ -151,8 +128,7 @@ def carried_cost(spelled: Any) -> _usage_cost.CostEvidence | None:
 
     It has to be evidence a usage record carries (`CostEvidence.from_dict`),
     and its amounts, each a float already, have to add up to a total one holds
-    too: two bases' amounts can each fit and their sum not, and a receipt
-    states that sum.
+    too.
     """
     evidence = _usage_cost.CostEvidence.from_dict(spelled)
     if evidence is None:
@@ -167,27 +143,13 @@ def carried_cost(spelled: Any) -> _usage_cost.CostEvidence | None:
 def _format_issue_usage_verdict(state: PinnedState) -> str | None:
     """Render the cumulative per-issue usage verdict for a terminal surface.
 
-    Reads the totals the accounting checkpoint lands on pinned state and
-    returns a single visible line:
+    One visible line:
 
         :receipt: this issue: 3 agent runs · 45,200 tokens · $0.87 (CLI-reported)
 
-    The cost is worded off `issue_cost_evidence` by the shared `cost_text`
-    owner, as the trajectory viewer words one: an amount never without its
-    basis -- a Gemini API token estimate where Antigravity usage was priced on
-    Gemini rates, `blended` with each basis's own amount beside it where the
-    runs were stated on several -- an `incomplete subtotal` where some usage
-    carries no amount, `completeness unknown` where nothing states how much an
-    amount covers, and `unpriced`, `no usage`, or `cost unknown` where no amount
-    is stated at all. The tokens say how many runs their count settles no
-    non-overlapping total for. An issue whose totals keep no evidence -- every
-    run an earlier build counted -- reads as those runs (`EarlierUsage`), its
-    cost unknown in basis and completeness however `issue_cost_sources` tags
-    it.
-
     Returns None when no agent run was ever counted (`issue_agent_runs` is
-    0 / absent) so a terminal with nothing to report skips the line instead
-    of posting a zero receipt.
+    0, absent, or no count) so a terminal with nothing to report skips the line
+    instead of posting a zero receipt.
     """
     usage = IssueUsage.read(state.state_data)
     if usage.runs <= 0:
@@ -203,12 +165,9 @@ def _post_issue_usage_verdict(
 ) -> None:
     """Post the terminal usage verdict as its own tracked issue comment.
 
-    Thin wrapper over `_format_issue_usage_verdict` + `_post_issue_comment`
-    for the PR merged / rejected finalizers, which otherwise post no comment
-    of their own. Must run BEFORE the finalizer's `write_pinned_state` so the
-    comment id lands in the same persisted state and a later drift/watermark
-    tick recognizes it as orchestrator-authored. A no-op when there is
-    nothing to report (no counted agent run).
+    Must run BEFORE the finalizer's `write_pinned_state` so a comment id the
+    post came back with lands in the same persisted state. A no-op when
+    there is nothing to report (no counted agent run).
     """
     verdict = _format_issue_usage_verdict(state)
     if verdict:

@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Question, design-discussion, pull-request follow-up, and human-reply resume prompts.
 
-The question and discussion prompts open on the shared issue-context preamble
-(`prompt_context._issue_context`), which carries the trusted thread. Discussion
-rounds carry the publication and commit instructions their confirmed plan needs;
-question and follow-up rounds preserve the response markers their readers expect,
-and the developer resumes restate the report contract beside them."""
+The full-context question and discussion prompts open on the shared
+issue-context preamble (`prompt_context._issue_context`); the follow-ups to a
+live session quote only the replies they are handed. Discussion rounds carry
+the publication and commit instructions their confirmed plan needs;
+the pull-request follow-up teaches the `ACK:` line its reader expects, and both
+developer resumes carry the report contract
+(`docs/workflow.md#developer-report-contract-in-developer-prompts`)."""
 from __future__ import annotations
 
 from github.Issue import Issue
@@ -44,28 +46,16 @@ def _build_question_prompt(
 ) -> str:
     """Compose the read-only prompt used by the `question` stage.
 
-    The agent runs in the per-issue `issue-N` worktree with read-only
-    expectations: it must answer the standing question (or ask a focused
-    follow-up of its own) without touching code, committing, or pushing.
-    The orchestrator parks on any commit / dirty-tree output, so the
-    prompt is explicit about that contract.
-
-    The tracked-repos awareness block is included for a multi-repo
-    deployment; it lists the sibling checkouts as read-only references
-    and does not soften this stage's own no-write contract (the block's
-    framing defers write permission to the surrounding prompt, which
-    grants none here).
-
     Where the whole prompt would outgrow one argument (`_ARGUMENT_BYTES`),
     the conversation gives way from its head, so the newest comments that
     close it are the last of it to go. Its last `reserved` characters -- the
-    replies a recovery answers -- go under their heading
+    replies the round answers -- go under their heading
     (`_QUESTION_REPLIES_HEADING`), which the caller's bound on the
     conversation's characters does not count and the byte cut does, and they
     and it outlast the issue body as well: a body leaving them too little room
     gives way from its tail, keeping the opening that asks the question, before
-    any of them does. Only where they alone are more than one argument takes
-    does the heading go, and they give way from their head like any
+    any of them does. Only where they do not fit beside an emptied body does
+    the heading go, and any overflow left is cut from their head, as from any
     conversation. With nothing reserved there is no heading, the body never
     gives way, and a body too long for one argument beside any conversation is
     left for the launch to refuse. Every cut falls on whole characters.
@@ -122,10 +112,9 @@ def _build_question_followup_prompt(comments: list) -> str:
     """Compose the resume prompt the question stage sends back to its
     locked agent session after a human reply.
 
-    Mirrors `_resume_developer_on_human_reply`'s shape -- a quote of the
-    incoming comments -- but reiterates the read-only / no-commit
-    contract so a multi-tick conversation cannot drift into the agent
-    deciding to "just implement the fix".
+    It reiterates the read-only / no-commit contract so a multi-tick
+    conversation does not drift into the agent deciding to "just implement the
+    fix".
     """
     body = _SECTION_SEP.join(
         _prompt_context._quote_comment_line(comment) for comment in comments
@@ -150,35 +139,13 @@ def _build_discussion_prompt(
 ) -> str:
     """Compose the full-context prompt used by the `discussion` stage.
 
-    Every round that cannot be handed to a live session gets this one: the
-    conversation's first, and any later one whose backend returned no session
-    id to resume. Both need the issue body, the title, and the trusted thread
-    inline, because the agent reading it has nothing cached to answer against.
-
-    The stage exists to widen a design before anyone commits to it, so this
-    prompt is shaped against the two ways an agent narrows one. It has to
-    research the repository itself, because a round spent asking humans for
-    facts that `git log` answers is a round the design does not advance; and it
-    has to keep the questions it comes back with at the architecture level,
-    because trivia crowds out the decisions a human is actually needed for.
-
-    What it must end on is a numbered frontier: the subset of open questions
-    whose answers do not depend on another open question, each with a
-    recommended answer, so a human replies by number instead of re-deriving the
-    tree. Everything downstream of those waits for a later round, which is what
-    keeps one comment from asking for a decision that the answer above it may
-    make moot.
-
-    The agent runs in the per-issue `issue-N` worktree under the same
-    expectations the `question` stage sets -- the orchestrator parks on any
-    commit or dirty tree -- with one exception the human has to unlock. Once
-    they confirm on the thread that both sides understand the design the same
-    way, the agreed design is written down in `plan_path` and committed there,
-    alone: that commit is the stage's only artifact, and the orchestrator
-    checks the branch against the base before publishing it, so the prompt
-    states the same bound the check enforces. The path is passed in rather
-    than spelled here because the owner that refuses to publish anything else
-    is the owner that names it.
+    What a round is asked for is in
+    `docs/workflow.md#discussion-stage--architecture-discussion-on-the-discussion-label`.
+    The agent is sent to the repository first because a round spent asking
+    humans for facts that `git log` answers is a round the design does not
+    advance, and held to the architecture level because trivia crowds out the
+    decisions a human is actually needed for. A question that depends on another
+    open one waits for a later round, since the answer above it may make it moot.
     """
     context = _prompt_context._issue_context(spec, issue, comments_text, specs)
     return (
@@ -231,8 +198,8 @@ def _plan_publication_instruction(plan_path: str) -> str:
     Both discussion prompts carry this verbatim because both can be the round
     the confirmation lands on: an opening prompt is also what a later round
     with no session to resume is given, and the humans may well have confirmed
-    the design several rounds before that. The bound is stated as the check
-    states it -- one path, nothing else, no push -- since an agent that
+    the design several rounds before that. The bound on the commit is stated as
+    the check states it -- one path, nothing else -- since an agent that
     commits a second file has its whole plan refused rather than trimmed.
     """
     return (
@@ -256,19 +223,10 @@ def _build_discussion_followup_prompt(
 ) -> str:
     """Compose the resume prompt a discussion round sends its locked session.
 
-    The humans replied to a numbered frontier, so what this round owes them is
-    not another opening analysis but the same tree redrawn: their answers
-    close the branches they chose, and closing those is what makes the
-    questions underneath answerable for the first time. Asking for a fresh
-    frontier is therefore the whole request -- a round that only acknowledged
-    the reply would leave the conversation exactly where the last one did.
-
-    This is also the prompt the confirmation itself arrives on, so it carries
-    both halves of the contract and the boundary between them. An answered
-    question is still not permission to build: only a reply that says the two
-    sides understand the design the same way unlocks the one write this stage
-    allows, and what that write may touch is stated as narrowly as the check
-    that refuses everything else.
+    It asks for the design tree redrawn and a fresh numbered list, under the
+    contract `_build_discussion_prompt` links, since a round that only
+    acknowledged the reply would leave the conversation exactly where the last
+    one did.
     """
     body = _SECTION_SEP.join(
         _prompt_context._quote_comment_line(comment) for comment in comments
@@ -304,12 +262,12 @@ def _build_discussion_followup_prompt(
 
 
 def _build_pr_comment_followup(comments: list) -> str:
-    """Compose a dev-fix prompt from new PR-side comments.
+    """Compose a dev-fix prompt from the feedback items a fix round was handed.
 
-    The dev session has not seen any PR comment before (those live on a
-    different surface than the issue thread it was fed at spawn time), so a
-    short preamble is needed to frame the request -- otherwise a comment like
-    "rename foo to bar" reads as freeform chatter without context.
+    One written on the pull request comes off a different surface than the issue thread
+    the dev session was fed at spawn time, so a short preamble is needed to
+    frame the request -- otherwise a comment like "rename foo to bar" reads as
+    freeform chatter without context.
     """
     body = _SECTION_SEP.join(
         _prompt_context._quote_comment_line(comment) for comment in comments
@@ -346,14 +304,9 @@ def _build_human_reply_followup(comments: list) -> str:
     """Compose the resume prompt a parked developer session receives when a
     human replies on the issue thread.
 
-    The replies, one per paragraph, are the whole of the new task: the session
-    already holds its stage's instructions in its transcript. The subject and
-    report contracts are restated anyway, because that transcript may predate
-    them or carry another stage's prompt -- and because this text is also what
-    follows the respawn preamble when the resume rotates into a fresh session,
-    which holds no transcript at all and is taught no subject contract by the
-    preamble. A reply is often what lets the parked work finish, so the agent
-    it reaches may well commit.
+    The replies, one per paragraph, are the whole of the new task. Why the subject and
+    report contracts are restated beside them is in
+    `docs/workflow.md#commit-subject-contract-in-commit-producing-prompts`.
     """
     replies = "\n\n".join(
         _prompt_context._quote_comment_line(comment)

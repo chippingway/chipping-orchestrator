@@ -3,21 +3,12 @@
 """How far a park that ends an agent run may say this thread has been read.
 
 A post can land above a human reply that arrived during the agent run. The
-walk stops at the first comment the orchestrator id ledger does not claim, and
-advances only through comments this tick actually posted and identified. It
+walk stops at the first comment the orchestrator id ledger does not claim. It
 never reads the thread's tip: a tip is where a comment nothing here has looked
 at lands, and crossing one is the only failure on this road that a later poll
-cannot undo.
-
-It sits in the engine rather than in one stage because every park that waits
-for a human after an agent run owes it, and the funnel those parks go through
-is `guards.py` beside it: `bounded=True` stamps this walk instead of the id of
-the notice the park just posted. The implementing question and checkout parks,
-which post and emit for themselves, stamp it directly, and so do the run-limit
-notice and the validating stage's parks of a returned verdict
-(`stages/validating/review_parks.py`), which post their own notice ahead of
-the reads that decide whether a park lands behind it and report the wait only
-once their write is down.
+cannot undo. Which parks take the walk, and how each asks for it, are in
+`docs/state-machine.md#pinned-state` ("Pinned state", the HITL park), and for
+the question stage in `docs/state-machine.md#_handle_question-label-question`.
 
 The refusal a bare `/orchestrator continue` earns on a park waiting for real
 guidance is posted here (`_refuse_parked_continue`), because this walk is what
@@ -27,15 +18,9 @@ beside that reader would import this owner back through the record.
 
 A disposition whose parks all follow one run can ask for the walk once, for
 every park taken inside it (`bounded_parks`), rather than threading the flag
-through every owner between the run and a park deep in its disposition: the
-initial decomposition's, whose run was handed a frozen reading of a parked
-thread, and whose split can park on a lineage it cannot prove, a child it could
-not create or seed, or a release refused -- and its retry-cap park, whose lost
-write's repair (`park_notices.reconcile`) walks too inside the scope. The
-question stage's disposition asks the same way, since each of its five parks
-ends the run before it.
-The scope is per execution context,
-like the edit question (`github/edit_questions.py`), so the threads a tick fans
+through every owner between the run and a park deep in its disposition.
+The scope is per execution context, like the edit question
+(`github/edit_questions.py`), so the threads a tick fans
 out across never see each other's.
 
 `guards.py` reads this owner rather than the other way round, so nothing here
@@ -61,8 +46,8 @@ from orchestrator.workflow.engine import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-# Whether a park taken in this execution context follows a run that asked for
-# the bounded walk on every park its disposition takes.
+# Whether a park taken in this execution context is bounded without asking for
+# it (`bounded_parks`).
 _BOUNDED: ContextVar[bool] = ContextVar("bounded_parks", default=False)
 
 _CONTINUE_NEEDS_GUIDANCE_MSG = (
@@ -93,39 +78,18 @@ def _read_this_far(
 ) -> int | None:
     """How far a park ending a RUN may record this thread as read, or None.
 
-    Past every comment of ours above the watermark and past nothing else. A
-    park's notice has to carry the watermark over itself, or the next tick
-    reads our own sentence as somebody's fresh guidance and pays a developer
-    to answer it. But the run this park ends took minutes, and a human writing
-    in that window wrote something no reading here has looked at: carried to
-    the thread's tip instead, the notice takes their comment with it and it is
-    skipped for good.
-
-    So the walk stops at the first comment that is not ours, which is the
+    Through the unbroken run of our own comments above the watermark, as the
+    ledger names them: the first comment that is not ours is the
     boundary between what this tick read and what landed behind its back.
-    Which comments are ours is read off the ledger every post writes to, since
-    that is the one record here that names them. The pinned state comment is
-    left out of the read by its id and nothing else: read by its marker
-    instead, a reply that merely quotes the marker is invisible to the walk,
-    which then steps over it to the notice above and records it read.
+    The pinned state comment is left out of the read by its id and nothing
+    else: read by its marker instead, a reply that merely quotes the marker is
+    invisible to the walk, which then steps over it to the notice above and
+    records it read.
 
-    None -- the mark stays where it is -- answers three threads, and none of
-    them may fall back to the tip:
-
-    - A post this ledger did not gain. What may be advanced through is a
-      comment actually posted and identified, and an id nothing read
-      identifies none. Our own unrecorded sentence carries our marker with no
-      ledger entry behind it, so every delivery reading refuses it as forged
-      and the worst it costs is a poll rather than somebody's comment.
-    - A thread with no watermark to walk from. The tip is where the comment
-      written DURING the run is too, and nothing distinguishes the two by id;
-      the pickup that starts an issue anchors the mark to its own comment so
-      that this is a legacy issue rather than the ordinary road.
-    - A thread this call cannot re-read, which must not raise. Every caller
-      asks this AFTER its notice is on the thread and BEFORE its own write
-      records the park, so an exception here strands one notice said with
-      nothing durable behind it, and the next poll reruns the agent the notice
-      was about and says it again.
+    None -- the mark stays where it is -- answers a notice whose id the ledger
+    did not gain, a thread with no watermark to walk from, and one this call
+    cannot re-read, which is logged and never raised
+    (`docs/state-machine.md#pinned-state`, "Pinned state", the HITL park).
     """
     ours = _comments._orchestrator_ids(state)
     if ours == said_before:
@@ -155,13 +119,10 @@ def _read_this_far(
 def _stamp_read_this_far(
     gh: GitHubClient, issue: Issue, state: PinnedState, said_before: set,
 ) -> None:
-    """Record the bounded reading on the state, where there is one to record.
+    """Record the bounded reading on the state, or leave the mark where it was where there is none.
 
-    The conditional IS the rule: an answer of None is a thread this tick may
-    not claim to have read any further than it already had, so the mark is
-    left exactly where it was. A walk over posts of ours crosses nothing
-    unread, so the delivered stretch moves with it where it reached the mark
-    (`thread_delivery.reads_through`).
+    A walk over posts of ours crosses nothing unread, so the delivered stretch
+    moves with it where it reached the mark (`thread_delivery.reads_through`).
     """
     read_to = _read_this_far(gh, issue, state, said_before)
     if read_to is not None:
@@ -177,12 +138,7 @@ def _refuse_parked_continue(
     """Consume a content-free `/orchestrator continue` and post a refusal on a
     park that needs real human guidance, leaving the issue parked.
 
-    Shared by the dev-parking stages (`implementing`, `documenting`,
-    `validating`, `resolving_conflict`): a bare continue on a non-retryable
-    park carries no answer, so post a single note and advance the issue
-    watermark past BOTH the command and the refusal (so neither re-fires next
-    tick and the refusal is not re-posted every poll). `awaiting_human` stays
-    set. Mutates in-memory state only; the caller writes pinned state.
+    Mutates in-memory state only; the caller writes pinned state.
 
     `refused` is the batch the caller CLASSIFIED, and the watermark is taken
     from it rather than from the thread's tip: guidance can land between the

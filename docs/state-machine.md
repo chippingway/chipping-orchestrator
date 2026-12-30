@@ -115,9 +115,9 @@ the `duplicate_active` gate, the writer claim, and what each step reads and writ
 Two parks are answered by the dispatcher rather than by a stage. An issue standing on `agent_run_limit` has spent
 every agent run it is allowed, so it is held ahead of the handler table, stepping aside for work that has ended — a
 closed issue, or a recorded pull request that has merged or been closed — so a terminal arc can finish. The one
-reading of a thread that lifts it is a trusted `/orchestrator add-agent-runs N`, bounded per command, which persists
-an allowance of exactly `used + N`, puts back the park the refused launch was on, and lets that tick go on to the
-stage its label names ([the agent-run-limit
+reading of a thread that lifts it is a trusted `/orchestrator add-agent-runs N`, bounded per command, which writes an
+allowance of exactly `used + N`, the park the refused launch was on put back beside it, and lets that tick go on past
+the hold ([the agent-run-limit
 hold](state-machine/delivery-stages.md#the-agent-run-limit-hold-every-dispatch-ahead-of-every-handler)). The second is
 `report_record_damaged`, taken by the developer-report reconciliation. It is announced once and then held silently,
 and the same guard retires it once the record is repaired and settled or the field is cleared to abandon the report.
@@ -140,15 +140,17 @@ admission refuses no route runs at all, and an admitted record naming no branch 
 proven the issue's own, is left the same way ([branch refusal](state-machine/labels-and-state.md#branch-refusal)).
 
 A pre-PR worktree rebases locally; a PR-having one in `workflow:validating` / `workflow:documenting` / `in_review` /
-`workflow:fixing` pushes the clean rebase with a pinned `--force-with-lease`, resets `review_round`, records the
-report the landed head is owed (`developer_report_rewrite_debt`) ahead of the write that clears its attempt, and
-relabels to `workflow:validating`, reaching `workflow:resolving_conflict` only when the rebase actually leaves
-conflicted files. That push goes through the size gate before it is made, and the push itself publishes exactly the
-candidate the rebase left, leased to the head it replaced. The `question` and `discussion` labels — and the parks and
-in-flight discussion records that outlive them — skip both paths. A branch is also left where it is while a record
-somebody wrote ahead of the thing it describes stands — a developer report recorded or bound and not yet settled, an
-Antigravity docs launch whose outcome nothing recorded (`docs_launched_sha`), and a captured developer completion
-nothing has resolved among them.
+`workflow:fixing` pushes the clean rebase with a pinned `--force-with-lease`. Where the finish of that landing routes
+the head, it has reset `review_round` and recorded the report
+the landed head is owed (`developer_report_rewrite_debt`; a standing claim the rewrite cannot be carried onto is left as
+it is) ahead of the write that clears its attempt, and relabelled to `workflow:validating`; a finish that stops or
+leaves the head to another rebase is in the contract linked below. The issue reaches
+`workflow:resolving_conflict` only when the rebase actually leaves conflicted files. That push goes through the size
+gate before it is made, and the push itself publishes exactly the candidate the rebase left, leased to the head it
+replaced. The `question` and `discussion` labels — and the parks and in-flight discussion records that outlive them —
+skip both paths. A branch is also left where it is while a record somebody wrote ahead of the thing it describes stands
+— a developer report recorded or bound and not yet settled, an Antigravity docs launch whose outcome nothing recorded
+(`docs_launched_sha`), and a captured developer completion nothing has resolved among them.
 
 A process lost anywhere in that rebase comes back to the record the attempt pinned. Every landed head — one the
 refresh published itself, one its recovery's retry pushed again, and one its recovery found already standing — is
@@ -205,9 +207,11 @@ of the run that adjudicates one. Additive records sit beside them:
   disposition, the approval's squash, a landed automatic base rewrite, and a final docs pass ([evidence
   transaction](state-machine/delivery-stages.md#the-verification-evidence-transaction-every-dispatch)).
 - `developer_report_rewrite_debt` — the report a rewrite of the pull request's head leaves owed, recorded by
-  `workflow:resolving_conflict` for every head its own push rewrites, by the base refresh for each clean auto rebase
-  whose push lands, and by the authorized settlement of a replay a late generation took over; a final-docs pass
-  records none. While any claim stands, readable or not, the dispatcher holds `workflow:documenting` and `in_review`,
+  `workflow:resolving_conflict` for the heads its own push rewrites, by the base refresh as its finish announces a
+  landed clean auto rebase, and by the authorized settlement of a replay a late generation took over. None is recorded
+  where the comment has no room for it, which holds the head back from its reviewer, or over a standing claim
+  the rewrite cannot be carried onto, which is left as it is; a final-docs pass records none. While any claim stands,
+  readable or not, the dispatcher holds `workflow:documenting` and `in_review`,
   and the validating report hold resumes the developer for a fresh report of that head, with no human reply
   ([rewritten-head report debt](state-machine/delivery-stages.md#the-rewritten-head-report-debt-every-dispatch)).
 - `decomposer_correction` — the one manifest correction an initial decomposition may be allowed once a completed run's
@@ -241,8 +245,9 @@ in [`workflow.md`](workflow.md).
 
 An open issue with no workflow label: an issue from outside `ALLOWED_ISSUE_AUTHORS` is silently skipped; otherwise
 the handler posts the pickup comment, anchors `pickup_comment_id` and `last_action_comment_id` on
-it (the reply boundary, and the floor the park ending the first agent run walks from) with no delivery recorded, so
-nothing on the thread counts as delivered feedback until the first prompt records the stretch its bounded excerpt
+it where the post came back with an id (the reply boundary, and the floor the park ending the first agent run walks
+from) with no delivery recorded, so nothing on the thread counts as delivered feedback until the first prompt records
+the stretch its bounded excerpt
 quoted, snapshots `user_content_hash`, and routes to
 `workflow:decomposing` (`DECOMPOSE=on`) or `workflow:implementing` (off), running that stage's handler in the same
 tick. Full flow: [`state-machine/delivery-stages.md`][pickup].

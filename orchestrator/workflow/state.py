@@ -2,10 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Define the workflow and control label strings and their namespace boundary.
 
-Live GitHub labels keep their exact wire values, and those values are the
-whole vocabulary: a bare name that is not one of them is a repository label,
-whatever state it resembles. Stage names strip the namespace for analytics,
-audit events, and sessions.
+What each label means, and which sinks take the stage name in its place, are in
+`docs/state-machine.md#workflow-labels`.
 """
 from __future__ import annotations
 
@@ -36,13 +34,9 @@ class WorkflowLabel(StrEnum):
 class ControlLabel(StrEnum):
     """Modifiers that coexist with a workflow state.
 
-    These values gate or redirect processing while leaving the underlying
-    ``WorkflowLabel`` intact. They never enter the workflow transition table.
-
-    ``BACKLOG`` and ``PAUSED`` are the operator's own controls and keep their
-    bare spelling for a human to type; ``COMMUNITY_CONTRIBUTION`` is written by
-    the orchestrator's open-PR sweep, so it is namespaced with everything else
-    the orchestrator applies.
+    These values gate processing, or mark a pull request, while leaving the
+    underlying ``WorkflowLabel`` intact. They never enter the workflow
+    transition table.
     """
 
     BACKLOG = "backlog"
@@ -51,13 +45,7 @@ class ControlLabel(StrEnum):
 
 
 def stage_name(label: str | WorkflowLabel | None) -> str | None:
-    """Return the bare tag a workflow label names its state by.
-
-    Analytics rows, audit event payloads, and the stage an agent session is
-    attributed to are their own compatibility contract, independent of how the
-    label is spelled on GitHub, so each of those sinks is handed the tag rather
-    than the label carrying it.
-    """
+    """Return the bare tag a workflow label names its state by, or None for no label."""
     if label is None:
         return None
     return str(label).removeprefix(_LABEL_NAMESPACE)

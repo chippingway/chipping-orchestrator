@@ -2,25 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Delivery receipts: the identity a notice is minted under, and the comments of ours that carry it.
 
-A notice that has to reach its thread once cannot be posted and recorded in
-one operation: a post GitHub took whose answer was lost names no id, and a
-process can die between the post and the write behind it. So the notice is
-posted carrying a receipt, and a later tick that finds a comment of ours
-carrying it knows the notice was said, and does not say it again.
-
-A receipt minted here (`mint`), and recorded on the pinned state before the
-post, is sixteen lowercase hex digits, eight random bytes. That spelling is a
-current format: live pinned records and comments carry it. A recorded receipt
-is held to it (`well_formed`) before it is trusted to name anything, since a
-record a hand edit left may name nothing to look for.
+A receipt minted here (`mint`) is sixteen lowercase hex digits. That spelling is
+a current format, which live pinned records and comments carry, and
+`well_formed` says whether a recorded receipt has it.
 
 A receipt is found (`carrying`) by the text a comment carries -- a hidden
 marker around a minted receipt, or a whole sentence that is its own identity --
-and by its author, through `github.comments.carries_own_marker` against the
-client's login: the text is plain on a public thread, and read from anybody it
-would discharge an effect nobody made. Every match is answered, in reading
-order, because callers choose among them differently: the last one said, or the
-first one, which a copy pasted after it cannot displace.
+and by its author (`github.comments.carries_own_marker`).
+
+When a notice is armed, posted, and looked for is its caller's to decide. The
+protocol, and what it recovers, is in
+`docs/state-machine.md#_handle_in_review-label-in_review` ("The ready-ping
+publication contract") and `docs/state-machine.md#pinned-state` ("Pinned state",
+under `ready_reroute`), and why the author is asked is in
+`docs/security.md#the-snapshot-ref-namespace` ("The snapshot ref namespace",
+under agent-declared content).
 """
 from __future__ import annotations
 
@@ -50,7 +46,7 @@ def well_formed(receipt: object) -> bool:
 
 
 def carrying(gh: GitHubClient, comments: Iterable[Any], receipt: str) -> Iterator[Any]:
-    """Each comment of ours among `comments` that carries `receipt`, in reading order.
+    """Each comment of ours among `comments` that carries `receipt`, in reading order, for the caller to choose from.
 
     Lazy, so a caller stopping at the first match reads a paged thread no
     further than it.

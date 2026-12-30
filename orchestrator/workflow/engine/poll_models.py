@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Retain polling closure evidence and partition family, fanout, and cleanup work.
 
-Deferred closes survive a missing poll result. Cleanup work leaves the
-family bucket, while blocked and umbrella family walks retain their
-capacity exemption.
+Deferred closes survive a missing poll result. What the poll routes to
+cleanup leaves the family bucket, while a bucket of nothing but blocked and
+umbrella walks is exempt from the caps.
 """
 from __future__ import annotations
 
@@ -35,20 +35,18 @@ _CLEANUP_ROUTE_LABELS = frozenset(CLEANUP_ROUTE_LABELS)
 class _PollReading:
     """What the poll established about one issue, carried to its worker.
 
-    Both halves are readings the ENUMERATION took, and neither is one the
-    worker can take again: it mints its own client and refetches the issue, so
-    a human who reopens one in that window would have the fresh object answer
-    differently. `cleanup_only` is the route a closed late owner was
-    classified into and may not be re-derived out of; `closed` is the same
-    reading for an issue whose label names an ordinary terminal instead, where
-    the guard that ends a live cycle is what reads it.
+    Neither closed reading is taken off the refetch, since a human who reopens
+    the issue ahead of it would have the fresh object answer differently:
+    `cleanup_only` is the route a closed late owner or an owed close was put on
+    and may not be re-derived out of, and `closed` is what the guard that ends
+    a live cycle reads.
 
     `read_at` is the moment the poll took before it listed the issue
     (`claim_notes.moment`), or `None`: an unscoped close ends the record's
     cycle only where no other poller has held the issue since.
 
     `lane` is the admission the pass was given, which its refetch may not
-    widen; `None` is a pass nothing else runs beside.
+    widen; `None` holds the pass to no lane.
     """
 
     cleanup_only: bool = False
@@ -57,7 +55,7 @@ class _PollReading:
     lane: str | None = None
 
 
-# What an ordinary open issue carries, which is nothing at all.
+# The default reading: no close, no moment, and no lane.
 _POLLED_OPEN = _PollReading()
 
 # The two admissions a refetch may not leave: a fan-out pass may not reach a
@@ -74,12 +72,10 @@ class _PollablePartition:
     ``family_numbers`` and ``family_labels`` are index-aligned so the
     cap-exempt decision (`_family_bucket_cap_exempt`) can read each
     family-aware issue's workflow label. ``fanout_closed`` is the subset of
-    ``fanout_numbers`` whose issue is already closed -- a cheap terminal
-    finalize, or a cleanup pass over a closed owner's ledger, and neither
-    spawns, so both are submitted cap-exempt. ``family_closed`` is the same
-    for ``family_numbers``, there only when a label could not be read.
-    ``read_at`` is the moment the poll took before it listed any of them,
-    which every worker's reading carries.
+    ``fanout_numbers`` this poll read closed or an earlier close is owed on,
+    submitted cap-exempt; ``family_closed`` is what of ``family_numbers`` it
+    read closed, there only when a label could not be read. ``read_at`` is the
+    moment the poll took before it listed any of them.
     """
     family_numbers: list[int]
     family_labels: list[str | None]
@@ -106,15 +102,9 @@ class _PollablePartition:
 class _PollablePartitionBuilder:
     """Sorts one tick's issues, with the held observations overriding it.
 
-    ``deferred`` is the set an earlier tick observed closed and could hand to
-    no worker, and it decides this issue's route on its own -- ahead of the
-    label, ahead of the close, and ahead of every filter that runs before this
-    builder, because the reading those all come from is exactly what a reopen,
-    a park, or a relabel in the meantime has taken away. An issue in it goes
-    where a closed owner goes: fan-out, cap-exempt, and cleanup-only. What
-    the sweep does with one that reads open again is mark the cancellation
-    the observed close already earned and stop there, which is safe on any
-    label and a no-op for an issue carrying no late cycle at all.
+    ``deferred`` is the set an earlier tick observed closed and no pass has
+    settled, and it decides an issue's route ahead of this poll's label and
+    closed readings: fan-out, cap-exempt, and cleanup-only.
     """
 
     family_numbers: list[int] = field(default_factory=list)
@@ -148,15 +138,7 @@ class _PollablePartitionBuilder:
             self.cleanup_numbers.add(issue_number)
 
     def add_unyielded(self) -> None:
-        """Add every held observation this enumeration never reached.
-
-        What the enumeration yields is decided by the labels the closed sweep
-        queries, so a human who moves the label off one of them -- or closes
-        the issue on a label the sweep does not query at all -- makes the
-        owner unreachable. The observation is older than any of that and is
-        not lost with it: the issue is added by NUMBER, on the strength of the
-        reading alone, and routed exactly where a closed owner goes.
-        """
+        """Add, by number, every held observation this enumeration never reached."""
         for owed in sorted(self.deferred - self.yielded):
             self.add(owed, None, True)
 
@@ -175,12 +157,9 @@ class _PollablePartitionBuilder:
 def _drains_in_family_bucket(label: str | None, closed: bool) -> bool:
     """Whether this issue belongs in the serialized, all-or-nothing bucket.
 
-    Every family-aware label does, with one exception: a CLOSED issue on a
-    cleanup-swept label runs the sweep rather than the stage its label names,
-    and the sweep neither spawns nor activates. Leaving it in the bucket would
-    tie its exemption to whatever else landed there -- one open `decomposing`
-    issue and the whole bucket is cap-counted, so a repository at its cap
-    stops reclaiming refs until the decomposer is idle.
+    Every family-aware label does, and the unlabeled state, save a CLOSED issue
+    on a cleanup-swept label: the sweep it runs spawns nothing, and the bucket
+    would tie its cap exemption to whatever else landed there.
     """
     if closed and label in _CLEANUP_ROUTE_LABELS:
         return False
@@ -190,21 +169,8 @@ def _drains_in_family_bucket(label: str | None, closed: bool) -> bool:
 def _family_bucket_cap_exempt(family_labels: list[str | None]) -> bool:
     """True when a family bucket may skip the per-repo / global caps.
 
-    A bucket is cap-exempt only when EVERY issue in it this tick runs a
-    no-agent / no-worktree handler -- all labels in ``_CAP_EXEMPT_FAMILY_LABELS``
-    (``blocked`` / ``umbrella``, pure dep-graph walks). Such a bucket must
-    always get its turn even when the parallel caps are saturated by real
-    implementation work: a ``blocked`` parent polling its children, or an
-    ``umbrella`` aggregating them, would otherwise be starved of the only
-    per-repo slot under the default ``parallel_limit=1`` -- and a ``blocked``
-    parent waiting on its own children would deadlock them. A bucket
-    containing ``decomposing`` (spawns the decomposer agent) or an
-    unlabeled-pickup ``None`` (routes through ``_handle_pickup``, may spawn an
-    agent) stays cap-counted.
-
-    A closed issue on a cleanup-swept label is not here to be exempted: it is
-    partitioned as fan-out instead (see ``_drains_in_family_bucket``), so it
-    is submitted cap-exempt on its own rather than tying its turn to whatever
-    else this bucket happens to hold.
+    Only where every issue in it runs a handler that spawns no agent
+    (``_CAP_EXEMPT_FAMILY_LABELS``). Why such a bucket may not wait on the caps
+    is in `docs/configuration.md#parallel-processing`.
     """
     return all(lbl in _CAP_EXEMPT_FAMILY_LABELS for lbl in family_labels)

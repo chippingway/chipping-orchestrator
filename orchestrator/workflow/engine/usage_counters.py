@@ -2,35 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The usage totals as the accounting checkpoint holds them: their spelling, what one run adds, and how it is added.
 
-A count is a total its writers spell as one -- the run and token counts whole
-numbers of any size, the cost any number a float holds, each non-negative and
-never a flag, which JSON spells apart from `1` and a reader in this language
-would add as one -- the cost tags a list of words, and the cost evidence one a
-usage record could carry whose amounts sum to a total a float holds
-(`issue_usage.carried_cost`). A run's parsed usage is
-countable only where what it adds is spelled the same way: a parser handing
-back a negative count, a negative cost or one no float holds, or cost evidence
-no record carries gives the checkpoint nothing it can commit, so it is refused
-before anything is read or written rather than landed as a total the next
-reading refuses. Each transformation asks the same of the total it makes, so no
+What each total is spelled as, what one run adds to it, and where the cost
+evidence starts on an issue that keeps none are in
+`docs/state-machine.md#pinned-state` ("Pinned state"). A run's usage is asked
+for that spelling before anything is staged (`countable`), and each
+transformation answers CONFLICT rather than a total spelled otherwise, so no
 candidate carries a total its own read-back would refuse.
-
-What one run adds: one to the run count; its non-overlapping token total
-(`token_evidence.non_overlapping_total`) to the token total where its evidence
-settles one, and one to the runs whose total is unknown where it does not; its
-cost where it has a complete one to the cost total, and its cost tag to the
-sorted, distinct tags; and its cost evidence, reduced with the issue's
-(`cost_evidence.reduce_costs`). A run is read as its usage record serializes
-it, so metrics built with no evidence state an unknown cost and an overlap
-nothing establishes, never a guessed one.
-
-The evidence is decided where the reading carries none (`issue_usage.EarlierUsage`):
-an issue that counted nothing starts it from no cost, and one whose runs an
-earlier build counted starts it from their cost as one record without evidence,
-with how many they were kept in `issue_unevidenced_runs` beside it. That
-decision reads the run count and cost total as well, so the fields it read
-(`EarlierUsage.decided_on`) are ones a commit has to find unmoved for it to
-stand.
 """
 from __future__ import annotations
 
@@ -63,9 +40,11 @@ _BESIDE_EVIDENCE = (_issue_usage.TOKENS_UNKNOWN_RUNS, _issue_usage.UNEVIDENCED_R
 def usage_folds(usage: UsageMetrics, record: Mapping[str, Any]) -> dict[str, _commit_models.Transform]:
     """What one invoked run's parsed `usage` adds to each total, as transformations over its fresh value.
 
-    Applied over whatever the comment carries when the commit lands, so
-    another invocation's count since is kept beside it; `record` is the reading
-    the commit was decided on, where the evidence starts if it carries none. A
+    Applied over whatever the comment carries when the commit lands, so a hand
+    edit since to a total the commit is not held to is added to, while another
+    invocation's accounting refuses the commit
+    (`usage_checkpoint._Checkpoint.committed`). `record` is the reading the
+    commit was decided on, where the evidence starts if it carries none. A
     `None` increment adds nothing and creates no zero: an incomplete cost
     leaves the cost total exactly as it stands, absent included, and a known
     token total leaves the unknown-total runs so. A total spelled as nothing
@@ -96,8 +75,8 @@ def countable(usage: UsageMetrics) -> bool:
     """Whether what `usage` adds to each total is spelled as its writers spell a total.
 
     Every token count the non-overlapping total reads, the cost where there is
-    one, and the cost evidence where the parser stated one: evidence no usage
-    record carries would read back as no evidence at all.
+    one, its source tag, and the cost evidence where the parser stated one:
+    evidence no usage record carries would read back as no evidence at all.
     """
     written = usage.to_dict()
     if not all(_spelled(written[counter], _WHOLE) for counter in _usage_tokens.COUNTERS):
@@ -133,6 +112,7 @@ def miscounted(record: Mapping[str, Any]) -> bool:
 def _spelled(written: Any, spelling: _Spelling) -> bool:
     """Whether `written` is a total as its writers spell one: of `spelling`'s types, non-negative, and no flag.
 
+    A flag, which JSON spells apart from `1`, would be added as one here.
     A count is any whole number, however large: it is added as one and never
     converted. A cost may be a float, so it is also one a float holds -- NaN,
     an infinity, and a whole number past the largest float are none -- asked
@@ -151,8 +131,7 @@ def _spelled(written: Any, spelling: _Spelling) -> bool:
 def _added(increment: float | None, fresh: Any, *_moves: Any, spelled: _Spelling) -> Any:
     """`fresh` with `increment` added; CONFLICT where either one or their total is no total its writers spell.
 
-    A `None` increment adds nothing: the total stays as it stands, an absent
-    one absent.
+    A `None` increment and an absent total are left out rather than refused.
     """
     parts = [] if increment is None else [increment]
     if fresh is not _commit_models.ABSENT:
@@ -180,9 +159,7 @@ def _costed(
     An absent one starts from `earlier`, decided over a reading that carried
     none; where that reading carried one, an absent one is a record somebody
     else rewrote, never an issue that counted nothing. A reduction the totals
-    cannot carry (`issue_usage.carried_cost`) -- one basis's amount, or the
-    amounts of every basis together, past what a float holds -- is refused
-    before it lands, never committed for a receipt to fail on.
+    cannot carry (`issue_usage.carried_cost`) is CONFLICT too.
     """
     if fresh is _commit_models.ABSENT:
         prior = earlier

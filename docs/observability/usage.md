@@ -598,11 +598,12 @@ which is why the ledger's total is the larger of the pair. Nothing turns a run a
 is the one that is judged, at the tracked spawn boundary (`workflow/engine/run_circuit.py`), and where an issue that
 has spent it all STOPS is the durable `agent_run_limit` park on `workflow/engine/run_limit.py` and the dispatcher
 hold over it. What that ledger DOES, as opposed to what it currently holds, is its own record:
-`workflow/engine/run_budget.py` writes one
-[`agent_run_budget`](event-streams.md#agent-run-budget-records-both-sinks) event to both sinks per durable
-transition — a run charged, the spawn it paid for, the ceiling that refused one, and the ceiling an operator widened
-— each carrying the configured limit, the allowance in force, the spend, and what is left. That is the stream to
-count charges on; `agent_exit` records, and this meter behind them, count the runs whose usage parsed.
+`workflow/engine/run_budget.py` offers both sinks one
+[`agent_run_budget`](event-streams.md#agent-run-budget-records-both-sinks) event per transition — a run
+charged, that charge moved to `started` ahead of the spawn, and the park a spent ceiling takes, once the write of each
+is known to have landed, and the wider ceiling an operator's grant asked for — each carrying the configured limit, the
+allowance it was taken on or asked for, the spend, and what is left. That is the stream to count charges on;
+`agent_exit` records, and this meter behind them, count the runs whose usage parsed.
 See [`configuration.md`](../configuration.md#cadence-and-budgets) for `MAX_AGENT_RUNS_PER_ISSUE` and
 [state-machine/labels-and-state.md][pinned-state] for the ledger's and the park's own keys.
 

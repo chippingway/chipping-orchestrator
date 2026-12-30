@@ -4,35 +4,15 @@
 
 A park stands for one of three owners. The attempt's own road takes the
 `auto_base_rebase_*` reasons, and the handoff (`rewrite_takeover`) retires
-such a park with the attempt, since nothing is left to come back for the
-reply it asks for -- spending, in the same write, the replies that only asked
-for that retry (`rewrite_replies`). The late domain takes every reason spelled
+such a park with the attempt. The late domain takes every reason spelled
 under its `late_` prefix, the size gate's and the adjudication's alike, and
-shares the spent spawn budget's `retry_cap` with every stage; the
+shares the spent spawn budget's `retry_cap` with other stages; the
 adjudication answers those on its own road. Every other park is somebody
-else's question.
+else's question, and the adjudication is held behind it.
 
-Nothing on `workflow:decomposing` answers somebody else's question: the label
-is the adjudication's, and its verdict would take the park's flags over with
-one of its own. So such a park survives every step that brings a replay to
-an adjudication. The size gate's route keeps it where an auto-rebase anchor
-is pinned (`stages/implementing/late_park_retirement.py`) -- the recovery a
-stage's park let through with no reply spent -- the handoff leaves it, and
-the dispatcher holds the adjudication behind it (`holds_the_adjudication`)
-until a human replies past its notice. The adjudication then reads that reply
-as it reads any reply on a park it does not own: guidance answers the park
-and resumes the developer, and a bare `/orchestrator continue` lets the
-adjudication run.
-
-The attempt's notice outlives its park. It still stands on the thread asking
-for a reply once the handoff has taken the park down, and a tick lost after
-that write -- before the adjudication first reads the thread -- leaves the
-human to answer it with nobody left to recognize the answer as a retry. So,
-up to that first reading and with no park standing, a reply that only asks
-for the retry can be answering nothing else: the same hold records it read
-for the attempt before the adjudication is reached, in a guarded write of its
-own, and a write that did not land holds the tick. Past that reading the
-adjudication's own parks and baseline say what a reply answers.
+Why it is held there, why the attempt's notice outlives its park, and what a
+reply to either is taken for, are in `docs/state-machine.md#base-refresh`
+("Base refresh").
 """
 from __future__ import annotations
 
@@ -55,13 +35,12 @@ from orchestrator.workflow.late_split.models import LateGeneration
 
 log = logging.getLogger("orchestrator.workflow")
 
-# Every park the late domain takes is spelled under this prefix, and the spent
-# spawn budget's is the one it shares with every other stage.
+# The prefix the late domain's own park reasons are spelled under.
 _LATE_PREFIX = "late_"
 
 _PARK = (_pinned_keys.AWAITING_HUMAN, _pinned_keys.PARK_REASON)
 
-# The write that spends a retry the attempt's notice drew after its handoff:
+# The write that spends a retry read past the shared watermark after the handoff:
 # the two marks a retry is recorded read on, decided on the generation that
 # took the replay over and on no park standing.
 _SPENT_RETRY = _commits.ReportWrite(
@@ -82,8 +61,8 @@ def stands_for_another_owner(state: PinnedState) -> bool:
 def retires_its_park(gh: GitHubClient, issue: Issue, staged: PinnedState) -> bool:
     """Retire the park the attempt's road left, and stage the retry it was answered with read; whether a park stood.
 
-    The replies are the ones past the watermark the park's notice moved, read
-    before the park goes down.
+    The replies are those past the shared watermark `staged` carries as the
+    park goes down; the thread is read for them behind that.
     """
     answering = _rewrite_replies.AttemptReplies.past(staged)
     if not _attempts._retires_its_park(staged):
@@ -95,10 +74,11 @@ def retires_its_park(gh: GitHubClient, issue: Issue, staged: PinnedState) -> boo
 def holds_the_adjudication(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool:
     """Whether the adjudication of a replay this issue's generation took over is held this tick.
 
-    Behind somebody else's park until a human replies past its notice: the
-    reply is the answer, and the adjudication reads it. Otherwise a retry the
-    attempt's notice drew past the handoff is spent first, and only a write of
-    it that did not land holds the tick.
+    Behind somebody else's park until a reply stands past the shared
+    watermark, which may be below that park's notice or unset. With no park
+    standing, and before the adjudication first reads the thread, the retries
+    leading the replies past it are spent first, and the tick is held only
+    where that write was refused or never confirmed.
     """
     generation = _late_state.read_late_generation(state)
     if not generation.publication.replayed_as(generation.candidate_sha):
@@ -109,7 +89,7 @@ def holds_the_adjudication(gh: GitHubClient, issue: Issue, state: PinnedState) -
 
 
 def _waits_for_a_reply(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool:
-    """Whether nobody has replied past the notice of the park another owner left; logged where nobody has."""
+    """Whether no reply stands past the shared watermark beside the park another owner left; logged where none does."""
     if _rewrite_replies.replied_past_the_watermark(gh, issue, state):
         return False
     log.warning(
@@ -121,11 +101,10 @@ def _waits_for_a_reply(gh: GitHubClient, issue: Issue, state: PinnedState) -> bo
 
 
 def _spends_a_late_retry(gh: GitHubClient, issue: Issue, state: PinnedState, generation: LateGeneration) -> bool:
-    """Record read a retry the attempt's notice drew after the handoff; whether a write of it failed to land.
+    """Record read the retries leading the replies past the watermark; whether that write was refused or unconfirmed.
 
     Only before the adjudication's first reading of the thread -- its baseline
-    unrecorded -- and with no park standing, where that notice is the only
-    question on the thread a bare retry could answer.
+    unrecorded -- and with no park standing.
     """
     if state.get(_pinned_keys.AWAITING_HUMAN) or generation.title_body_hash is not None:
         return False

@@ -6,7 +6,8 @@ Poll-time closure evidence determines which processing scope to enter, and the
 sequential entry takes the issue's writer claim before any of them and reads
 the issue again under it. Refetched issues preserve observed closes, and
 scheduled work includes cleanup that a prior pass left owed outside the
-current poll results.
+current poll results. What each dispatch path reads, holds, and skips is in
+`docs/state-machine.md#per-tick-flow-workflowengineticktick`.
 """
 from __future__ import annotations
 
@@ -40,20 +41,9 @@ def _process_polled_issue(
     `read_at` is the moment the loop read before it listed anything
     (`claim_notes.moment`), so no later than the read `issue` is.
 
-    The sequential driver's own entry: it takes the classification the
-    scheduler's submits take on their way to a worker, dropping hard-skipped
-    issues as the partition does, then runs under the issue's writer claim -- a contender
-    writes nothing and keeps only a closed reading in its latch, tied to a
-    cycle only where a read proves it. The closed reading is taken off the
-    enumeration's object before the classification, as the partition's is.
-
-    Under the claim the issue is read again before anything routes it, since
-    another poller may have advanced, closed, or reopened it since the poll;
-    the poll's reading carries over only where it is a close, one-way as the
-    workers' does. A latched close, or a closed reading on a cleanup label,
-    goes to the sweep inside the observation hold the scheduler's workers use --
-    past the hard-skip filter too, since an operator's park defers the
-    ending's external half and never the mark.
+    An issue its classification skips is dropped unless this poll read it
+    closed or a close is already latched for it. A latched close, or a closed
+    reading on a cleanup label, goes to the sweep.
     """
     latched = observations.close_observed(spec.slug, int(issue.number))
     closed = issue_is_closed(issue)
@@ -103,8 +93,7 @@ def _claimed_cleanup(
 
     A closed reading is latched first, fresh and with its moment, as the
     enumeration latches its own on the worker paths; the refetch is inside
-    the hold, being the likeliest thing to fail, and a read that raised
-    marked nothing.
+    the hold, so one that raises keeps the reading.
     """
     if reading.closed:
         observations.observe_close(spec.slug, issue_number, reading.read_at, fresh=True)
@@ -118,93 +107,22 @@ def _claimed_cleanup(
 def _dispatch_via_scheduler(
     gh: GitHubClient, spec: _config_models.RepoSpec, scheduler: IssueScheduler,
 ) -> None:
-    """Enumerate pollable issues this tick and hand work to the scheduler.
+    """Partition this tick's issues and hand them to the scheduler: the family bucket, then the fan-out.
 
-    Family-aware work (unlabeled pickup + decomposing / blocked /
-    umbrella -- the cross-issue writers) is folded into ONE bucket
-    submit per repo that drains its issues sequentially on a single
-    worker thread; non-family issues are submitted individually.
+    Which issue goes to which is the partition's to decide
+    (`poll_models._PollablePartitionBuilder`), and how each is submitted and
+    drained is `scheduled_dispatch`'s.
 
-    One bucket per repo is what keeps the family mutex from starving
-    itself. The scheduler grants the family slot to the first accepted
-    ``family=True`` submit and silently skips every later one this tick,
-    so a per-issue family submit would let a stale ``blocked`` child
-    take the slot while the parent ``umbrella`` that should relabel it
-    never runs -- and the pair would trade the slot back and forth
-    forever. Draining every family issue inside the one accepted submit
-    means the umbrella always gets its turn within the same tick.
-
-    The bucket task uses ``scheduler.track_active`` around each
-    per-issue iteration so ``scheduler.is_active(repo, n)`` reports True
-    for the issue currently being processed inside the bucket -- the
-    pre-tick base refresh relies on that signal to avoid rebasing a
-    worktree under a running agent. Without per-iteration tracking,
-    only the bucket's sentinel key would appear in the in-flight set
-    and a concurrent refresh would race the agent.
-
-    Each per-issue callable mints a fresh ``GitHubClient`` via
-    ``gh._for_worker_thread()`` and refetches the Issue against that client
-    so the worker drives its own Requester chain (PyGithub is not documented
-    thread-safe).
-
-    Completion reaping is the polling loop's job, not this function's.
-    ``runtime.ticks.run_tick`` calls ``scheduler.reap()`` exactly once
-    after every configured repo's tick returns, which is the cadence surfaced
-    to operators and documented in ``docs/observability.md`` ("one reap
-    per polling pass"). Reaping here as well would multiply that to N+1
-    reaps per pass under ``REPOS``.
-
-    ``spec.parallel_limit`` is forwarded as the scheduler's per-call cap
-    override so a per-repo configuration tighter than the scheduler
-    default still binds. Label-read failures route the offending issue
-    into the family bucket so the drain's per-issue exception isolation
-    picks up any sustained failure.
-
-    When every family-aware issue this tick runs a no-agent handler
-    (label in ``_CAP_EXEMPT_FAMILY_LABELS`` -- ``blocked`` or
-    ``umbrella``, both pure label/dep-graph walks), the bucket submit is
-    marked ``cap_exempt=True`` so it does not consume a
-    ``MAX_PARALLEL_ISSUES_PER_REPO`` or ``MAX_PARALLEL_ISSUES_GLOBAL``
-    slot. Such a bucket must always get its turn even when the caps are
-    saturated by ordinary implementation work -- otherwise a ``blocked``
-    parent polling its own children would be starved of the only
-    per-repo slot (under the default ``parallel_limit=1``) and deadlock
-    the very children it waits on. A bucket containing ``decomposing``
-    (spawns the decomposer agent) or an unlabeled-pickup ``None`` stays
-    cap-counted. ``backlog`` / ``paused`` issues are filtered out before
-    this split -- a parked issue carries no workflow label, so leaving it in
-    would fold it into the bucket and force ``cap_exempt=False``, starving
-    fanout behind a hard-skip hold under ``parallel_limit=1``. The family mutex
-    still applies, so a follow-up tick that finds another family issue
-    still serializes against this bucket.
-
-    Closed fan-out issues are likewise submitted ``cap_exempt=True``: a
-    closed issue carrying a sweep label (``in_review`` / ``fixing`` /
-    ``resolving_conflict`` / ``question`` / ...) only runs a terminal
-    finalization (flip to ``done`` / ``rejected`` + branch cleanup) with no
-    agent spawn, so it must not be starved behind active agent work -- a
-    merged-PR issue could otherwise sit closed-but-labeled for many ticks
-    while a sibling ``validating`` / ``documenting`` agent holds the only
-    per-repo slot. A closed ``decomposing`` / ``umbrella`` owner is a fan-out
-    submit for exactly this reason: its handler is the cleanup sweep, which
-    settles a ledger and spawns nothing, and folding it into the bucket would
-    make its turn depend on whatever else landed there.
+    Completion reaping is the polling loop's job, not this function's. Why the
+    family work is one bucket is in
+    `docs/architecture.md#per-tick-flow-workflowengineticktick`, and which
+    submits the caps exempt in
+    `docs/state-machine.md#per-tick-flow-workflowengineticktick`.
     """
     per_repo_cap = _scheduled_dispatch._scheduler_per_repo_cap(spec)
-    # `_partition_pollable_issues` owns the skip-label filtering, per-issue
-    # label-read isolation, and the family/fanout split (including the closed
-    # fan-out set). `backlog` / `paused` issues are dropped there so a parked,
-    # workflow-label-less issue never folds into the bucket and flips it
-    # cap-counted, which would reserve the only per-repo slot and starve
-    # fanout under `parallel_limit=1`.
     partition = _dispatch_partition._partition_pollable_issues(
         gh, spec, observations.observed_closes(spec.slug),
     )
 
-    # One `family=True` submit per repo drains every family-aware issue
-    # sequentially (see `_drain_scheduler_family_bucket`). The bucket is
-    # cap-exempt only when every family issue runs a no-agent handler
-    # (`_family_bucket_cap_exempt`); the helper keeps the exempt probe and
-    # the submit off the no-family path entirely.
     _scheduled_dispatch._submit_scheduler_family_bucket(gh, spec, scheduler, partition, per_repo_cap)
     _scheduled_dispatch._submit_scheduler_fanout_issues(gh, spec, scheduler, partition, per_repo_cap)
