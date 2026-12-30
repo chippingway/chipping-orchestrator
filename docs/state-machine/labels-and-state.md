@@ -585,7 +585,7 @@ ahead of base they are. The one detached HEAD a road may resume in is an interru
 conflict stage, the initial publication, the publication seam, a pinned anchor's recovery, and the base refresh's last
 proofs accept a tree whose unfinished rebase is rewriting exactly the issue's branch
 (`git/worktrees/evidence_reads._rebased_branch`), which is how a conflict
-resolution parked mid-rebase or a refresh killed mid-replay leaves the issue's own checkout. The unpushed-commit probe
+resolution parked mid-rebase or a refresh killed mid-replay leaves the issue's own checkout. The commits-past-base probe
 the read-only relabel guard convicts on asks about the current-layout branch alone, so no flat branch is offered as
 work to recover.
 
