@@ -1,107 +1,18 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Whether a recorded final-documentation completion still proves its final head documented and verified.
+"""Whether a recorded final-documentation completion, and the verification status it records, still prove.
 
 The completion (`final_docs_records`) is a claim, and nothing in it is taken
 on its word: every link it names is proved again here, on the reading the
-caller hands (`verification_proof.ProofReading`), before any reader may rely
-on it. The links are four, and each is proved apart, so no proof of one is
-read as a proof of another -- above all, the approval stays a proof about the
-commit the reviewer was handed, never about the docs commit, and evidence
-stays a proof about the commit its checks ran on.
+caller hands (`verification_proof.ProofReading`). Each is proved apart, so no
+proof of one is read as a proof of another -- above all, the approval stays a
+proof about the commit the reviewer was handed, never about the docs commit,
+and evidence stays a proof about the commit its checks ran on. What each link
+has to be is "Pinned state" at `docs/state-machine.md#pinned-state`.
 
-The APPROVAL and the REPORT, off the pinned comment alone and first: the
-approved subject the completion names is still exactly the one this issue
-records as approved, read whole, on the pull request it pins; no developer
-report is owed; the settled report is still the one that subject names -- its
-revision and digest -- written about the very commit the subject is about; and
-the evidence claim recorded beside the approval still reads, says its evidence
-passed and covered the configuration, and names exactly an evidence record
-this issue keeps of the entry head over the approved review -- for RETAINED,
-the retained transaction itself (`final_docs_claims`). A report refreshed, a
-review recorded since, an approval retired, replaced, or respelled, or its
-claim damaged or naming other evidence is a completion of something that no
-longer stands; off the pinned comment too, the review subject that evidence
-is bound to has to pass the evidence proof's own subject guard. On the pull
-request the verification read, it is held to the configuration now and to its
-publication (`final_docs_claims.claimed_artifact_refusal`): under
-UNCONFIGURED, which waives only the run of the final head, as current evidence
-is -- no revision spent past it, its handoff describing it -- and under
-EXECUTED, superseded by that run alone; either way its artifact re-read on
-that pull request. Outranked, deleted, or edited it refuses, and unread it
-holds. Only where the pull request, branch, and checkout stand is not asked of
-it: a docs commit moves all three, and they are proved at the final head
-instead.
-
-The VERIFICATION of the final head, by what the completion says it rests on:
-
-- RETAINED and EXECUTED name a transaction, which has to be this issue's
-  current evidence exactly -- a run still owed, superseded, or retired is not
-  -- and bound as the completion says, to exactly what evidence of the final
-  head answers for (`FinalDocs.final_target`): the approved review on the
-  settled report's repository, pull request, and branch at that head.
-  RETAINED, the evidence the approval rests on, answering for the unchanged
-  head, its own provenance kept -- a squash's carry still naming the approved
-  commit as the one tested; EXECUTED, a run this orchestrator executed on
-  exactly the final head (`final_docs_records.answers_for`). Then the whole
-  proof every reader about to rely on current evidence takes
-  (`verification_proof.current_evidence_verdict`): still the latest revision,
-  its handoff and artifact standing, the pull request open on its branch and
-  standing on the final head, the branch and the checkout there too, the
-  tested commit and the final head reading as the tested tree, the configured
-  verification context, the review subject, the settled report re-read at its
-  location, and the requirements. And current
-  is not passing: its artifact, re-read on the pull request that proof read,
-  has to pass as an approval's must, at least one command, every one exiting
-  0, and every configured `VERIFY_COMMANDS` command among them
-  (`stages/validating/approved_evidence.py`, resolved when called). A failed
-  or incomplete run never proves.
-- UNCONFIGURED names none, and is no evidence that anything passed: it proves
-  only while `VERIFY_COMMANDS` is still empty, so a configuration added since
-  requires a run the final head never had. The parts of that proof no binding
-  is needed for are taken over the final head and the approved review instead:
-  the pull request open on its branch and standing on the final head, the
-  checkout here and the branch fetched and level with it, the settled report
-  re-read at its location as a reviewer would be handed it beside the approved
-  review, and the issue's requirements still the approved ones.
-
-Every artifact either verification re-reads -- the named evidence's, for
-what it passed, and the claimed evidence's, for its standing -- is asked
-between the pull request's reading and the rest of that proof
-(`_ahead_refusal`, handed to `current_evidence_verdict` as its `ahead` where
-the completion names evidence). Each re-read is a request long enough for the
-issue to be edited or the pull request pushed to, and the issue the caller
-hands was read before any of them, so behind them the issue is read afresh
-and its requirements held to the revision the approval was given and the one
-the drift baseline holds, as every road about to act on an approval holds
-them (`stages/validating/review_coverage._requirements_stand`, resolved when
-called) -- an issue nobody could read again holds -- and the readings that see
-a push -- the branch fetched and the checkout standing on the final head --
-are taken behind that, with the settled report re-read and the requirements
-again over the thread as it stands. A completion is never proved over a
-reading one of its own artifact re-reads outlived.
-
-The LINEAGE last, in this host's checkout: the head the pass was entered on is
-the approved commit itself, or the commit this orchestrator's approval squash
-published over it, proved by that squash's own carry of the approved review
-onto it and both commits reading as the tree it recorded
-(`report_squash_lineage.squash_verdict`) -- the approved review, under the
-requirements it was given, which for a round an operator's grant bought are
-the thread through that grant rather than the ones the report was written
-against; and a final head that differs from it has the entry head in its
-history (`git/verification/objects._descends`).
-
-The verdicts are the evidence proof's own. PROVED carries the pull request
-the proof read. HOLD is a reading nobody could take -- the record is no
-refusal, and nothing about it is decided. DEFER is everything else: a record
-missing or malformed, an approval, report, requirements, configuration,
-publication, or evidence that moved, a lineage not proved. None of them
-writes anything; what a refusal means for the issue is the caller's.
-
-Its reader is the in_review ready ping (`stages/in_review/completion.py`),
-which takes the whole proof in place of the ordinary readiness proof over a
-comment recording a completion, and re-reads every artifact the completion
-rests on (`_artifacts_refusal`) once more as its last word.
+The verdicts are the evidence proof's own (`report_evidence_models`). No proof
+here writes to GitHub or the pinned state; what a refusal means for the issue
+is the caller's.
 """
 from __future__ import annotations
 
@@ -183,10 +94,9 @@ def final_docs_verdict(reading: ProofReading) -> ReportEvidence:
     """Prove the completion `reading.state` records, every link apart; PROVED carries the pull request read.
 
     The pinned records first, then the verification's requests -- every
-    artifact re-read ahead of the readings a push or an edit would move
-    and the requirements over the issue read afresh behind them
-    (`_ahead_refusal`) -- then the lineage in this host's checkout.
-    Nothing is written.
+    artifact re-read behind the pull request's reading and ahead of the
+    branch's and the report's, and the requirements over the issue read afresh
+    behind them (`_ahead_refusal`) -- then the lineage in this host's checkout.
     """
     final = _final_docs.read_final_docs(reading.state)
     if final is None:
@@ -206,14 +116,12 @@ def final_docs_verdict(reading: ProofReading) -> ReportEvidence:
 
 
 def _recorded_refusal(reading: ProofReading, final: _final_docs.FinalDocs) -> ReportEvidence | None:
-    """Refuse what the pinned comment alone says moved under `final`, or None.
+    """Refuse what the pinned comment and the configuration say moved under `final`, or None.
 
     The approval and the pull request, a report owed, and the settled report
     the approval covers -- its revision, digest, and the commit it is about --
     then the verification (`_named_refusal`), and the evidence the approval's
-    own claim names (`final_docs_claims.claim_refusal`). Asked again ahead of
-    the artifacts by the ready ping's last word
-    (`stages/in_review/completion.evidence_stands`).
+    own claim names (`final_docs_claims.claim_refusal`).
     """
     state = reading.state
     if not final.follows(state):
@@ -230,14 +138,13 @@ def _recorded_refusal(reading: ProofReading, final: _final_docs.FinalDocs) -> Re
 
 
 def _named_refusal(state: PinnedState, final: _final_docs.FinalDocs) -> ReportEvidence | None:
-    """Refuse a verification the pinned comment no longer bears out, or None.
+    """Refuse a verification the pinned comment or the configuration no longer bears out, or None.
 
     An empty configuration for a completion resting on no evidence; and
     otherwise the current evidence, named exactly and bound as the completion
     says -- the run of the final head for EXECUTED, the approval's own
     evidence of the unchanged head for RETAINED -- to exactly what evidence
-    of the final head answers for (`FinalDocs.final_target`): the approved
-    review on the settled report's repository, pull request, and branch.
+    of the final head answers for (`FinalDocs.final_target`).
     """
     if final.evidence is None:
         return _CONFIGURED if config.VERIFY_COMMANDS else None
@@ -285,9 +192,7 @@ def _artifacts_refusal(
     to pass as an approval's must, so one nobody could read holds, and one
     failing, short of a configured command, or no longer the one that settled
     refuses. Then the evidence the approval's claim names, still standing
-    (`final_docs_claims.claimed_artifact_refusal`). Asked again, apart from
-    the rest of the proof, by the ready ping's last word behind every request
-    the proof made (`stages/in_review/completion.evidence_stands`).
+    (`final_docs_claims.claimed_artifact_refusal`).
     """
     if final.evidence is not None:
         owner = importlib.import_module(_VALIDATING_APPROVED_EVIDENCE_OWNER)
@@ -304,12 +209,12 @@ def _artifacts_refusal(
 def _unverified_verdict(reading: ProofReading, final: _final_docs.FinalDocs) -> ReportEvidence:
     """Prove the final head of a completion resting on no evidence, over the approved review; PROVED, or a refusal.
 
-    The pull request first and the checkout, then the claimed evidence's
+    The publication first and the checkout, then the claimed evidence's
     artifact on that pull request and the requirements over the issue read
     afresh behind it (`_ahead_refusal`), then the branch, the settled report
-    as a reviewer of the approved review is handed it, and the requirements
-    over the thread as it stands -- the parts of the evidence proof no run is
-    needed for, each read behind that re-read.
+    against the approved review (`verification_subject.report_verdict`), and the requirements
+    over the thread as it stands: the parts of the evidence proof no run is
+    needed for.
     """
     target = final.final_target(reading.state)
     found = _publication.subject_verdict(reading.gh, target.publication)

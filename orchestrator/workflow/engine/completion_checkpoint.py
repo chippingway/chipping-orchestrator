@@ -1,83 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Capture one developer completion on its issue, read it back, and retire it, each in one guarded commit.
+"""Capture one developer completion on its issue and retire it, each in one guarded commit, and read it back.
 
-`captured` builds the capture of one returned run: eligible only through the
-road contract and the outcome owner's completed-run reader (`completion_routes`),
-with what the road froze before the launch and what actually ran beside it. It
-writes nothing.
+`captured` builds the capture of one returned run and writes nothing.
+`capture` and `retire` own the capture's field alone, so what else the caller
+staged is its road's to write. A report is refused rather than cut to fit.
 
-`capture` lands it as the issue's PENDING `developer_completion`, through the
-guarded pinned-state commit (`pinned_commit.commit`) owning that field and
-nothing else, decided on the field itself, the workflow cycle, and the
-delivered report, over the comment the caller holds read afresh and admitted
-(`completion_commits`). So
-taking a capture moves no session pin, requirements baseline, watermark, park,
-round, approval, publication or evidence record, whatever the caller staged;
-those are its road's to settle once the report is handed on. One capture is
-held at a time and never replaced while unresolved: another invocation's
-pending capture refuses it, and so does a resolved capture of this invocation
-or of a later one, since a charge's ordinal orders an issue's invocations and
-is never reused -- a replay of an older return is never fresh work. A damaged
-capture refuses it too, and so does a handed-off capture whose report has not
-settled -- the transaction its delivery became still stands, or a claim of
-either record nobody can read: until then that capture is the one record of
-the commit the report is about, and of the report having come from a capture
-at all (`completion_state.source_owed`). A handoff owed only to its delivery,
-standing unbound beside no transaction, gives way to a later capture that
-carries it as `supersedes` (`completion_handoff.carried`): that capture's own
-transfer supersedes the delivery, and meanwhile the delivery is held to the
-commit the carried handoff names. A capture of this invocation
-already standing is the read-back of an earlier attempt -- a lost response, a
-retry -- and nothing is sent; past PENDING, the report's owner is laid back
-onto the caller beside it (`completion_handoff.confirmed`), so a caller that
-read the capture before its transfer never writes the delivery away.
-
-The report is measured, never cut. Over the comment read afresh, so a refusal
-holds back a caller whose reading is stale, the capture's own reading is asked
-first: a report quoting a receipt marker or past its ceiling is refused with
-that reading's reason; then the comment it would leave, with every terminator
-escaped and never as the writer falls back to rendering it unescaped, against
-what one comment holds; then, measured the same way, the room the transfer
-into the delivery will need over that very comment, with its binding and
-settlement (`completion_handoff.admits_the_capture`). Either room refusal is
-the comment's (`report_record_room.CommentOverflow`). A refused capture wrote
-nothing, so the run's usage accounting -- its own checkpoint, already asked as
-the run returned (`usage_checkpoint`) -- stands or falls on its own, and a
-comment with room for neither is refused twice rather than either being
-claimed.
-
-`read_back` is the fresh, admitted reading alone: the stage the record carries
-for one invocation, or None where it carries no capture of it -- for a
-handed-off one, with the delivery that owns its report laid onto the caller
-beside it (`completion_handoff.TRANSFERRED`). `retire` ends a capture by a
-guarded decision: a pending one only as INVALIDATED, since its report is held
-nowhere else -- still carrying a handoff it carries where that handoff's
-delivery still stands, so the invocation a replay names is refused while the
-delivery stays held to its source -- and a handed-off one either way once its
-delivery is bound or gone, its report the delivery's already. A SETTLED
-retirement of a capture never handed off -- a transfer that was sent and
-never confirmed, read back as not landed -- is
-refused, so the only copy of a report is never dropped on the strength of a
-handoff nobody confirmed. Retirement keeps the invocation, which is what
-refuses a later capture of it.
-
-The implementing stage's shared developer coordinator captures through
-`captured` and `capture` as each attempt on a report-producing road returns
-(`stages/implementing/completion_roads`) -- the implementing roads', a
-reviewer's change request's, a pull request feedback round's, every
-requirements-drift resume's, a rewritten head's report refresh's, and a late
-adjudication's developer revision's, whose roads its validating, fixing,
-in_review, conflict, and decomposing callers freeze -- and each road's disposition
-withdraws a capture through `retire`
-beside a park that hands its report to nobody: ahead of it on every road but
-a late revision's, which writes the park, the guidance it consumed, and the
-owed read first and retires the capture right behind them, so a write lost
-between the two leaves the capture for the recovery to finish again rather
-than a retired capture beside unread guidance
-(`stages/decomposition/late_revision_landing.withdraws`). The dispatcher's
-recovery (`completion_recovery`) reads a pending capture through `read_back`
-alone and ends one its readings proved stale through `retire`.
+What a capture holds, when one gives way to another, how its room is measured,
+and what each answer leaves the caller are "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -104,7 +35,7 @@ from orchestrator.workflow.engine.report_outcome_models import _ReadyReport, _Re
 from orchestrator.workflow.engine.report_record_values import RecordRefusal, report_text_refusal
 from orchestrator.workflow.engine.report_records import DELIVERED_REPORT, PENDING_REPORT
 
-# What every write over a capture owns, and what it is decided on: the capture,
+# What every write here owns, and what it is decided on at least: the capture,
 # the cycle, and the delivery and transaction a handed-off capture may still be
 # owed to.
 _OWNED = (_pinned_keys.DEVELOPER_COMPLETION,)
@@ -150,7 +81,7 @@ def capture(
 ) -> _commits.CheckpointOutcome:
     """Land `completion` as `issue`'s pending capture over the comment `state` names, or say why not.
 
-    LANDED is this call's write and STANDING an earlier one of the same
+    LANDED is this call's commit and STANDING an earlier one of the same
     invocation read back; either way the capture is laid onto `state` as the
     comment's. An edit sent and never confirmed withholds `state`, and only a
     read-back says whether it landed.
@@ -180,7 +111,7 @@ def read_back(
     no capture of this invocation -- the supported absence, or another
     invocation's capture. What the field holds is laid onto `state` as the
     comment's. A comment that will not read, is not admitted, or names
-    another record, and a capture or cycle nobody can read, are refused: none
+    another record or cycle, and a capture or cycle nobody can read, are refused: none
     of them says whether a write landed.
     """
     commit = _commits.CompletionCommit(gh, issue, state, invocation)
@@ -203,17 +134,13 @@ def retire(
     """Retire `invocation`'s capture for `reason`, keeping which invocation it was.
 
     A pending capture is retired only as INVALIDATED; a handed-off one
-    either way, once the report it was handed off as has settled or been
-    superseded. One already retired is STANDING.
+    either way, once it is owed to no delivery or transaction
+    (`completion_state.source_owed`). One already retired is STANDING.
 
-    An invalidation is a decision taken over the reading `state` is, so it
-    is decided on all of that reading: refused (EVIDENCE_MOVED) where the
-    comment read afresh no longer reads as it -- a human's repair of the very
-    record that proved the capture stale among them -- and landed only where
-    the candidate its commit sends still spells that whole reading beside the
-    capture (`completion_evidence.DecidedOn`), a field it lacked and somebody
-    restored or added since included, so the caller decides again on a fresh
-    reading rather than discarding a capture on evidence that is gone.
+    An invalidation is decided on the whole reading `state` last synced with:
+    refused (EVIDENCE_MOVED) where the comment read afresh still carries the
+    capture unretired but no longer reads as it, and held to it whole by its
+    commit (`completion_evidence.DecidedOn`).
     """
     commit = _commits.CompletionCommit(gh, issue, state, invocation)
     fresh = commit.fresh()
@@ -266,13 +193,13 @@ def _refusal(
 ) -> _commits.CheckpointRefusal | None:
     """Why the capture `standing` is may not give way, over `fresh`; None where it may.
 
-    A capture of `invocation` gives way to it (`reason` None) only where it
-    is none, or an earlier charge's resolved one: a pending capture is
-    unresolved, and a resolved one of the same or a later charge is newer
-    than this return. A retirement for `reason` takes a pending capture only
-    as INVALIDATED. Neither replaces nor retires a handed-off capture whose
-    report has not settled (`completion_state.source_owed`): it is the one
-    record of the commit that report is about. An invalidation is refused
+    `standing` gives way to a capture of `invocation` (`reason` None) only
+    where it is none, or an earlier charge's resolved one: a pending capture
+    is unresolved, and a resolved one of the same or a later charge is no
+    older than this return. A retirement for `reason` takes a pending capture only
+    as INVALIDATED. A handoff still owed (`completion_state.source_owed`) is not
+    retired, and is replaced only where the
+    later one carries it (`completion_handoff.carried`). An invalidation is refused
     where `fresh` no longer reads as the `caller`'s reading it was decided on.
     """
     if standing is None:

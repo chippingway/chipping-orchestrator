@@ -7,19 +7,20 @@ where such a stretch begins is the doubt. A heading, a list item or a quote
 starts a block with no blank line above it, and a table reads each CELL on its
 own. And a backtick is no delimiter where something else has TAKEN it: an HTML
 tag or an autolink binds as tightly as a code span with the leftmost winning, a
-bare URL is linked where it stands and runs through a backtick to whitespace, a
+bare URL is linked where it stands and runs through a backtick to whitespace or a `<`, a
 link or an image reads its destination and title itself once its text has
 closed, and a `$` may open math -- past any of which the pairing starts afresh.
 
-So a span is looked for from EVERY place a reading could begin, within what
+So a span is looked for from each place a reading could begin, within what
 blank lines certainly bound: each line, each cell of a block that may hold a
 table, and -- from the first `<`, `[`, `$` or bare URL standing in no certain
 code -- past each `>`, `]`, `)` and `$` and the end of each bare URL. POSSIBLE
 is whatever any of those readings encloses, for `report_prose`, to which a doubt
-is code.
+is code. A block with more such places than `_MAX_SPAN_READINGS` is not read so:
+`_Block.spans` says what it counts as.
 
 CERTAIN is the other end of the same doubt, for a reader that must not take a
-tag quoted as code for a tag: a span every reading agrees on. One that ends
+tag quoted as code for a tag: a span all those readings agree on. One that ends
 before the next place a reading could begin, begun where no earlier reading's
 span runs in -- past there every reading reads alike -- and with none of those
 takers before it in its block but inside the certain spans already found.
@@ -87,22 +88,22 @@ type _Stretch = tuple[int, int]
 # inside a span a backslash is a literal character.
 _BACKTICK_RUN_RE = re.compile("`+")
 
-# How many lines of one block a span is looked for from. A block with more
-# backticked lines than this is code throughout, so a description built to be
+# How many places of one block a span is looked for from. A block with more of
+# them than this is code throughout, so a description built to be
 # slow to read is read quickly and as code.
 _MAX_SPAN_READINGS = 64
 
 
 @dataclass(frozen=True)
 class CodeSpans:
-    """The spans some reading of a text encloses, and those every reading does."""
+    """What may be inline code in a text, and what certainly is, as `_Block.spans` finds each."""
 
     possible: tuple[_Stretch, ...]
     certain: tuple[_Stretch, ...]
 
 
 def code_spans(text: str) -> CodeSpans:
-    """Read `text` from every place a reading of its inline code could begin.
+    """The inline code of `text`, read block by block (`_Block.spans`).
 
     A reading runs to the end of what the blank lines bound, since stopping
     sooner could only leave a span it found unclosed.
@@ -116,7 +117,7 @@ def code_spans(text: str) -> CodeSpans:
 
 
 def _blocks(text: str) -> Iterator[_Block]:
-    """Each backticked block blank lines bound."""
+    """Each block blank lines bound, one with no backtick in it included."""
     block_start = 0
     for line in _fences._LINE_RE.finditer(text):
         if _BLOCK_END_RE.fullmatch(line.group()) is not None:
@@ -133,7 +134,7 @@ class _Block:
     end: int
 
     def spans(self, text: str, runs: _BacktickRuns) -> CodeSpans:
-        """The spans of this block, one too crowded to read being code throughout."""
+        """The spans of this block; one past `_MAX_SPAN_READINGS` is possible code throughout and certain nowhere."""
         if _BACKTICK not in text[self.start:self.end]:
             return CodeSpans((), ())
         begun = self._begun_past(text, (self._edges(text),), self.start)

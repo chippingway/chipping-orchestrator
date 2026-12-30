@@ -3,20 +3,11 @@
 """What each member of a captured completion may be, read off a comment anybody can edit.
 
 Nothing here trusts the type it finds, and each reader answers None for a
-value that is not what its field is, never raising: a capture is read on an
-issue whose work is still in a worktree, and a `TypeError` out of a state read
-would strand that work behind a crash on every poll. A member the field may
-hold as `null` -- the session a CLI named none of, a verification read on a
-pull request's description -- is read through `Member.optional`, so it is told
-apart from a member that will not read.
-
-The bounds are what a comment should hold for each field: a command and a
-checkout path one line each and no longer than a path or a spec ever is, a
-session id far shorter, and a frozen handoff no more than twenty records,
-each named as this workflow names its own pinned keys and held as one digest.
-Text is held to what UTF-8 can carry, as every recorded report field is
-(`typed_values/pinned_text.carries_utf8`), and a frozen record's name, whose whole
-spelling a pattern decides, is read by the shared `pinned_text.shaped`.
+value that is not what its field is, never raising, for the reason
+`typed_values/pinned_values` gives. `Member.read` answers that None as
+`DAMAGED`, so its own None is the `null` an optional member may
+hold -- the session a CLI named none of, a verification read on a
+pull request's description.
 """
 from __future__ import annotations
 
@@ -56,13 +47,13 @@ _FROZEN_PAIR = 2
 
 @dataclass(frozen=True)
 class Member:
-    """One member's reader, answering None for damage; `optional` reads `null` as None."""
+    """One member: its `reader`, which answers None for damage, and whether it may hold `null` (`optional`)."""
 
     reader: Callable[[Any], Any]
     optional: bool = False
 
     def read(self, raw: Any) -> Any:
-        """What `raw` reads back as, or `DAMAGED`."""
+        """What `raw` reads back as: None for an optional member's `null`, `DAMAGED` where the reader answers None."""
         if raw is None and self.optional:
             return None
         member = self.reader(raw)
@@ -70,7 +61,7 @@ class Member:
 
 
 def line(raw: Any, limit: int) -> str | None:
-    """One single line UTF-8 carries, no longer than `limit`, or None."""
+    """One non-empty, already stripped line UTF-8 carries, no longer than `limit`, or None."""
     if not _pinned_text.is_bounded_text(raw, limit) or not _pinned_text.carries_utf8(raw):
         return None
     return raw

@@ -2,40 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which developer roads may leave a captured completion, and which of their returns qualify.
 
-A completion is captured for one thing: a developer run that finished its
-road's report contract, whose return a live hold or a lost tick could
-otherwise discard before the report reaches the existing delivery transaction.
-So the road is named by the caller that knows it (`CompletionRoute`) and never
-inferred from the agent role, the backend, or an exit code. A reviewer,
-decomposer, question, discussion, documentation, or ordinary conflict run is
-no road here at all.
-
-Each road's contract (`CONTRACTS`) says which workflow labels a report on it
-records as its route -- the label the existing delivery stamps its record with
--- whether a `REPORT: VERIFIED` pays it, and whether it answers a handoff its
-caller froze before the launch. A rewritten-head refresh is paid only by a
-fresh READY report of the head it was asked about, so a verification of the
-report the pull request already carried is refused here, as that road's own
-outcome owner refuses it. A reviewer's change request and a pull request's
-feedback round each answer a handoff, so neither is captured without one. A
-requirements-drift resume settles the reading it was handed for itself, as its
-own tick always has, and so does a late adjudication's developer revision,
-whose reconciliation consumes the guidance it was handed: the report either
-capture becomes carries none of that input, since a pair riding the report
-would be carried onto every later report that supersedes it, and a
-requirements baseline settled late would move the issue back onto
-requirements it has since left.
-
-Whether a return qualifies is read through the outcome owner's completed-run
-reader (`report_outcomes._report_outcome_of_run`): a run that never started,
-was interrupted, timed out, was refused by its provider, or exited nonzero is
-refused before its message is read, and a message that never used the
-contract, or reached for it and missed, is refused as that reader refuses it.
-A run whose backend recorded unfinished tool steps or a terminal failure is
-incomplete whatever its message says, and one no tracked spawn identified is
-refused too, since nothing could bind its capture to the invocation it was.
-READY and VERIFIED stay two outcomes: what is captured is the outcome the
-reader answered, never one rewritten into the other.
+The road is named by the caller that knows it (`CompletionRoute`) and never
+inferred from the agent role, the backend, or an exit code; its contract
+(`CONTRACTS`) says what its captured report has to be. Which stage takes each
+road, and what it freezes, is "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -59,7 +30,8 @@ class CompletionRoute(StrEnum):
     REQUESTED_CHANGES = "requested_changes"
     # A fix round answering a pull request's human feedback.
     PR_FEEDBACK = "pr_feedback"
-    # A resume a requirements edit bought, on whichever stage it was read on.
+    # A resume a requirements edit bought, or one of the replies that remain its
+    # continuation (`stages/implementing/drift_road`).
     REQUIREMENTS_DRIFT = "requirements_drift"
     # The fresh report of a head this orchestrator rewrote the pull request onto.
     REPORT_REFRESH = "report_refresh"
@@ -89,8 +61,9 @@ class RouteContract:
     `labels` are the workflow labels a report on the road is recorded under;
     `verified` is whether a verification pays it; `handed` is whether it
     answers a handoff its caller froze before the launch; `settles_input` is
-    whether the road settles the input its run was handed for itself, as its
-    own tick does, so the report its capture becomes carries none of it; and
+    whether the road settles the input its run was handed for itself, so the
+    report its capture becomes carries none of it, for the reason
+    `stages/implementing/drift_road` gives; and
     `stretches` is how many delivered stretches its capture may freeze -- the
     issue thread's, and on a two-surface prompt the pull request
     conversation's beside it (`completion_frozen.delivered_stretch`).
@@ -158,8 +131,9 @@ def eligible_outcome(
 
     The run is judged before its road, and its message by the outcome owner:
     a refusal of that reader's is answered as it gave it. An incomplete run is
-    refused whatever outcome its message parsed to, and a qualifying outcome
-    only once the road's contract takes it and an identity names the process.
+    refused whatever outcome its message parsed to, and an outcome is answered
+    only where the road's contract takes it and an identity names the process,
+    without which nothing could bind the capture to its invocation.
     """
     outcome = _outcomes._report_outcome_of_run(agent_result)
     if isinstance(outcome, _outcome_models._ReportRefusal):

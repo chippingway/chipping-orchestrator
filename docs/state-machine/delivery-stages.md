@@ -1471,8 +1471,9 @@ because there it is the claim that this stage has already rerouted rather than a
   state, head ref, head repository and head SHA read off the pull request are lazy too, so on a worker that has not
   completed the object each is a request that can fail.
 
-  **The pull request is read first, and that is a correctness rule rather than a cost preference.** The terminal that
-  drains a merged or closed pull request runs *inside* a stage handler, which is behind this guard — so any refusal
+  **The pull request is read first, past the check that the record names this repository, and that is a correctness rule
+  rather than a cost preference.** The terminal that drains a merged or closed pull request runs *inside* a stage
+  handler, which is behind this guard — so any refusal
   taken before the pull request has been looked at can hold the tick in front of that terminal. A merge whose branch
   GitHub auto-deleted is the case that bites: the fetch the remote reading takes fails, the tick holds, and an issue
   whose work is finished never reaches the handler that would finalize it. Asked first, a finished pull request
@@ -1487,14 +1488,14 @@ because there it is the claim that this stage has already rerouted rather than a
   to repair.
 - **Outcomes**:
   - **Settled** → for a publication, the report is posted as one comment scoped by the transaction's receipt (so a
-    retry finds what an earlier attempt landed instead of repeating it, including the post whose response was lost),
+    retry looks for what an earlier attempt landed before it posts, including the post whose response was lost),
     and the comment id it landed as is required: this road publishes a *comment*, so a location with no comment id
     would be the pull request's description — a different place holding somebody else's text — and recording that
     would be a false "exact" location for every later reread; for a verification, nothing is posted and the named
     location is re-read, requiring both a trusted author and content that still hashes to the revision verified.
     Either way one `developer_report_current`, one `developer_report_handoff`, the consumed watermarks, the
     route's round / bookmark fields, and the debt the record left land in a single write with the drop of the
-    pending record. The handoff also names the workflow LABEL the issue was carrying as that write landed, read off
+    pending record. The handoff also names the issue's workflow LABEL, read ahead of that write off
     the issue this road re-reads for the requirements rather than off the copy in hand — a human who relabelled
     while the developer ran is invisible there — and fail-closed, since the labels are a lazy read and a settlement
     raising out of that line would leave the report published with the transaction still outstanding. The
@@ -1509,8 +1510,10 @@ because there it is the claim that this stage has already rerouted rather than a
     read afresh behind the post or re-read: it owns exactly what it settles and is decided on every report record,
     the handoff, the debt and park it may retire, the undescribed-work flag, and the pull request, branch and
     code-publication receipt the evidence proved, so another road's evidence, verdict or usage written meanwhile
-    survives, a watermark and the comment-id ledger keep both roads' moves, and anything it was decided on that moved
-    refuses it with nothing written — see **Held** below. The tick otherwise carries on to the handler.
+    survives, a watermark keeps both roads' moves, `delivered_through_comment_id` excepted, the comment-id ledger is
+    merged within its bound (`comments._track_orchestrator_comment`),
+    and anything it was decided on that moved refuses it with nothing written — see **Held** below. The tick
+    otherwise carries on to the handler.
   - **Held** (tick stops, nothing written) → a reading nobody could take, and only that: an unreadable worktree or
     head, a fetch that failed, a recorded pull request that would not read, an issue whose comments would not read
     (the requirements revision is computed from them), an issue that would not re-read for the settlement's own
@@ -1528,7 +1531,7 @@ because there it is the claim that this stage has already rerouted rather than a
     re-read went out — a reading short of PRESENT, an untrusted author, requirements edited under it — asks the
     comment once more first, and is held here instead where another road wrote it meanwhile: the tick's state is
     withheld, so the stage behind writes nothing back over that road's evidence, verdict or newer record. The next
-    tick asks again — a report already posted is found by its receipt rather than posted twice, and a settlement
+    tick asks again — a report already posted is looked for by its receipt before any post, and a settlement
     that landed after all leaves nothing owed, its round spent and its readers advanced once. A pull
     request nobody could read holds *without* parking anything: the damage is still damage, but whether it stands
     in front of a terminal is exactly what could not be established, so the tick that can establish it is the one
@@ -1580,12 +1583,12 @@ because there it is the claim that this stage has already rerouted rather than a
     A **pending record that will not read** — the one answered *ahead* of the pull request, and the only one that
     can be, since a record nobody can read names no pull request to ask an ending of. A **settled record claimed
     and unreadable** — `developer_report_current` or `developer_report_handoff` on the comment in a shape its own
-    reader refuses; the first waved through as an absence is quietly replaced by this settlement, and the second
-    is a completed transaction nobody can recognize whose report is then published a second time. A **settled pair
-    that contradicts itself** — both records readable, naming two pull requests, two revisions or two commits;
-    they are written in one write off one pending record, so a pair that disagrees is one nothing here produced.
-    That one is asked of the pair alone, with no reference to the transaction in hand or to any receipt, because
-    under a *previous* transaction's receipt nothing else ever would: such a pair is never compared against the
+    reader refuses, or missing beside the other; the first waved through as an absence is quietly replaced by this
+    settlement, and the second is a completed transaction nobody can recognize whose report is then published a second
+    time. A **settled pair that contradicts itself** — both records readable, naming two pull requests, two revisions or
+    two commits; they are written in one write off one pending record, so a pair that disagrees is one nothing here
+    produced. That one is asked of the pair alone, with no reference to the transaction in hand or to any receipt,
+    because under a *previous* transaction's receipt nothing else ever would: such a pair is never compared against the
     record being reconciled, so a disagreement left standing would be replaced by the very next settlement rather
     than seen. A **handoff carrying this transaction's receipt while disagreeing with it** — believed on the
     receipt alone it would drop a record whose report was never published. The current report beside it is held to
@@ -1607,8 +1610,8 @@ because there it is the claim that this stage has already rerouted rather than a
     **record a newer current report has already passed**, which settled would replace the pull request's newest
     report with an older one.
 
-    None of the five is a shape this build produces, so which record to believe is a human's question. Announced
-    once and held silently thereafter; repairing the pinned comment, or clearing the field to abandon the report,
+    None of the five is a shape this build produces, so which record to believe is a human's question. Announced,
+    and held silently while that park stands; repairing the pinned comment, or clearing the field to abandon the report,
     resumes it with no agent run.
 
     A park **another route** already holds is never replaced, and no park of this owner's is taken beside it: the
@@ -1628,10 +1631,11 @@ because there it is the claim that this stage has already rerouted rather than a
     nobody owes. No other owner's park is ever touched — each of those belongs to a stage still waiting for what it
     asked for. The retirement is the drop's guarded commit, so it lands beside whatever another road wrote since the
     tick read the comment and never over a record or park that road wrote in its place.
-- **Replay**: a handoff already naming the transaction's receipt drops the record without publishing again, which
-  is the window where the settlement landed and the process died before the drop. Watermarks only ever move
-  forward and the round is applied from the pair the transaction froze, so a replayed settlement counts nothing
-  twice and swallows no comment posted since.
+- **Replay**: a settlement the comment already confirms for this transaction — a handoff under its receipt and the
+  current report beside it, both matching the record — drops the record without publishing again. The
+  settlement and the drop are one write, so only a record put back beside its own settlement reads so.
+  Watermarks only ever move forward and the round is applied from the pair the transaction froze, so a replayed
+  settlement counts nothing twice and swallows no comment posted since.
 - **Output**: no label change, ever. This owner publishes a report and settles a record; which stage runs next is
   the handler's.
 - **A captured completion's way in**: a developer return a report-producing road captured whole
@@ -1718,15 +1722,16 @@ because there it is the claim that this stage has already rerouted rather than a
     `review_approved_subject` among them -- as the proof read it (a subject removed or replaced meanwhile stands it
     down, the move kept); the artifact is re-read once more behind all of them and has to still be exactly this
     transaction's, so one edited while the settled report or anything else was read stands it down too; and behind
-    that the readings no guarded commit holds are taken last, in the order that
-    leaves none of them in front of a request -- the anchor's landing and base asked again, then the issue fetched
+    that the readings no guarded commit holds are taken last, in this order -- the
+    anchor's landing and base asked again, then the issue fetched
     once more, still live work and its requirements hashed over that very reading, and the configuration read once
     more last of all; then one guarded commit
     (`workflow/engine/pinned_commit.py`), composed
     over that last reading, makes it current, moves the earlier current evidence into history as superseded, records
-    the handoff, drops the pending record, and merges the artifact's id into the ledger -- laid over the comment read
+    the handoff, drops the pending record, and merges the artifact's id into the ledger, within that ledger's bound
+    (`comments._track_orchestrator_comment`) -- laid over the comment read
     once more, which has to still carry every bound record as that last reading did, with every field the settlement
-    does not own (a usage total, a watermark, another road's verdict or comment ids) kept as it reads then. The room
+    does not own (a usage total, a watermark, another road's verdict) kept as it reads then. The room
     for it was proved before the post: the settlement, staged at its widest with the artifact's ledger entry reserved
     against the ledger as it stands, is prepared over the comment read afresh, and a comment another road filled, or
     whose bound records moved, since the tick read it posts nothing.
@@ -1743,44 +1748,53 @@ because there it is the claim that this stage has already rerouted rather than a
     request, a report still owed (a
     delivery, a transaction, or an undeliverable park), a review subject absent, replaced, about another head than the
     target, or carrying requirements its round was not due, a report settled after the review, stale against the
-    subject, or deleted, edited, or out of step with its handoff, an issue that stopped being live work during the
-    proof or the post (where it stopped before the post, nothing is posted or written at all), edited requirements,
+    subject, or deleted, edited, or out of step with its handoff, an issue that, read again, is no
+    longer live work (read so right before the post, nothing is posted or written at all; one that ended before
+    another refusal and was not read again first does not stop what that refusal does, a carry's abandonment
+    included), edited requirements,
     an edited artifact (a comment of ours under the receipt that carries no hidden payload, showing its commands in
     view as an earlier build published them, reads as one and is left as it stands), a bound record that moved on the
     pinned comment before or while the
     artifact was posted or under the settling commit, a pinned comment that moved under that commit's edit, or a
-    settlement the comment no longer has room for, before the post or behind it. The transaction stays owed for the
-    route that answers it, with the artifact's ledger entry committed alone where the comment still reads (a comment
-    that entry finds unreadable, replaced, no longer parsing, or refused admission holds the tick instead) -- save a
-    carry onto a head it did not run on, which an approval's squash records onto the head it published, and the finish
-    of a landed automatic base rewrite onto its rewritten head (the **base-rewrite evidence** bullets below), and which
-    nothing later makes answer again once refused: refused on anything but a reading nobody could take -- its proof
-    ahead of the post, the source it copied edited, deleted, or no longer current (a publication retried over a lost
-    response included), its own artifact found edited under its receipt, or the proof or either artifact re-read ahead
-    of its settlement -- it is abandoned into history and the approval it was recorded for retired in the same guarded
-    commit (`review_approved_subject` written `null`, `verification_carries`), so a context, a head, or an artifact put
-    back afterwards moves no label over it. A transaction a landed base rewrite's finish answers under its standing
-    anchor -- a fresh run as well as a carry -- is abandoned on those same refusals, since no route behind the anchor
-    answers it (`verification_carries.abandons_on_refusal`). A squash's carry was recorded for the approval it answers
-    for; a base rewrite's answers for the review of its rewritten head, and takes an approval with it only where the one
-    recorded is exactly that review. That commit is staged on the pinned comment read afresh -- at the settlement, the
-    reading behind the proof, recording the artifact's ledger entry too -- and guarded by it: an approval, a
-    transaction, or any other bound record another road moved under it refuses it with nothing written and the carry
-    owed (at the settlement, the ledger entry is then committed alone), and every field it does not own -- a returned
-    verdict, a usage total, another road's comment ids -- is kept as written. A bound record another road moved after
-    the tick read the comment and before or during the settlement's proof refuses what the tick decided over rather than
-    the carry: nothing is abandoned, the ledger entry is committed alone, and the next tick's proof decides over the
-    comment as it reads then. Only the approval the carry was recorded for goes, spelled exactly as the carry recorded
-    it -- one another road recorded in its place, of another subject or respelled, stands -- and it goes even where the
-    comment has no room for the carry's entry, since that write only shrinks the comment: the carry then stays owed,
-    under an approval nothing acts on, for a later tick to abandon. A carry left owed for its standing approval -- the
-    settlement had no room, before the post or behind it, a record moved under it, or its commit did not land -- holds
-    the squash handoff rather than letting it drop (`squash_evidence.carried_onto`), so the next tick with room settles
-    it and moves the label, with no second report or reviewer.
+    settlement the comment no longer has room for, before the post or behind it. A refusal ahead of the post, or a
+    lookup that finds an edited artifact under the receipt, attempts no ledger entry. A settlement refused once the
+    post or the lookup gave the artifact's comment id may record that entry with the transaction's abandonment or
+    attempt it alone; which of the two, when neither is attempted, and what each refusal leaves are said with
+    [the evidence records](labels-and-state.md#pinned-state). The transaction stays owed for the route that answers it
+    -- save a carry onto a head it did not run on, which an approval's squash records onto the head it
+    published, and the finish of a landed automatic base rewrite onto its rewritten head (the **base-rewrite evidence**
+    bullets below), and which is not kept for a later route to answer: refused on anything but a reading nobody could
+    take -- its proof ahead of the post, the source it copied edited, deleted, or no longer current (a publication
+    retried over a lost response included), its own artifact found edited under its receipt, or the proof or either
+    artifact re-read ahead of its settlement -- it is abandoned into history and the approval it was recorded for
+    retired in the same guarded commit (`review_approved_subject` written `null`, `verification_carries`), so a context,
+    a head, or an artifact put back afterwards moves no label over it. A transaction a landed base rewrite's finish
+    answers under its standing anchor -- a fresh run as well as a carry -- is abandoned on those same refusals, since no
+    route behind the anchor answers it (`verification_carries.abandons_on_refusal`). A squash's carry was recorded for
+    the approval it answers for; a base rewrite's answers for the review of its rewritten head, and takes an approval
+    with it only where the one recorded is exactly that review. That commit is staged on the pinned comment read afresh
+    -- at the settlement, the reading behind the proof, merging the artifact's id into the ledger too, within that
+    ledger's bound (`comments._track_orchestrator_comment`) -- and guarded by it:
+    an approval, a transaction, or any other bound record another road moved under it refuses it with nothing written
+    and the carry owed (at the settlement, the ledger entry is then attempted alone), and every field it does not own --
+    a returned verdict, a usage total -- is kept as written. A bound record another road
+    moved after the tick read the comment and before or during the settlement's proof refuses what the tick decided over
+    rather than the carry: nothing is abandoned, the ledger entry is attempted alone, and the next tick's proof decides
+    over the comment as it reads then. Only the approval the carry was recorded for goes, spelled exactly as the carry
+    recorded it -- one another road recorded in its place, of another subject or respelled, stands -- and it goes even
+    where the comment has no room for the carry's entry, since that write only shrinks the comment: the carry then stays
+    owed, under an approval nothing acts on, for a later tick to abandon. A carry left owed for its standing approval --
+    the settlement had no room, before the post or behind it, a record moved under it, or its commit did not land --
+    holds the squash handoff rather than letting it drop (`squash_evidence.carried_onto`), so it stays available for a
+    later tick to retry. The carry settles only where its publication is confirmed and the settling commit lands, and
+    the label moves only where the settled carry then proves again and the relabel lands: a relabel that does not land
+    leaves the carry settled and the handoff standing for another tick.
   - **Retired** → a record whose revision a settled or retired record already carries (a replay its own handoff
     names, or one a restored comment brought back) is dropped without a second post or history entry; an unreadable
-    record is dropped; a record whose pull request ended, past which a revision was spent, or beside a revision floor
-    nobody can read is abandoned into history. Every retirement here is one guarded commit staged on the pinned comment
+    record is dropped; a record whose pull request is read as ended ahead of the post, past which a revision was
+    spent, or beside a revision floor
+    nobody can read is abandoned into history; one whose pull request ends behind the post stands its settlement down
+    as any refused binding does. Every retirement here is one guarded commit staged on the pinned comment
     read afresh, which has to carry every bound record as the tick held it, and guarded by that reading, owning only the
     records it retires: a transaction, a report or a report debt, a review subject, an approval, or a floor another road
     moved before that reading or under the commit -- or the same transaction retired there first -- stands it down with
@@ -1824,8 +1838,8 @@ because there it is the claim that this stage has already rerouted rather than a
   visible lines, that the head is an equivalent-tree target the commands never ran on. A local verify run bound to
   the head it tested (`verification_local_runs.py`) is carried by the same rule (`local_run_decision`) save the
   artifact it never had: orchestrator-executed, answering for `review_subject`, with its own transcript. A refusal
-  comes back as the proof's own verdict: a pull request or artifact nobody could read HOLDS, and every other refusal --
-  an unreadable tree included -- defers. The approval squash asks it
+  comes back as the proof's own verdict: a pull request or artifact nobody could read HOLDS, a pull request that is
+  over answers ENDED, and every other refusal -- an unreadable tree included -- defers. The approval squash asks it
   ([`_handle_validating`](#_handle_validating-label-workflowvalidating)), and so does the base-rewrite evidence policy
   below, for a review recorded about the rewritten head alone.
 - **Base-rewrite evidence**: `decides` (`workflow/engine/rewrite_evidence.py`) is the evidence policy for the head a
@@ -1927,8 +1941,8 @@ because there it is the claim that this stage has already rerouted rather than a
   and its requirements hashed over that reading, and the configuration read last, right before the post or the
   commit: a head pushed, a base advanced, an issue edited, or a command configured otherwise while the report or the
   base was read refuses it.
-  Every write the
-  answer makes -- the post's prepared room, the settlement, a retirement or abandonment -- is decided on the attempt
+  Every write the answer makes but a ledger entry attempted alone -- the post's prepared room, the settlement, a
+  retirement or abandonment -- is decided on the attempt
   as the finish read it beside the bound records (`ProofReading.rests_on`), so an attempt that no longer reads as the
   finish holds it refuses them, and a comment the answer leaves carrying another attempt or another pending record --
   one no write of the finish's put there -- holds the route before anything abandons over it or clears it, that
@@ -2259,9 +2273,10 @@ and handed off -- and this is what it guarantees and what stops it.
   returned, and so does the developer revision a human's guidance buys under a late adjudication, on the
   `late_revision` road ([`_handle_decomposing`](#_handle_decomposing-label-workflowdecomposing) step 0), where it
   finished on a `REPORT: READY` or `REPORT: VERIFIED` outcome. No other road captures one yet.
-- **Reads** (`workflow/engine/completion_admission.py`, `completion_sources.py`), the cheapest first: the capture read
+- **Reads** (`workflow/engine/completion_admission.py`, `completion_sources.py`), in this order: the capture read
   back afresh through its own checkpoint, which admits the comment and binds it to the invocation's repository, issue,
-  comment, and cycle -- the only thing the capture is read from; the issue fetched again for its labels, controls, and
+  comment, and cycle -- the only thing the capture is read from; the issue fetched again for its workflow label,
+  hard-skip controls, and
   state; the road it is on; on its own road, an auto-rebase anchor beside it; the records that road stands on
   (`completion_prerequisites.py`): the pull request a report under `validating`, `in_review`, `fixing`, or
   `resolving_conflict` is owed to, the rewritten-head debt a report refresh answers, owed on the pull request the record
@@ -2529,7 +2544,7 @@ and handed off -- and this is what it guarantees and what stops it.
   branch, the checkout moved off the commit the report is about, the pull request merged, closed, replaced, or pushed
   over (save a plan the implementing road reads as one) -- through `completion_checkpoint.retire` as `invalidated`: a
   guarded commit owning the capture alone and keeping its invocation, so nothing of it is published and a later capture
-  of it is refused. It is decided on the reading the proof was taken over: a comment that no longer reads as that
+  of it writes nothing. It is decided on the reading the proof was taken over: a comment that no longer reads as that
   reading -- a human's repair of the very record that proved it stale among them -- refuses it, and the commit itself is
   held to that whole reading (`completion_evidence.DecidedOn`), so a field the reading lacked and somebody restored or
   added meanwhile refuses it too. The issue's controls and label are fetched once more right before the retirement, as
@@ -2539,8 +2554,8 @@ and handed off -- and this is what it guarantees and what stops it.
   behind that fetch (`completion_effect.py`), and one answering otherwise -- the issue reopened or edited back, the
   checkout reset onto the commit reported on, the pull request reopened or put back on the run's head -- holds the
   capture the same way, for the next dispatch to decide afresh. A landed retirement ends the tick: the dispatch's
-  snapshot of the issue predates the readings that proved the capture stale, and its reading of the comment still
-  carries the capture pending, so the stage runs on the next tick, over both as they then read, as it would without one.
+  snapshot of the issue predates the readings that proved the capture stale, so the stage runs on the next tick, over
+  the issue as it then reads, as it would without one.
   A retirement refused or never confirmed holds the tick too, and a later one decides afresh or reads what landed.
 - **Holds**, with nothing written, a capture nothing proves stale: a comment, issue, thread, or pull request that would
   not read, controls or a label that moved during the dispatch, an issue, checkout, or pull request that moved between a
@@ -5258,8 +5273,8 @@ no such debt.
      `review_approved_evidence` naming a transaction that never settled, so the handoff is dropped and a fresh
      reviewer validates the head, as for any evidence that no longer stands. A carry it only stood down on for want of
      room on the pinned comment -- ahead of the post or behind it -- is not refused: it stays owed for an approval
-     that still stands, and the handoff HOLDS over it with the record kept (`squash_evidence.carried_onto`), so the
-     next tick with room settles it and moves the label with no second report or reviewer. A handoff
+     that still stands, and the handoff HOLDS over it with the record kept (`squash_evidence.carried_onto`), so a
+     later tick can retry the settlement and, past it, the move, each standing only once it lands. A handoff
      whose carry was never decided -- the pull request or the artifact unread when the squash tail asked -- decides
      it here, over the same proofs, in a guarded commit of its own owning only what that decision writes (recorded,
      or refused with the evidence invalidated and the record dropped), and leaves the move to the next tick; an
@@ -5917,7 +5932,7 @@ no such debt.
        persisted, the evidence its declaration earned -- a failed run included -- is published, and its handoff
        (`validating/review_handoffs.py`), its guarded commit prepared first so a comment with no room for it posts
        nothing, posts the feedback to the PR -- the reviewer's findings with its verification
-       declaration set aside once that is read, each check not shown passing kept as its diagnostic, and the very words
+       declaration set aside once that is read, each check they keep as its diagnostic, and the very words
        the fix prompt quotes (`engine/review_findings.py`) -- then flips the label to `workflow:fixing` BEFORE spawning
        the dev so the active job is observably "fixing reviewer-requested changes". Resume the dev with the fix
        prompt (routed via `implementing/developer_run.py`'s bounded coordinator to recover premature AGY command exits

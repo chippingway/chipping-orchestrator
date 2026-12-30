@@ -2,44 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one guarded commit a finished developer report settles in, and its measurement before the post.
 
-A settlement is decided on the strength of what the tick read: which
-transaction is outstanding, which report and which handoff the comment last
-recorded, the publication the evidence proved, and the debt and park a settled
-report retires. Written whole from the tick's state, it would put back every
-field another road moved in the minutes the post or the re-read took -- an
-evidence record, a verdict, a usage total, a watermark -- and nothing on the
-comment would say so. So it lands through this domain's guarded commit
-(`report_commits`) over the comment read afresh.
+It lands through this domain's guarded commit (`report_commits`) over the
+comment read afresh. It owns what a finished transaction writes (`_SETTLES` and
+the pairs its record froze) and is decided on what the tick read (`_DECIDED_ON`)
+and on the publication the evidence was proved against.
 
-It owns exactly what a finished transaction writes, all of it in one commit:
-the current report and the handoff, the drop of the pending record, the
-watermarks the run consumed and the route bookkeeping its record froze, the
-fixing mark that bookkeeping raises or retires, the debt, and the
-undeliverable-report park where that park is this domain's. It is decided on
-every report record, the handoff, the debt and the park it may retire, the work
-no report describes, and the publication the evidence was proved against
-(`ReportWrite.on_the_publication`): another road that moved any of them since
-the tick read them refuses it, and so does one that moved a field it writes
-some other way. Every other field is the fresh reading's -- another domain's
-evidence or verdict, a usage total, whose one writer is the accounting
-checkpoint -- and a watermark and the ledger of this orchestrator's comments
-keep both roads' moves.
-
-The same commit is PREPARED before anything is posted (`prepares`), staged
-with everything a settlement owes besides its two records, and held through
-the guard to the measurement the record was accepted under
-(`report_record_state.settled_payload`), asked of that very candidate: the two
-records at their widest -- the digest and comment id nobody knows until the
-post answers, and the longest label the issue can carry when the commit lands
--- the ledger entry the post adds, and the reviewer round and fixing hand-back
-the settled report is followed by. A comment another road filled since the
-tick read it, or one whose records moved, posts nothing. The commit asks every
-prerequisite and owned field again over a reading taken behind the post and the
-re-reads (`lands`), since those are long enough for any of it to move, and holds
-its final candidate to the same room, its two records measured as they land: a
-comment another road filled while the report was posted refuses it with the
-pending record kept, rather than taking the room the reviewer round or the
-fixing hand-back behind it needs.
+The same commit is PREPARED before anything is posted (`prepares`) and landed
+behind the post and the re-reads (`lands`), each time held to the room the
+writes behind it need (`report_record_state.settled_payload`). Why it is one
+commit, why the room is asked twice, and what each refusal leaves are in
+`docs/state-machine.md#pinned-state` ("Pinned state" and "The developer-report
+transaction").
 """
 from __future__ import annotations
 
@@ -61,9 +34,10 @@ from orchestrator.workflow.engine.pinned_commit_models import CommitOutcome, Com
 
 log = logging.getLogger("orchestrator.workflow")
 
-# What every settlement writes, beside the pairs its own record froze: the two
+# What a settlement may write, beside the pairs its own record froze: the two
 # settled records, the drop of the pending one, the fixing mark it replaces,
-# the debt, and the undeliverable-report park where that park is this domain's.
+# the debt and the review budget beside it, and the undeliverable-report park
+# where that park is this domain's.
 _SETTLES = frozenset((
     _records.CURRENT_REPORT, _records.REPORT_HANDOFF, _records.PENDING_REPORT,
     _records.SETTLED_ROUND, _delivery.OWED_REPORT, _delivery.OWED_ROUND_RESET,
@@ -86,12 +60,9 @@ _CROWDED = "the settlement and the writes behind it do not fit the comment"
 def prepares(commit: _commits.ReportCommit, pending: _records.PendingReport) -> bool:
     """Whether `pending`'s settlement would land over the comment as it stands, posting nothing either way.
 
-    Asked before the report is posted or verified, where a refusal still costs
-    nothing: the report is unposted, the comment untouched, the transaction
-    still owed. A refusal withholds the tick's state wherever the comment is
-    not, or may not be, the one the tick read (`report_commits`); one for room
-    alone over the comment the tick read leaves it to be written, since the
-    roads behind a report still owed are what give that room back.
+    Asked before the report is posted or verified, so a refusal leaves the thread
+    and the comment as they were, with the transaction still owed. Whether it
+    withholds the tick's state is `ReportCommit.withholds`'s to say.
     """
     staged = commit.staging()
     _settles_what_was_owed(staged, pending)
@@ -125,19 +96,13 @@ def lands(
     """Settle `pending` as `current` and `handoff` in one guarded commit; True holds the tick.
 
     A settlement whose own records this build will not store is refused before
-    anything is read or written, and holds the tick in front of a human. The
-    commit is held to the room every write behind it needs, measured over the
-    very candidate it sends with these two records as they land (`_follows`):
-    the post is long enough for another road to fill the comment, and a
-    settlement that still fits there but leaves the reviewer round or the
-    fixing hand-back no room strands the round it settles. Refused for that,
-    nothing is written and the pending record stays owed.
+    anything is read or written, and holds the tick. The commit is held to the
+    room the writes behind it need, measured over the very candidate it sends
+    with these two records as they land (`_follows`).
 
-    False is a settlement that landed: only that is laid over the tick's state.
-    A commit that did not land leaves the transaction owed and holds the tick
-    wherever it withholds the tick's state -- the comment moved, or may have
-    (`report_commits`); one refused for room over the comment the tick read
-    stands down, for the routes behind to give the room back.
+    A commit that did not land, or was never confirmed, holds the tick wherever
+    it withholds the tick's state (`ReportCommit.withholds`). False is a
+    settlement that landed, or one that left that state to be written.
     """
     staged = commit.staging()
     stored = _settlement.record_current_report(staged, current) and (
@@ -186,14 +151,12 @@ def _follows(
     current: _records.CurrentReport | None = None,
     handoff: _records.ReportHandoff | None = None,
 ) -> str | None:
-    """None where `candidate` holds the settlement and every write behind it; why not, otherwise.
+    """None where `candidate` holds the settlement and the writes measured behind it; why not, otherwise.
 
-    Measured by the one measurement the record was accepted under, over the
-    candidate the commit would send, so what moves that measurement moves
-    this: before the post with the settled records at their widest, and at the
-    commit with `current` and `handoff` as they land. A report a captured
-    completion was handed off as was accepted escaped in full, and is settled
-    that way (`completion_state.escapes_in_full`).
+    Measured by `report_record_state.settled_payload`, with the settled records
+    at their widest before the post and as `current` and `handoff` land at the
+    commit. A report a captured completion was handed off as was accepted
+    escaped in full, and is settled that way (`completion_state.escapes_in_full`).
     """
     settled = _record_state.settled_payload(candidate, pending, current, handoff)
     escaped_in_full = escapes_in_full(candidate, pending.receipt)
@@ -205,59 +168,27 @@ def _follows(
 def _settles_what_was_owed(
     state: PinnedState, pending: _records.PendingReport,
 ) -> None:
-    """Apply everything a finished transaction owed besides its two records.
+    """Stage everything a finished transaction owes besides its two records.
 
-    The watermarks over the input the run consumed, the round or bookmarks its
-    route closes, the drop of the record itself, and the debt that record left
-    -- all of it on the staged copy, so the one commit that installs the
-    settled records installs these too. Split off into a write of their own, a
-    crash between the two leaves the report published and the round unspent,
-    or the feedback it answered still reading as unread.
+    The watermarks, the bookkeeping its route closes, and the drop of the
+    record are this run's own, and are applied whatever else stands. The debt,
+    the fresh review budget beside it, and the park -- only where it is this
+    domain's undeliverable-report one -- are retired only while the issue
+    records no work nobody has described (`UNREPORTED_WORK`).
 
-    Then the DEBT, and the park it was announced under. The debt first, since
-    every reader behind it -- the review hold, the
-    stale-approval hand-back, the resume that reads a reply as the report it
-    asked for -- asks the flag rather than the record, and left standing it
-    outlives the transaction that explains it. The fresh review budget an
-    `in_review` edit reset goes with it, for the same reason: it describes a
-    publication this write has just ended.
-
-    The PARK only where it is this owner's. A report nothing could deliver is
-    parked under one reason, and a human answering it repairs the condition
-    rather than replying -- an edited comment restored, a checkout cleaned --
-    so the settlement that follows is the only thing that will ever say the
-    wait is over. Any other reason belongs to whoever took it, and a human
-    waiting on a question is still waiting.
-
-    Each field is written only where it says something, because a null this
+    Each of those is retired only where it stands, because a null this
     comment did not already carry is bytes the record reserved nothing for:
     the ceiling is measured before a transaction is accepted, and a
     settlement that grows the comment is one the measurement did not model.
-
-    NOTHING is retired while this issue records work nobody has described. A
-    report recorded over the branch as it stands retires that flag as it is
-    recorded, so a flag still standing here says the transaction just settled
-    was written before those commits existed -- it is a true account of an
-    earlier head, and the head the branch is on now is still owed one of its
-    own. Retired anyway, the debt, the park asking for that report, and the
-    budget its publication is owed would all come off together, and the next
-    reply would publish those commits under a report that never saw them. What
-    the transaction itself owed is applied either way: those pairs are this
-    run's own bookkeeping, and an undescribed head beside them is a debt about
-    a later commit rather than a reason to answer this one twice.
     """
     _consumed.advance_consumed(state, pending.watermarks)
     # The settled-round mark is REPLACED by this write, never merely left:
     # retired first and re-raised below wherever this record's own spends carry
-    # it. It says that the transaction the handoff beside it describes was a
-    # fixing round's, and the two have to be one fact -- a mark an EARLIER
-    # settlement raised somewhere that stage was not behind would otherwise
-    # survive, and a later settlement of any route's would hand it a handoff
-    # recorded under `workflow:fixing` to be correlated against. Read that way,
-    # a manual relabel back onto `fixing` is bounced straight to the reviewer
-    # with the feedback it was moved there to answer never scanned. Both
-    # spellings cost the comment the same and no key is added where none was,
-    # so the reservation that replays the record's own pairs still bounds this.
+    # it. A mark an EARLIER settlement raised would otherwise be correlated
+    # against this handoff, and a manual relabel back onto `fixing` be bounced
+    # to the reviewer with the feedback it was moved there for unscanned. No
+    # key is added where none was, so the reservation that replays the record's
+    # own pairs still bounds this.
     if state.get(_records.SETTLED_ROUND) is not None:
         state.set(_records.SETTLED_ROUND, None)
     _consumed.close_bookkeeping(state, pending.spends)

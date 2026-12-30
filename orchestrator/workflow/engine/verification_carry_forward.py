@@ -2,80 +2,24 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether current evidence may be carried to another head, and for which review of it.
 
-A rewrite -- a squash, a one-commit subject rewrite, a documentation pass that
-changed nothing -- leaves a new head behind evidence recorded for the old one.
+A rewrite -- a squash, a one-commit subject rewrite, a rebase -- leaves a new
+head behind evidence recorded for the old one.
 That evidence may answer for the new head only when two things are PROVED:
 the new head's full tree is the very tree the commands ran on, read from this
-repository, and the verification context configured now is the one they ran
-under. Nothing else can substitute for either. A matching patch id, an
+repository, and the verification context configured now is the one the evidence
+is bound to. Nothing else can substitute for either. A matching patch id, an
 unchanged contribution fingerprint or topic diff, or a rewrite that calls
 itself a rebase says nothing about what the base contributes, and a rebase
-onto another base changes the tree whatever its patches say.
+onto another base can change the tree whatever its patches say.
 
-More has to hold before those proofs license anything. The new head has to BE
-new: the head the evidence already answers for is no carry, and publishing the
-same binding again would put the same run on the thread under a new revision.
-The evidence being carried has to still be what the pull request carries: the
-latest this issue recorded, its handoff describing it, and its artifact,
-re-read at the comment it settled at, still exactly that artifact
-(`verification_current`) -- a transcript a newer artifact superseded, or whose
-artifact was deleted or edited away, is evidence nobody can be shown, and
-carrying it would publish it again under a new receipt. That artifact is read
-off the pull request proved open and standing on the new head, and the
-transcript it carries is the one carried (`CarryForward.commands`).
+The decision writes nothing. What it licenses is a new transaction answering
+for the new head and the review it carries (`CarryForward.binding`), its tested
+commit and tree still the ones that were actually tested. What else a carry
+rests on, which verdict each refusal earns, and what holds it until it settles
+are in `docs/state-machine.md#pinned-state` ("The verification-evidence transaction").
 
-And the carried evidence has to answer for a review that still stands, which
-it does in one of two ways. Either the new head has a review subject of its
-own: the applicable record (`verification_subject.applicable_subject`) naming
-that very head, since the validating reader builds its subject from the head
-the pull request stands on. Or the review the evidence already answers for is
-UNCHANGED and is the one an approval was given over: the applicable record
-still names exactly the subject the evidence is bound to, about the commit
-that was tested, and the approval record (`review_approved_subject`) names it
-too. That is the approval squash's case (`stages/validating/squash_evidence.py`):
-the rewrite of an approved head that the approval's own handoff publishes,
-past which no reviewer is handed the new head at all and every road that acts
-on the approval holds it to that subject. The squash asks for that way alone
-(`approved`): a review recorded about the new head since is a later round --
-its report and requirements among what moved -- that the approval never
-covered, and its carry is refused rather than answering for it. Evidence about a review of the old
-head that no approval was given over answers for a subject nobody can hand a
-reviewer any more, and is not carried: until a report about the new head
-settles and a reviewer is handed it, nothing is.
-
-A local verify run is carried the same way (`local_run_decision`): the run
-the approval's gate made on the head the reviewer approved, bound there as
-orchestrator-executed evidence (`verification_local_runs`), proved over the
-same context, head, approved review, trees, and pull request -- everything
-but an artifact, which a run never published has none of to re-read.
-
-The evidence policy of a landed automatic base rewrite
-(`rewrite_evidence`) asks the generic decision and takes only its first way:
-a review recorded about the rewritten head. An approval of the head the
-rebase replaced is never carried across it, since the rewritten head's report
-refresh is what a reviewer of it is handed.
-
-The decision licenses exactly one thing: recording a new transaction whose
-binding is the current one answering for the new head and the review it
-carries (`CarryForward.binding`). The tested commit and tree stay the ones that
-were actually tested, so the artifact that transaction publishes names the
-earlier commit as the one that ran and the new head as the equivalent-tree
-target. Everything else -- the report that subject names, re-read and not
-stale, the requirements, the pull request still standing there -- is proved by
-the reconciliation before that transaction is published or becomes current,
-exactly as for fresh evidence. So is the artifact a carry of current evidence
-copied its transcript from: the transaction names it (`copied_from`), and
-until it settles that evidence has to still be current and its artifact still
-carry exactly what was copied (`verification_current.copied_source_verdict`),
-or the copy is refused -- a publication retried over a lost response
-included.
-
-Anything short of all of it is no decision, and says why in the log. What
-comes back in its place is the refusal as the proof's own verdicts spell one
-(`report_evidence_models`): a pull request or an artifact nobody could read
-HOLDS, since the same question asked again may well be answered, and every
-other refusal -- an unreadable tree among them -- DEFERS, or ENDS where the
-pull request is over.
+A refusal says why in the log, and comes back as the proof's own verdicts spell
+one (`report_evidence_models`).
 """
 from __future__ import annotations
 
@@ -106,17 +50,15 @@ log = logging.getLogger("orchestrator.workflow")
 class CarryForward:
     """A run proved to answer for `target_head` as well.
 
-    `source` is the binding the run is bound to where it ran: the current
-    evidence's, or a local verify run's bound to the head it tested.
+    `source` is the binding carried: the current evidence's, itself a carry or
+    not, or a local verify run's bound to the head it tested.
     `target_tree` is the tree read for `target_head`, equal to the tested tree.
     `subject` is the review subject the carried evidence answers for, exactly
     as its record spells it: a review recorded about that head, or the
     approved review the source already answers for, unchanged. `commands` is
-    the run's own transcript -- for current evidence, the one its artifact
-    carries, read off the very reading that proved it is still the artifact
-    that settled, and `copied_from` that evidence's receipt, which the
-    transaction recorded for this carry names until it settles; None for a
-    local run, which has no artifact to copy.
+    the run's own transcript, and `copied_from` the receipt of the settled
+    evidence whose artifact it was read off, None for a local run, which has
+    no artifact to copy.
     """
 
     source: _records.EvidenceBinding
@@ -142,11 +84,13 @@ def carry_forward_decision(
 ) -> CarryForward | ReportEvidence:
     """The carry-forward the current evidence earns onto `target_head`, or the verdict refusing it.
 
-    The pinned questions first, then the trees, then the pull request and the
-    artifact, each of which is a request. The source's own tree is read again
-    too, so a record whose tested commit no longer reads as the tree it claims
-    carries nothing anywhere. `approved` holds the carry to the approved
-    review alone, unchanged (`_carried_subject`).
+    What `_proved` asks comes first. The source's own tree is read again
+    there, so a record whose tested commit no longer reads as the tree it claims
+    carries nothing anywhere. Then the evidence has to still stand on its pull
+    request (`verification_current.settled_artifact`):
+    carried otherwise, a transcript superseded, or gone from the comment it
+    settled at, would be published again under a new receipt. `approved` holds
+    the carry to the approved review alone, unchanged (`_carried_subject`).
     """
     current = _settlement.read_current_evidence(reading.state)
     found = (
@@ -187,9 +131,9 @@ def local_run_decision(
     tested (`verification_local_runs.local_run_evidence`). The same proofs as
     for current evidence -- context, a new whole head, the review it answers
     for, both trees, and the pull request standing on that head -- save the
-    artifact, which a run never published has none of. The run is the one an
-    approval's gate made, so it answers for the approved review alone,
-    unchanged.
+    record and its artifact, which a run never published has none of. The run
+    is the one an approval's gate made, so it answers for the approved review
+    alone, unchanged.
     """
     found = _proved(reading, binding, target_head, approved=True)
     if not found.proved:
@@ -210,10 +154,10 @@ def local_run_decision(
 def _proved(
     reading: _proof.ProofReading, binding: _records.EvidenceBinding, target_head: str, approved: bool,
 ) -> ReportEvidence:
-    """Everything a carry of `binding` onto `target_head` proves short of an artifact: PROVED with the pull request.
+    """Everything a carry of `binding` onto `target_head` proves short of the settled record and its artifact.
 
     The pinned questions first, then the trees, then the pull request, which
-    has to be open and standing on the new head.
+    has to be open and standing on the new head and which PROVED hands back.
     """
     refusal = _refusal(reading, binding, target_head, approved) or _tree_refusal(reading, binding, target_head)
     if refusal:
@@ -226,9 +170,9 @@ def _refusal(
 ) -> str:
     """What stops a decision before any object is read, or "" for nothing.
 
-    The head the evidence already answers for is no carry at all: the binding
-    would be the one already current, and publishing it again would put the
-    same run on the thread under a new revision.
+    The head the evidence already answers for is no carry at all: carried
+    there, current evidence would put the same run on the thread under a new
+    revision.
     """
     if binding.context_revision != _proof.configured_context_revision():
         return "the verification context moved since the evidence was recorded"

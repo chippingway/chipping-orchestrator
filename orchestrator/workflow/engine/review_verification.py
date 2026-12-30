@@ -2,42 +2,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read a reviewer's verification declaration, and only out of a run that completed.
 
-`_verification_outcome_of_run` is the reader a stage asks. It refuses a run
-that never started, was interrupted, timed out, was refused by its provider, or
-exited nonzero before it looks at the message at all, so a partial transcript
-or a provider's error text is never read as verification anybody finished.
-`_parse_verification_outcome` is the message half alone. The claim reader
-(`stages/validating/review_claims.py`) asks the first, beside the `VERDICT:`
-line and never in place of it, for every verdict a reviewer round returns.
+`_verification_outcome_of_run` refuses a run that did not complete before it
+reads the message for a declaration, so a partial transcript or a provider's
+error text is never read as verification anybody finished.
 
-The declaration is read apart from the verdict and as strictly as the
-developer report beside it. Its marker lines are uppercase and whole-line as
-the models spell them, and the declaration is the ONLY use of them: every line
-opening on `VERIFICATION:` must be its own -- the RUN/END pair around a block,
-or the single REUSED line -- outside any code block. A marker quoted elsewhere,
-a second declaration, a block never closed, or a marker line that may render as
-code leaves the message MALFORMED rather than letting one reading win. Unlike
+What a declaration spells, and where its lines stand, is "The reviewer
+verification contract" at
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`. Its marker
+lines are read as strictly as `report_markers` reads the report's. Unlike
 the report, the declaration need not end the message, since the reviewer's
 verdict line closes it. The two share no text, though -- a verdict the verdict
-reader would accept inside the declaration is MALFORMED, so a command's quoted
-output never carries the verdict and the verdict is never read out of evidence.
+reader would accept inside the declaration is MALFORMED, so accepted evidence
+never holds the verdict.
 
-Inside a RUN block, every step is a `COMMAND:` line followed at once by an
-`EXIT:` line, then whatever output the reviewer quoted, up to the next step or
-the closing line. A line opening on either keyword anywhere in the block is a
-step line, so it must be one in shape and must not sit where a code fence may
-enclose it; only blank lines may come before the first step. The command and
-the output are kept exactly as written, with only the blank lines framing the
-output dropped; the exit status must be a POSIX one.
-
-Shape is settled before truth. A well-formed declaration is STALE when a RUN
-block names another commit than the one under review, or a REUSED line names
-any revision but the current evidence the reviewer was shown -- including when
-it was shown none.
-
-A marker or step line may render as code when it sits four columns in or behind
-a tab, where it can be an indented code block, or where `report_fences` finds a
-code fence may enclose it.
+A command is kept without the spaces and tabs around it, and the output without
+the blank lines framing it. What follows a bare carriage return is dropped too
+on a command line, an exit line, an output line right above the next step, and
+each line at the top of the output with nothing before one.
 """
 from __future__ import annotations
 
@@ -53,18 +34,15 @@ from orchestrator.workflow.engine import (
     review_verification_models as _models,
 )
 
-# Every line opening on the prefix, whatever follows it: the contract's own
-# lines and each near miss of them.
+# The contract's own lines and each near miss, as `report_markers` finds them.
 _MARKER_LINE_RE = re.compile(
     rf"^[ \t]*{re.escape(_models._VERIFICATION_MARKER_PREFIX)}[^\r\n]*",
     re.MULTILINE,
 )
 
-# Every line of a message, without its line break.
 _LINE_RE = re.compile(r"^[^\r\n]*", re.MULTILINE)
 
-# Four columns in, or behind a tab, a marker line may be an indented code
-# block, so only a shallower indentation is the declaration's own.
+# The indentation `report_markers` takes a marker line at.
 _MARKER_INDENT = " {0,3}"
 
 # Git names an object with a full SHA-1 or SHA-256 hex digest; an abbreviated
@@ -85,7 +63,7 @@ _REUSED_LINE_RE = re.compile(
     rf"{re.escape(_models._REVISION_PREFIX)}(?P<revision>[0-9a-f]{{64}})[ \t]*",
 )
 
-# Every line of a block opening on a step keyword, whatever follows it.
+# A line of a block opening on a step keyword, whatever follows it.
 _STEP_LINE_RE = re.compile(
     rf"[ \t]*(?P<keyword>{re.escape(_models._COMMAND_PREFIX)}|{re.escape(_models._EXIT_PREFIX)})",
 )
@@ -101,14 +79,13 @@ _EXIT_LINE_RE = re.compile(
     r"(?P<status>25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])[ \t]*",
 )
 
-# What a line may hold and still be blank. A no-break space, like any other
-# character, is text Markdown shows.
+# What a line may hold and still be blank; a no-break space is text.
 _BLANKS = " \t"
 
 # Each line of a RUN block reads as one letter, so the block's grammar is a
 # pattern over them: blank lines, then one or more steps -- a command line, the
 # exit line right below it, and whatever blank or output lines follow. A step
-# line a code fence may enclose reads as a letter no step admits.
+# line `report_fences` finds a code fence may enclose reads as a letter no step admits.
 _BLANK_KIND = "b"
 _OUTPUT_KIND = "o"
 _FENCED_KIND = "f"
@@ -121,8 +98,7 @@ _STEP_KINDS = MappingProxyType({
 _STEP_SHAPE_RE = re.compile(f"{_COMMAND_KIND}{_EXIT_KIND}[{_BLANK_KIND}{_OUTPUT_KIND}]*")
 _BLOCK_SHAPE_RE = re.compile(f"{_BLANK_KIND}*(?:{_STEP_SHAPE_RE.pattern})+")
 
-# A step's output within its lines: from the start of the first line with
-# anything on it besides spaces and tabs to the end of the last such line.
+# A step's output within its lines, as `report_markers._REPORT_SPAN_RE` takes a report.
 _OUTPUT_SPAN_RE = re.compile(
     r"^[ \t]*[^ \t\r\n](?:[\s\S]*[^ \t\r\n])?[^\r\n]*", re.MULTILINE,
 )
@@ -134,8 +110,8 @@ def _verification_outcome_of_run(
     """The verification `agent_result` declares about `subject`, or why none.
 
     The run is judged before its message, in the developer report reader's
-    order: a launch that never started has no output to judge, and the exit
-    code of a killed or timed-out run is the kill's rather than the agent's.
+    order: a launch that never started has no output to judge, and an
+    interrupted or timed-out run is refused as that whatever its exit code.
     """
     shortfalls = (
         (not agent_result.invoked, _models._VerificationRefusal.NOT_INVOKED),
@@ -165,7 +141,7 @@ def _parse_verification_outcome(
     """The declaration a completed reviewer run's `last_message` makes.
 
     `MISSING` when no line opens on the prefix; `MALFORMED` when one does but
-    the message holds no single well-formed declaration outside any code block;
+    the message holds no single well-formed declaration outside what `report_fences` reads as fenced;
     `STALE` when it holds one about something other than `subject`. An accepted
     declaration is sourced to `session_id`, the reviewer run that wrote it.
     """
@@ -207,10 +183,9 @@ def _fresh_verification(
     """The commands a RUN block between the two `markers` lists.
 
     The block is the lines strictly between the marker lines. One listing no
-    command is no verification: a closing line with nothing above it proves
-    only that the markers were written. One naming no whole object id is none
-    either, and is refused beside it: every refusal ahead of that one is
-    malformed too, so where it is asked changes no answer.
+    command is no verification, as an empty report block is no report
+    (`report_markers._ready_report`). One naming no whole object id is none
+    either.
     """
     opening, closing = markers
     run = _RUN_LINE_RE.fullmatch(opening.group())

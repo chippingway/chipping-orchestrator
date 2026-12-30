@@ -2,28 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What an issue's pinned state says about its captured completion, read without writing.
 
-`carries` and `read` answer different questions, and both are needed, as they
-are for every report record. A reader deciding what the capture MEANS reads it
-fail-closed, so a record nothing can act on comes back as none -- which is
-exactly wrong for a caller asking whether the issue CLAIMS one. An issue that
-never captured anything is the supported absence, and the field is missing;
-anything else in the field -- `null` included, which no writer here spells --
-is a claim, and one `read` answers None for is a damaged capture: never acted
-on, never replaced by another invocation's, and never cleared as if it were
-nothing.
+`carries` answers whether the issue CLAIMS a capture and `read` what it means.
+A missing field is the supported absence; anything else -- `null` included,
+which no writer here spells -- is a claim, and one `read` answers None for is a
+damaged capture, never taken for none.
 
-A handed-off capture is the one record of the commit the delivery it became
-is about, and the one record that the report came from a capture at all, until
-the transaction that delivery becomes settles. So while the delivery or its
-transaction stands -- or a claim of either nobody can read stands, which may
-be it -- the capture is neither retired nor replaced (`source_owed`), save by a
-later capture carrying it while the delivery stands unbound; the binding holds
-a publication to the branch and commit the capture reported on, or the one a
-pending capture carries (`binding_hold`); and the binding and settlement of
-that report are measured with every terminator escaped (`escapes_in_full`), as
-its capture and transfer were. A capture nobody can read holds every binding and is measured the same
-way: whether the report came from it is exactly what its damage hides, so it
-is never read as no constraint at all.
+What holds a handed-off capture until its report settles, and what a damaged
+one holds, is "Pinned state" at `docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -75,9 +60,9 @@ def read(state: PinnedState) -> _records.CompletionCapture | _records.ResolvedCa
 def unresolved(state: PinnedState) -> bool:
     """Whether the issue claims a capture still owed a decision: a pending one, or one nobody can read.
 
-    Every developer launch is held on one (`implementing.developer_run`): its
-    return could not be captured beside it, and it would run again over work
-    the capture already holds, or over whatever the damaged one was.
+    A developer launched beside one could not have its return captured, and
+    would run again over work the capture already holds, or over whatever the
+    damaged one was.
     """
     return carries(state) and not isinstance(read(state), _records.ResolvedCapture)
 
@@ -105,11 +90,11 @@ def source_owed(
 def binding_hold(state: PinnedState, receipt: str, branch: str, commit: str) -> SourceHold | None:
     """Why the delivery `receipt` names may not be bound to `branch` at `commit`, or None.
 
-    None where the issue carries no capture, or one the delivery was not
-    handed off from -- every delivery a run recorded for itself -- or one
-    that reported on exactly that branch and commit. A pending or retired
-    capture still carrying the handoff the delivery came from holds it as
-    that handoff did.
+    None where the issue carries no capture, or a readable one the delivery
+    was not handed off from, or one that reported on exactly that branch and
+    commit. A capture nobody can read holds any delivery, one a run recorded
+    for itself included. A pending or retired capture still carrying the
+    handoff the delivery came from holds it as that handoff did.
     """
     if not carries(state):
         return None
@@ -127,9 +112,9 @@ def escapes_in_full(state: PinnedState, receipt: str) -> bool:
     """Whether the report `receipt` names is measured with every terminator escaped wherever it is written.
 
     True for a report a capture was handed off as -- one a pending or
-    retired capture carries included -- and beside a capture nobody can read, which may be
-    the one it came from; every report a run recorded for itself keeps the
-    writer's own measurement.
+    retired capture carries included -- and for any report beside a capture
+    nobody can read, which may be the one it came from. False otherwise, which
+    keeps the writer's own measurement.
     """
     if not carries(state):
         return False

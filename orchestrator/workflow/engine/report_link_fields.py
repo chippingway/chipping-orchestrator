@@ -16,7 +16,8 @@ What stands BEHIND a link's or an image's text: the destination and title in
 parentheses, or the label of the definition it names. A bare destination holds
 parentheses in pairs, as deep as the renderer GitHub runs reads them; one that
 goes deeper is taken to run to the whitespace that ends it, how deep a renderer
-reads being one more doubt.
+reads being one more doubt. One in angle brackets that holds an escaped angle
+bracket is the exception, and is missed.
 
 And a link reference DEFINITION whole, behind the markers its line opens on:
 its destination may stand on the next line and its title on the one after, and
@@ -85,7 +86,8 @@ _TAIL_OPENING_RE = re.compile(rf"\({_BETWEEN}*+")
 
 _TAIL_CLOSING_RE = re.compile(rf"(?:{_BETWEEN}++{_TITLE})?{_BETWEEN}*+\)")
 
-# A destination in angle brackets, which holds anything but a line ending.
+# A destination in angle brackets, which holds no line feed and no other angle
+# bracket: one a backslash escapes, which Markdown allows there, is not matched.
 _POINTED_DESTINATION_RE = re.compile(r"<[^<>\n]*+>")
 
 _POINTED_OPENER = "<"
@@ -110,7 +112,6 @@ _DEEPEST_PARENS = 32
 
 _DESTINATION_END_RE = re.compile(rf"[{_SPACE}]|\Z")
 
-# A stretch of the text, as its two offsets.
 type _Stretch = tuple[int, int]
 
 
@@ -173,7 +174,7 @@ class _LinkReading:
         return None if closing is None else closing.end()
 
     def _destination_end(self, position: int) -> int | None:
-        """Past the destination at `position`; None for one Markdown reads none of."""
+        """Past the destination at `position`; None where an angle bracket opens none this reads."""
         if not self._text.startswith(_POINTED_OPENER, position):
             return self._bare_destination_end(position)
         pointed = _POINTED_DESTINATION_RE.match(self._text, position)

@@ -2,25 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the remote branch still stands where the report says it does.
 
-The checkout beside this proves what is on THIS host, and that is half a
-publication. A local head equal to the recorded commit says nothing about the
-ref the pull request is built from: the branch can be ahead of it -- work an
-earlier run committed and never pushed -- behind it, where somebody else has
-landed since, or standing on some third commit entirely. A report settled over
-any of those describes a state the remote does not have.
-
-So the ref is fetched and the counts are taken against the tip that fetch
-resolved, exactly as the stranded-fix probe takes them, and all three questions
-are asked of one reading: ahead is unpublished work, behind is a remote that
-moved, and a tip that is not the recorded commit is a head that moved off it.
-The branch asked about is the one the record FROZE rather than one resolved
-again here, because the whole point of freezing it was that a later tick's
+A local head equal to the recorded commit says nothing about the ref the pull
+request is built from, so the branch the record FROZE is fetched and three
+questions are asked of one reading: ahead is unpublished work, behind is a
+remote that moved, and a tip that is not the recorded commit is a head that
+moved off it. The branch is not resolved again here, since a later tick's
 answer can differ.
 
-Ahead and behind are structural and stand down: the publication gate pushes an
+Each is structural and stands down: the publication gate pushes an
 unpublished commit, and the base-sync and conflict routes answer a remote that
 has moved. A fetch or a comparison that did not happen holds instead, since
-nobody could say which of those it even was.
+nobody could say which of those it even was. What each leaves a report's
+transaction is in `docs/state-machine.md#pinned-state` ("The developer-report
+transaction").
 """
 from __future__ import annotations
 
@@ -41,12 +35,7 @@ def remote_verdict(
     issue: Issue,
     pending: _records.PendingReport,
 ) -> _evidence_models.ReportEvidence | None:
-    """Refuse a remote that is not standing on the recorded commit, or None.
-
-    The fetch is what makes the reading about NOW rather than about whatever
-    this checkout last heard: the counts below are taken against the tip it
-    resolves, so a ref nobody could refresh is a reading that did not happen.
-    """
+    """Refuse a remote that is not standing on the recorded commit, or None (`subject_remote_verdict`)."""
     return subject_remote_verdict(spec, issue, pending.subject)
 
 
@@ -55,11 +44,10 @@ def subject_remote_verdict(
     issue: Issue,
     subject: _records.ReportSubject,
 ) -> _evidence_models.ReportEvidence | None:
-    """The reading above, for any record bound to a report subject.
+    """Refuse a remote that is not standing on the commit `subject` names, or None.
 
-    Public for the verification-evidence transaction, whose target is a report
-    subject about the head the evidence is written for, so both records hold
-    the branch and the checkout to the same answer.
+    The counts are taken against the tip the fetch resolves, so a ref nobody
+    could refresh is a reading that did not happen, and HOLDS.
     """
     worktree = _worktree_paths._worktree_path(spec, issue.number)
     branch = subject.branch
@@ -86,8 +74,8 @@ def _divergence_verdict(
 
     `readable` is asked first and is not the same question as zero-and-zero: a
     ref nothing could resolve and a comparison git refused both count as
-    nothing, and read as "in sync" they would settle a report over a reading
-    nobody took.
+    nothing and name no tip, and read as counted they would stand a report
+    down for a head that moved, over a reading nobody took.
     """
     if not divergence.readable:
         return _evidence_models.ReportEvidence(

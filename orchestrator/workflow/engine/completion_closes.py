@@ -1,24 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The closes a pending capture's recovery reads, for a road whose owner a close of its issue ends.
+"""The closes a pending capture's recovery reads, for a road whose cycle a close of its issue ends.
 
-A late adjudication's developer revision answers a cycle that a close of its
-issue ends whatever a later reading shows
-(`stages/decomposition/late_owner_reading`): a reopening takes the close off
-GitHub, never off the cycle. The readings the recovery's admission takes of
-that issue (`completion_admission`, `completion_effect`) answer a close only as
-the effect it proves -- a retirement of the capture, or, where the issue reads
-open again behind it, a hold -- and a reopening the next dispatch reads would
-then hand the capture on for a cycle a close ended.
-
-So where the capture's road names an owner for a close (`CLOSE_OWNERS`), the
-recovery decides it over a client that keeps any close a fetch of the issue
-reads (`watching`), and a close kept there is handed to that owner in place of
-whatever the admission decided (`ended`): the late revision's ends the cycle,
-or keeps the close latched for it. A handoff admitted with no close read
-carries the same client on to the road's owner, so a close its own fetches
-read is kept alike. Every other road decides over the client as it was handed,
-and reads a close as its admission always did.
+Where the capture's road names an owner for a close (`CLOSE_OWNERS`), the
+recovery decides it over a client that keeps any close its own `get_issue`
+reads of the issue (`watching`), and a close kept there is handed to that owner in place of
+whatever the admission decided (`ended`). Every other road decides over the
+client as it was handed. Why a close outranks the decision is "The
+captured-completion recovery" at `docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -49,7 +38,7 @@ CLOSE_OWNERS: Mapping[_routes.CompletionRoute, tuple[str, str]] = MappingProxyTy
 
 
 class SeesItsCloses:
-    """`gh` for one issue's recovery: every call passed through, any fetch of that issue reading closed kept."""
+    """`gh` for one issue's recovery: every call passed through, a close its `get_issue` reads of that issue kept."""
 
     def __init__(self, gh: GitHubClient, issue_number: int) -> None:
         self._gh = gh
@@ -68,7 +57,7 @@ class SeesItsCloses:
 
 
 def watching(gh: GitHubClient, issue: Issue, state: PinnedState) -> GitHubClient:
-    """`gh`, wrapped to keep a close any fetch of `issue` reads where `state`'s capture is on such a road."""
+    """`gh`, wrapped to keep a close its `get_issue` reads of `issue`, where `state`'s capture is on such a road."""
     if _road(state) not in CLOSE_OWNERS:
         return gh
     return SeesItsCloses(gh, issue.number)

@@ -129,8 +129,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the lead above each check `review_findings` shows failing, in the labels of the reviewer's
                             failure entries, naming each failure pytest's short summary reports
     review_findings_fences.py
-                            where the code of a reviewer's findings -- fences and indented code -- opens and ends as
-                            Markdown renders it; developer replies use the same fence boundaries
+                            where the code of a reviewer's findings -- fences and indented code -- is read to open and
+                            end, and, by more of Markdown's rules, where a developer reply's fences do
     markdown_html_blocks.py
                             raw HTML block boundaries used by the Markdown fence reader
     markdown_paragraphs.py  what a developer reply's text lines make of the paragraph above, for the same reader: a
@@ -225,10 +225,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_outcomes.py      `DeveloperResult`, the public reply and its report outcome carried into disposition,
                             whether a run finished on an outcome or reached for the contract at all, and the refusals
                             of a run that never completed (`INCOMPLETE_RUNS`)
-    report_fences.py        which lines of an agent's message a code fence may enclose, a doubt reading as fenced, and
-                            `definite_fences`, the closed fences that are fences however the text is read
-    report_prose.py         what of a description is certainly prose, for the closing keywords GitHub does not act on
-                            inside code
+    report_fences.py        which lines of an agent's message a code fence may enclose, erring towards fenced, and
+                            `definite_fences`, the closed fences that pass its stricter checks
+    report_prose.py         what of a description is left as prose once what may be code is taken out, for the closing
+                            keywords GitHub does not act on inside code
     report_link_fields.py   what of a text a link, an image or a definition reads and shows nothing of
     report_code_spans.py    the inline code spans of a text, POSSIBLE and CERTAIN
     report_html_literals.py
@@ -266,8 +266,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the delivered report's round trip, its acceptance (`stage_delivered_report`), and the write
                             that BINDS one -- the delivery dropped and the transaction recorded together or not at all
     report_minting.py       the record one finished run's report outcome earns: its outcome, the revision minted one
-                            past every report already recorded, and the requirements revision the run was handed
-    report_delivery.py      the report one finished run earns, recorded before its code is published; the
+                            past every recorded report that reads, and the requirements revision the run was handed
+    report_delivery.py      the report one finished run earns, recorded before any code it hands over is pushed; the
                             `report_undeliverable` park over a report this build cannot record or a completed run that
                             handed over no usable one; and whether the issue still owes a report (`owes_a_report`)
     completion_routes.py    the report-producing roads a developer completion may be captured on, each with the labels
@@ -326,7 +326,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_evidence_models.py
                             the four answers a reading gives: PROVED, which alone licenses a publication; HOLD for one
                             nobody could take; DEFER for everything structural; ENDED for a pull request that is over
-    report_evidence.py      the affirmative evidence a completion needs, composed cheapest first behind the pull-request
+    report_evidence.py      the affirmative evidence a completion needs, composed in one order behind the pull-request
                             reading the caller takes; `refuses_for_good`, whether an owed transaction can ever settle
     report_checkout_evidence.py
                             the checkout half: on this host, clean by a reading that HAPPENED rather than by an empty
@@ -353,7 +353,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     report_transaction.py   the reconciliation the dispatcher runs ahead of every handler: it settles what it can prove,
                             holds what nobody could read, and parks once on a record it may not act on
     report_rewrite_debt.py  the report debt a rewrite of the pull request's head leaves, as one additive record, `null`
-                            once paid; and whether the settled report pays the debt
+                            once dropped as paid; and whether the settled report pays the debt
     report_rewrite_room.py  whether the debt owner refused a rewrite for nothing but the pinned comment's room -- the
                             one refusal a writer holds on rather than handing the head on
     report_squash_lineage.py
@@ -425,8 +425,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             handoff spelling (`HANDOFF`), and the members every current and history record share
                             (`record_members`)
     verification_history_fields.py
-                            the pinned object one history entry is written as: the whole binding beside an index of an
-                            artifact that stays on the pull request
+                            the pinned object one history entry is written as: the whole binding of a retired record
+                            and why it was retired
     verification_record_state.py
                             the pending transaction's round trip: presence and reading, minting, and recording
     verification_settlement_state.py
@@ -444,7 +444,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     verification_subject.py
                             the subject half: the pinned pull request, no report owed, the bound review subject equal to
                             the applicable record (`applicable_subject`), the settled report, and the requirements
-    verification_proof.py   the whole proof, pull request first and then cheapest first, in the report transaction's
+    verification_proof.py   the whole proof, the publication ahead of the rest, in the report transaction's
                             verdict vocabulary (`binding_verdict`, `recorded_verdict`, `current_evidence_verdict`)
     verification_current.py
                             whether the current record is still what the pull request carries, whether the latest
@@ -458,8 +458,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     final_docs_proof.py     the proof of that completion, each link apart and nothing written: the approval, the
                             evidence its claim names, the verification, and the lineage
     verification_carries.py
-                            a refused carry -- a transaction carrying a run onto a head it did not run on -- abandoned
-                            into history with the approval it was recorded for, in one guarded commit (`ABANDONS`)
+                            a refused carry -- a transaction carrying a run onto a head it did not run on -- put to
+                            abandonment with the approval it was recorded for, in one guarded commit (`ABANDONS`)
     verification_carry_forward.py
                             the carry-forward decision, exposed only when the tested commit's and the target head's full
                             trees are the tested tree and the configured context is the recorded one

@@ -2,39 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The failure entries a reviewer writes in its findings: read, and shown with what each leaves out said.
 
-A reviewer is taught (`review_evidence_prompts`) to enter each failure its
-findings rest on under the numbered item it supports, opening on a line
-naming it -- `Failure:` -- with its own labels below, each on a line of its
-own: `Error:`, `Expected:`, `Observed:`, `Reproduce:`, `Unavailable:`. An
-entry runs from one `Failure:` line to the next, or to the next finding
-before it -- a list item or a heading set out no further than its `Failure:`
-line, or a paragraph set out less, which leaves its list item -- and a line a
-code block holds is the block's, never a label, so a snippet quoting the
-layout enters nothing;
-and a paragraph of label lines right above a check's sentence, running as a
-lead runs over a sentence closing as that one does, is the lead the
-formatting wrote for that check, never an entry -- one holding a label that
-gives nothing is the reviewer's, since a lead's every label gives something,
-as is one giving an error over a sentence saying the check quoted nothing,
-which a lead says no error was recorded for, or one giving an error for a
-name pytest's output never reported.
-A label gives what follows it on its line, or, where that is blank, the code
-block below it, only blank lines between: a multi-line error, or a snippet. A
-block holding no code, empty or blank, gives nothing.
+The entry layout, where an entry ends, and where what it leaves out is said
+are in `docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 
-`review_findings_failures` reads each entry (`FailureEntry`) to lead the
-checks its error shows in. `review_findings` shows the entries themselves as
-written, save what one leaves out, which it says where the entry stands
-(`FailureEntry.annotated`), reading the findings' parts around their
-declarations whole, as the entries are read, so an entry's labels may stand in
-parts the declaration stood between: a `Failure:` line naming nothing, and an
-error or a reproduction an entry has no label for, or a label giving nothing.
-A label giving nothing is said in place; one an entry has none of is added in
-the entry's own indentation -- an error below its `Failure:` line, a
-reproduction below its last label -- each past the lines its label goes on
-over and the code block below it, a block nothing closes closed first, so what
-is added stands outside it. What is said gives each label a value, so showing
-an entry again says nothing more.
+The findings' parts around their declarations are read whole, so an entry's
+labels may stand in parts a declaration stood between. What is said gives a
+value to the name, the error or the reproduction an entry leaves out and to no
+other label, so an entry it reads back as part of leaves none of the three out.
 """
 from __future__ import annotations
 
@@ -47,7 +21,7 @@ from types import MappingProxyType
 
 from orchestrator.workflow.engine import review_findings_fences as _markdown
 
-# What may make up a blank line, a CRLF line's carriage return included.
+# Spelled as `review_findings_fences._BLANKS`.
 _BLANKS = " \t\r"
 
 _BACKTICK = "`"
@@ -65,10 +39,7 @@ _LABEL_RE = re.compile(
 
 # The sentence `review_findings` shows a check not shown passing as -- closing
 # on a period where it quoted no output, otherwise on a colon over the output
-# fenced below -- spelled as the layout before leads spelled it too. A run of
-# label lines right above one, opening its paragraph on a `Failure:` line, is
-# the lead the formatting wrote for that check, never an entry of the
-# reviewer's.
+# fenced below.
 CHECK_SENTENCE_RE = re.compile(
     r"(?:(?P<run>`+)(?P<command>.+?)(?P=run)(?!`)|A check naming no command)"
     r" (?:exited with status .*|reported (?:no exit status|a blank exit status|the exit statuses .*))(?P<close>[.:])",
@@ -82,9 +53,9 @@ CHECK_SENTENCE_RE = re.compile(
 # a sentence saying why none is shown, and where its test ID ends,
 # unavailable; or else names alone, an error unrecorded below them where the
 # quote holds nothing. Either says last where a stdin command's snippet was
-# not recorded. Label lines running any other way -- a label giving nothing, a
-# name nothing reported given an error, an error over a period no lead writes
-# -- are an entry of the reviewer's.
+# not recorded. Label lines running any other way -- a label giving nothing,
+# say, or an error over a period no lead writes -- are an entry of the
+# reviewer's.
 _LEAD_NAMED = rf"{_NAME}: \S.*\n"
 _LEAD_REPORTED = rf"{_NAME}: (?=\S)(?:.*`.*|the check's run itself, .*)\n"
 _LEAD_SHOWN = rf"{_ERROR}: (?:`.*`|not on pytest's summary line; see the output below)\n"
@@ -112,9 +83,9 @@ _INDENT_RE = re.compile(r"[ \t]*")
 _OPENING_RE = re.compile(r"[ \t]*(?:\d{1,9}[.)]|[-+*]|#{1,6})(?:[ \t]|$)")
 _UNREACHED = math.inf
 
-# A line ending no entry wherever it stands: a blank line, a label line, or the
-# sentence the formatting shows a check by -- each ending what a label goes
-# on over, too.
+# A line opening no new finding wherever it stands: a blank line, a label line,
+# or the sentence the formatting shows a check by -- each ending what a label
+# goes on over, though.
 _ENDING_NOTHING_RE = re.compile(rf"[{_BLANKS}]*|{_LABEL_RE.pattern}|{CHECK_SENTENCE_RE.pattern}")
 
 # What a label line holds besides its number, in the order `_Label` keeps it.
@@ -193,11 +164,11 @@ class FailureEntry:
         return next(filter(None, errors), "")
 
     def backs(self, output: str) -> bool:
-        """Whether the check that quoted `output` is this failure's: that output shows its error whole.
+        """Whether `output` shows this entry's error whole (`_WHOLE_ERROR`), the rule an entry is matched to a check by.
 
-        The error ends a line of the output, no word running on into its
-        start: one error may open another's -- `stale` beside `stale report`
-        -- and a check showing the longer is no check of the shorter's.
+        An output showing only a longer error this one opens does not match. A
+        match does not say which scenario printed the error: entries giving
+        one error match one output alike, one naming nothing among them.
         """
         whole = re.compile(_WHOLE_ERROR.format(error=re.escape(self.error)))
         return bool(self.error) and whole.search(output) is not None
@@ -220,9 +191,10 @@ class _Label:
     what follows its colon; `quoted` the lines of the code block below it,
     only blank lines between, or None where none stands there; `end` the
     number of the line after all it gives -- that block, or the lines it goes
-    on over; and `unclosed` the line that would close that block where it is
-    a fence nothing closes, "" otherwise: a line said at `end` would stand in
-    the block, the reviewer's, unless the block is closed first.
+    on over; and `unclosed` the line that would close that block where its
+    first line opens on a fence's run and no line closes it, "" otherwise: a
+    line said at `end` could stand in that block, the reviewer's, were it not
+    closed first.
     """
 
     number: int
@@ -381,7 +353,7 @@ def _reach(above: str, line: str, held: bool) -> float:
     its `Failure:` line, or a paragraph set out less, which leaves its list
     item. A blank line, a label, a line going on over the one above it, the
     sentence the formatting shows a check by, and a line a code block or a
-    lead holds -- `held` -- end none.
+    lead holds -- `held` -- open none.
     """
     opening = _OPENING_RE.match(line)
     goes_on = opening is None and bool(above.strip(_BLANKS))
@@ -398,8 +370,7 @@ def _lead_above(lines: Sequence[str], labels: _Labels, number: int, close: str) 
     reading each of `lines`, running as a lead runs over a sentence closing
     on `close` (`_LEADS`). A run of label lines that opens no paragraph, opens
     on another label -- an entry's reproduction said right above a sentence
-    the reviewer wrote, say -- or runs any other way, as an entry's name and
-    error over a sentence of the reviewer's do, is the reviewer's.
+    the reviewer wrote, say -- or runs any other way is the reviewer's.
     """
     top = number
     while top and labels[top - 1] is not None:
@@ -419,8 +390,8 @@ def _left_out(labels: Sequence[_Label]) -> Iterator[_Said]:
     error or a reproduction where no label of that kind gives anything. One
     with no such label is added in the entry's indentation, an error after all
     its `Failure:` line gives, a reproduction after all its last label gives
-    -- a code block there that nothing closes closed first, so what is added
-    stands outside the reviewer's block, as it reads again.
+    -- below the line closing a code block there that nothing closes, where
+    `_Label.unclosed` gives one, so what is added stands outside that block.
     """
     named = labels[0]
     if not named.stated:

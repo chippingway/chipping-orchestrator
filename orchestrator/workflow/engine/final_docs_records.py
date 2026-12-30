@@ -2,74 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a final-documentation completion records about the head it completed on, apart from the approval it followed.
 
-An approval is of one review subject: the pull request, the commit the
-reviewer was handed, the requirements, and the developer report. The final
-docs pass behind it may leave the pull request on another head -- the
-approval's own squash moves it before the pass is entered, and a docs commit
-moves it again -- and nothing about that pass may be written into the records
-of the review it followed: the approved subject, the evidence claim it rests
-on, and the settled report with its source commit stay exactly as the
-approval and its squash left them, so no record says the reviewer was handed
-the docs commit or the report was written about it.
-
-So the pass is recorded beside them, in one record of its own
-(`docs_final_provenance`), naming five things:
-
-- `approved` -- the approved review subject, spelled exactly as
-  `review_approved_subject` spells it. Its report revision and digest are the
-  implementation report the approval covers, and its head the commit that
-  report and review are about.
-- `entry_head` -- the head the pull request stood on as the pass was entered:
-  that approved commit, or the commit the approval's squash published over it,
-  which only that squash's own carry can link to it (`report_squash_lineage`).
-- `final_head` -- the head the pass completed on: the entry head where it
-  published nothing, its docs commit where it published one.
-- `verification` -- how that final head is verified, one of three:
-  RETAINED, the entry head unchanged and verified by the evidence the
-  approval rests on, kept exactly as it settled with its own provenance --
-  a squash's carry still naming the approved commit as the one tested;
-  EXECUTED, a changed head verified by a run of the configured
-  `VERIFY_COMMANDS` on exactly that head, which this orchestrator executed
-  and bound as evidence of its own (`stages/documenting/final_verification.py`);
-  and UNCONFIGURED, a changed head under an empty `VERIFY_COMMANDS`, which
-  requires no check, ran none, and is no evidence that any passed.
-- `evidence` -- the transaction that verification rests on, by its receipt
-  and revision: the approval's own evidence for RETAINED, the run's for
-  EXECUTED, and `null` for UNCONFIGURED, which rests on none.
-
-The record is read whole or not at all (`FinalDocs.read`): exactly those
-members; an approved subject that reads as a recorded one on a pull request
-with a report; both heads whole commit ids, equal exactly where the
-verification is RETAINED; a verification this build names; and evidence
-spelled as a transaction's receipt for its own revision wherever the
-verification rests on one, and `null` where it does not. Anything else is a
+The record (`docs_final_provenance`) is additive, and is read whole or not at
+all (`FinalDocs.read`): anything a writer here would not spell is a
 truncation or a hand edit, and read as a completion it would stand behind a
 head nobody can say was documented or verified.
 
-Every docs pass that finishes records one, in the completion that hands the
-issue straight to `in_review` (`stages/documenting/final_completion.py`), and
-the documenting stage reads it back to finish a relabel that completion's
-write landed ahead of (`stages/documenting/owed_completion.py`); the base
-refresh holds the branch still while the transaction it names is still owed
-(`git/base_sync/frozen.py`), which reads the record's pinned key and its
-members' keys from the owners this module takes them from
-(`typed_values/pinned_keys`, `final_docs_keys`, `report_record_keys`).
 Reading it proves nothing beyond its own shape: whether the head, the
 approval, the report, the lineage, and the evidence it names are still what
-it says is the final-documentation proof's (`final_docs_proof`). The in_review
-ready ping reads it to qualify the head it names and to take that proof in
-place of the ordinary readiness proof, and decides its own writes on it
-(`stages/in_review/completion.py`, `ready_ping`). The other reader is the
-evidence proof's review-subject rule
-(`verification_subject`), which holds evidence to a subject about the head it
-answers for: an EXECUTED record is what licenses an orchestrator-executed run
-of its final head, bound to exactly what such a run answers for
-(`FinalDocs.final_target`), to answer for the approved subject instead
-(`answers_for`), on the pinned comment alone and nowhere else -- so the dispatcher's existing
-reconciliation publishes and settles that run, and the guarded writes it
-makes are decided on this record as on every other bound record
-(`verification_durable`). The record is additive: an issue carrying none has
-no final-documentation completion.
+it says is the final-documentation proof's (`final_docs_proof`). Its members,
+why the approval's own records are left alone, and what an EXECUTED one lets a
+run of the final head answer for are "Pinned state" at
+`docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
@@ -166,7 +109,7 @@ class FinalDocs:
         return pinned is not None and pinned == identity[0]
 
     def final_target(self, state: PinnedState) -> _records.EvidenceTarget | None:
-        """What evidence of the final head answers for, or None where `state` settled no report to bind it to.
+        """What evidence of the final head answers for, or None where `state` carries no settled report that reads.
 
         The approved review, on the settled report's publication -- its
         repository, pull request, and branch -- moved to the final head and
@@ -180,7 +123,7 @@ class FinalDocs:
         return _records.EvidenceTarget(publication, self.approved)
 
     def entry_target(self, state: PinnedState) -> _records.EvidenceTarget | None:
-        """What the evidence the approval rests on answers for, or None where `state` settled no report.
+        """What the evidence the approval rests on answers for, or None where `final_target` answers None.
 
         The same approved review on the same publication as `final_target`,
         at the head the pass was entered on: the approved commit, or the
@@ -261,9 +204,7 @@ def answers_for(state: PinnedState, binding: _records.EvidenceBinding) -> bool:
 
     Only an EXECUTED completion, only for a run this orchestrator executed
     on exactly the final head it records -- tested there, and bound to
-    exactly what a run of that head answers for (`FinalDocs.final_target`):
-    the approved review on the settled report's repository, pull request, and
-    branch at the final head, under the requirements that review was given,
+    exactly what a run of that head answers for (`FinalDocs.final_target`),
     so a run moved onto another publication licenses nothing -- and only over
     the approved subject it records, which has to still be the approval this
     issue records, read whole. Read off the pinned comment alone.

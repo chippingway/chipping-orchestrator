@@ -5,26 +5,19 @@
 The pull-request half of a binding is written by the report domain's own
 `report_record_fields`, under the same keys and read by the same reader: the
 evidence target IS a report subject about the head the evidence is written
-for, and two spellings of one group are how two readers come to disagree about
-what a record binds. What the run adds sits beside it -- the review subject as
-`review_subjects` records it, who witnessed the run, the commit and tree the
-commands ran on, and the context they ran under. Those keys, a transaction's
-commands, and its copied source are spelled by `verification_record_keys`, and
-its receipt and revision by `report_record_keys`, so the writer and the reader
-here, and the settled records beside them, cannot spell one differently.
+for. What the run adds sits beside it, under the keys
+`verification_record_keys` spells.
 
-Everything is read fail-closed and all-or-nothing, for the reason every pinned
-record here is: a binding short of any member is no binding, since whoever
-relies on it has to prove its members TOGETHER, on a tick with no run behind
-it. The review subject in particular has to agree with the binding around it
+Everything is read fail-closed and all-or-nothing, for the reason
+`report_record_reading` gives. The review subject in particular has to agree with the binding around it
 -- the same pull request and the same requirements revision -- because the
 artifact names one requirements revision for both, and a subject about
 another pull request is evidence answering for work it never saw.
 
-Commands are read back through the published format's own type, so a record
-holding a command the artifact would refuse -- a backtick, a line ending, a
-closing fence in a transcript, a receipt marker of ours -- reads as damage here
-rather than as an artifact refused after a tick has already proved the world.
+Commands are read back through the published format's own type
+(`github/verification_evidence.VerifiedCommand`), so a record holding one it
+refuses reads as damage here rather than as an artifact refused after a tick
+has already proved the world.
 """
 from __future__ import annotations
 
@@ -90,8 +83,7 @@ def binding_from(recorded: dict) -> _records.EvidenceBinding | None:
 def pending_object(pending: _records.PendingEvidence) -> dict[str, Any]:
     """The pinned object one transaction is recorded as.
 
-    `copied_from` only for a carry that copied an artifact, so every other
-    transaction is written in the shape it always was.
+    `copied_from` only for a carry that copied an artifact.
     """
     copied = {} if pending.copied_from is None else {_keys.COPIED_FROM: pending.copied_from}
     return {
@@ -137,9 +129,8 @@ def _target_from(recorded: dict) -> _records.EvidenceTarget | None:
     """The target a record's publication and review subject make, or None.
 
     The subject has to read whole through its own owner's reader, name a
-    developer report -- evidence answers for the report a reviewer was
-    handed, and a subject naming none binds it to no report at all -- and be
-    about this pull request and these requirements.
+    developer report, and be about this pull request and these requirements.
+    Why is in `docs/state-machine.md#pinned-state` ("Pinned state").
     """
     publication = _report_fields.subject_from(recorded)
     subject = recorded.get(_keys.SUBJECT)
@@ -170,9 +161,8 @@ def _commands_from(raw: object) -> tuple[_evidence.VerifiedCommand, ...] | None:
 def _command_from(entry: object) -> _evidence.VerifiedCommand | None:
     """One recorded command, or None where it is not one this format writes.
 
-    Text UTF-8 cannot carry is refused beside the format's own refusals, which
-    raise: the comment is JSON, and a lone surrogate reads back into a string
-    that raises where the artifact is hashed.
+    Text UTF-8 cannot carry (`pinned_text.carries_utf8`) is refused beside the
+    format's own refusals, which raise.
     """
     if not isinstance(entry, list) or len(entry) != _COMMAND_MEMBERS:
         return None

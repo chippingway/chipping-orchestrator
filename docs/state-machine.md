@@ -190,7 +190,7 @@ adjudicated under, with the one commit an accepted candidate publishes under and
 of the run that adjudicates one. Additive records sit beside them:
 
 - `developer_report_*` — one report publication: the report a completed run delivered before its code went out, the
-  transaction that report is bound into once a pull request carries the code, the report the pull request carries, and
+  transaction that report is bound into once a pull request carries the code, the report settled last, and
   the receipt one finished transaction leaves. Its owners read and write those records fail-closed, and the dispatcher
   reconciles an outstanding transaction ahead of every handler ([the developer-report
   transaction](state-machine/delivery-stages.md#the-developer-report-transaction-every-dispatch)).
@@ -199,10 +199,10 @@ of the run that adjudicates one. Additive records sit beside them:
   retired as invalidated, or held where nothing can decide it — and it keeps its checkout out of the base refresh
   until then ([the captured-completion
   recovery](state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch)).
-- `verification_evidence_*` — the pending evidence transaction, the evidence the pull request carries now, a bounded
-  history of retired evidence, the receipt of the last one settled, and the highest revision spent. The dispatcher
-  reconciles it directly behind the report, and its live producers are four: the returned-verdict disposition, the
-  approval's squash, a landed automatic base rewrite, and a final docs pass ([evidence
+- `verification_evidence_*` — the pending evidence transaction, the evidence settled last unless invalidated
+  since, a bounded history of retired evidence, the receipt of the last one settled, and the highest revision spent.
+  The dispatcher reconciles it directly behind the report, and its live producers are four: the returned-verdict
+  disposition, the approval's squash, a landed automatic base rewrite, and a final docs pass ([evidence
   transaction](state-machine/delivery-stages.md#the-verification-evidence-transaction-every-dispatch)).
 - `developer_report_rewrite_debt` — the report a rewrite of the pull request's head leaves owed, recorded by
   `workflow:resolving_conflict` for every head its own push rewrites, by the base refresh for each clean auto rebase

@@ -5,57 +5,20 @@
 Below a section's traceback, pytest prints what it captured from the test --
 its output, its log -- and what a plugin added to its report, each under a
 rule of dashes titling it, up to the next line that opens a section. A test
-may print anything there, lines of a traceback's or a summary's shape too, so
-no line there is read as pytest's own: a section's exception is read from its
-traceback alone, and the summary lines from below the short summary's heading
--- or, in output quoting the summary lines alone, from any line nothing
-captured holds below no heading and no run's opening: pytest prints a run's
-summary lines below their heading alone, so in output holding a run's
-headings and none of that one -- a run printed with `-rN` -- a line of their
-shape is a traceback's, say an exception's message running on below it. A
-run pytest refused before running any test -- a path it could not find, an
-argument it could not parse -- has no summary: pytest prints the error
-refusing it outside any section, so that error is read from any line standing
-outside every section, summary, and capture, wherever it falls among the
-check's other runs, and from no other line, a section's traceback being free
-to print an exception's message of its shape (`Where.reports`). A test may
-print a whole run of pytest's: below a rule, where pytest itself opens a run
-only right below a `-q` line of statistics closing its own, a run's opening
--- its session's heading, the progress line its first tests report on with
-`-q`, or, with `-q -s`, whose progress letters carry no percentage, a heading
-right below a line of them -- opens one a test printed, captured up to the
-line of statistics that closes it, and a run that one captured in turn opens
-one inside it the same way, closed by its own statistics alone -- one `-q`
-progress line right below another going on with its run. pytest pads every
-title, rule, and heading of a run to its terminal's width, so a line of a
+may print anything there, lines of a traceback's or a summary's shape too, or
+a whole run of pytest's, so a line there is read as captured until one taken
+for pytest's own ends it (`Where._below`). Below a rule pytest itself opens a run
+only below a `-q` line of statistics
+closing its own. pytest pads every title, rule, and heading of a run to its
+terminal's width, so a line of a
 section's or a heading's shape narrower than the last heading pytest printed
-is one a test printed, and stays captured; any other ends what is read as
-captured there, being one pytest might print next. Below a heading reporting
-what did not fail -- tests that passed (`-rP`), passed unexpectedly, or
-failed as expected (`--xfail-tb`) -- every line reads as captured up to the
-next heading, its sections titled as a failure's are; so does every line
-below a warnings summary's heading -- the run's, or the final one below its
-short summary, for warnings its terminal summary raised -- a warning's text
-saying anything. pytest prints one short summary for a run, below every
-section, so of the summary headings in one run only the last is pytest's, any
-above it one a test printed. Outside anything captured a run opens on its
-opening, or, with `-q`, where a run reporting no progress -- one failing
-collection alone -- opens: on the errors or failures heading, which pytest
-prints before a run's summary, standing in the summary of the run before it;
-and on any heading or title below the line of statistics closing a run, below
-which pytest prints nothing of that run's -- with `-q -s` a run's progress
-letters carry no percentage to open it by. Which lines of statistics close
+is read as one a test printed, and stays captured; any other, outside a run a
+test printed there, is read as one pytest printed next, even where a test
+printed it.
+
+`Where` reads one line below the line above it. Which lines of statistics close
 their run, and which runs a test printed it cut short, the walk over the
 whole output settles (`review_findings_pytest_runs`).
-
-With `--tb=line` pytest prints a failure's line traceback last, below the
-failure's marked lines and anything it captured, and the exception it gives
-is the one the last of those marked lines shows -- or, for an exception
-group, which pytest prints in Python's own form in any mode, the group's own,
-or, the group holding one exception, that exception's repr and the group's
-name (`review_findings_pytest_shapes.says`); so below a rule only a line
-giving that exception, at their margin, is one, and it closes what was
-captured (`Where`).
 """
 from __future__ import annotations
 
@@ -142,23 +105,26 @@ class Where:
 
     `nested` counts the runs a test printed that the line stands in, each
     captured in the one around it, which `nests` says may be read, and `above`
-    is the line above, as walked, with the newline ending it -- a blank one
-    above the first; `shown` is the exception the last marked
-    line, traceback in Python's own form, or strict XPASS's report outside
-    anything captured above it shows, "" once a line traceback giving it
-    closes that failure, and `rail` the margin that form's exception is
-    awaited at, None where none is; `run` counts the session headings at or
-    above the line outside anything captured, and `summaries` the short
-    summary headings; `closed` says a line of statistics closed the run above
-    the line, no section or heading opening since; `width` is that of the last
-    heading pytest printed, 0 before any; `heading` that heading's title, ""
-    for none -- the line stands as captured below one reporting what did not
-    fail, or a warning; `margin` how far in the last marked line outside
+    is the line itself, as walked, with the newline ending it -- a blank one
+    above the first -- for the line below to be read with; `shown` is the
+    exception the last marked line, traceback in Python's own form, or strict
+    XPASS's report outside anything captured shows, "" once a line traceback giving it
+    closes that failure or past a later run's session heading or progress line,
+    and `rail` the margin that form's exception is
+    awaited at, None where none is; `run` counts the openings of runs at or
+    above the line outside anything captured, each `-q` progress line one,
+    and `summaries` the short summary headings; `closed` says a line of
+    statistics at or above the line closed its run, no section, heading, or
+    run opening since; `width` is that of the last
+    heading pytest printed, 0 before any, a session's opening and a line of
+    statistics counting as none; `heading` that heading's title, "" for none
+    or past a later run's opening -- the line stands as captured below one
+    reporting what did not fail, or a warning; `margin` how far in the last marked line outside
     anything captured below that heading or title stands, past every line for
     none; `native` says the last traceback there, chaining none below it, is
     in Python's own form and no group's, so its exception's message may run on
-    in lines of any shape; and `bare` holds the runs pytest 8 printed the
-    failures of, each line traceback alone (`review_findings_pytest_runs.Walk.bare`).
+    in lines of any shape; and `bare` holds the runs read as printing each
+    line traceback alone (`review_findings_pytest_runs.Walk.bare`).
     """
 
     region: str = ELSEWHERE
@@ -214,8 +180,8 @@ class Where:
         closing the heading's; a rule opens what pytest captured, and the next
         line opening a section closes that -- as does the line traceback
         `--tb=line` prints last for a failure, below anything it captured,
-        giving the exception its marked lines, or a strict XPASS's report,
-        showed, at their margin -- one of its shape set out further is the
+        giving the exception that failure shows (`shown`), at its marked
+        lines' margin -- one of its shape set out further is the
         capture's own -- and that failure shows nothing more. A run's opening
         in what was captured opens a run a test printed -- inside one, a run
         it captured in turn, each closed by its own line of statistics alone;
@@ -243,7 +209,7 @@ class Where:
         A marked line shows what it says, at its margin; a traceback in
         Python's own form -- an exception group's, in any mode -- the first
         line at its header's margin, or its rail's; a strict XPASS's report
-        its mark and reason, save in a run pytest 8 printed (`bare`), where
+        its mark and reason, save in one of the `bare` runs, where
         each mark is a line traceback of its own; and a line chaining another
         traceback leaves the one above it no longer the last.
         """
@@ -270,11 +236,10 @@ class Where:
 
         A run's opening in what was captured opens a run a test printed, where
         such a run may be read -- as does a heading right below a `-q -s` run's
-        progress letters there, which carry no percentage to open it by -- and
-        outside it stands first in its own run; a line opening a section opens
-        what `_opening` says, and in what was
-        captured only one as wide as the last heading pytest printed does
-        anything, one narrower being a test's; and a line of statistics closes
+        progress letters there -- and outside it stands first in its own run; a
+        line opening a section opens what `_opening` says, and in what was
+        captured only one at least as wide as the last heading pytest printed
+        does anything; and a line of statistics closes
         its run, that run's short summary and anything captured with it --
         `-q` prints them right below a test's captured output.
         """

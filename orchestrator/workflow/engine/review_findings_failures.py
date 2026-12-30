@@ -2,80 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What leads each check a reviewer's findings show failing: the failures it records, by name.
 
-`review_findings` keeps each check a declaration does not show passing as the
-diagnostic a developer acts on, and leads it with the lines written here
-(`lead`), so the developer reads what failed before the command that ran it
-and how it ended, which follow as supporting details over the output quoted.
+What a lead names (`lead`), and what it says was not recorded, is in
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 
-A check's output, read without the colors a terminal shows it in, names its
-failures where pytest's short summary reports them -- below the last summary
-heading of its run, where the output holds one, and never in what pytest
-captured from a test or reports under a heading for what did not fail, which
-may print lines of the summary's shape or a whole run of pytest's
-(`review_findings_pytest`), each line read as `review_findings_summary` reads
-it: a `FAILED` line names a test by its exact node ID, parameters included and
-a file path holding blanks, brackets, or the dash that parts the line's
-message, or a test name holding blanks, too, a `SUBFAILED` line a subtest by
-its test's node ID and pytest's description of it, and an `ERROR` line a node
-by its ID, or a path. A path names a collection that failed before any test in
-it ran -- the check that failed, not a test -- whatever file it is and whether
-it holds blanks or brackets, though words naming no Python file are one only
-where pytest says so; and a collection, a setup, or a teardown a section
-pytest printed says failed that no summary line reports -- a run printed with
-`-rN` reports none -- leads by that section alone, as does a conftest or a
-plugin pytest could not load before running any test, and a run pytest refused
-before running any test -- as the check's run itself, with the error pytest
-printed, wherever it stands outside any section beside the check's other runs,
-save a line an entry gives as its error, which a scenario of the reviewer's
-printed and that entry names -- and each test's own section no line took, by its title -- save one
-a summary line reporting a test that took no section pairs with, as a
-doctest's line does -- no test ID said. A node ID names the setup or teardown
-of a test where a section pytest printed says that failed -- where both did,
-the one whose section raised the error the line gives; a collection where a
-section of its run says pytest failed collecting the node or its path, or its
-run says collection was interrupted, since a class pytest could not collect is
-reported by its ID; and, nothing saying which, an error outside any test body,
-in one of the three. An ID is the longest whose section shows the exception
-the line's message opens -- the first such no line took yet, as pytest prints
-them in one order -- else the longest an entry of the findings names whole, or
-pytest titled a section by; where nothing names one, a doctest's ends past
-the text file's name it repeats, and any other where the line's message may
-first begin, so the message is never cut short, and where a later
-split could end it too the lead says where the ID ends is unavailable. Each
-failure leads with its name and the error the line gives. Where the line gives
-none -- pytest drops it from a line too long for the terminal -- the exception
-the section pytest printed for it shows gives it, each section going to one
-summary line, so tests of two modules sharing a name each take their own
-(`review_findings_pytest`); or else the error of the reviewer's entry naming
-it. Where none is found the lead says so. No name is ever made up: a check
-pytest's summary names nothing in is led by the failure entries
-(`review_findings_entries`) the reviewer wrote for it in the findings, each
-named as the reviewer named it, or by a line saying nothing names it. An entry
-is a check's where the check's output shows the entry's error whole -- ending
-a line of it, no word running on into its start, so an error opening another's
-is no check's showing only the longer -- and never because the two name one
-command, since one stdin command, such as `.venv/bin/python -`, may run
-several scenarios, each a check of its own. A lead says too where
-the check quoted no output to show an error by, and -- whatever names its
-failures -- where its command reads its code from stdin -- a `-` argument,
-split as a shell splits it, that no argument before it gave a program inline,
-by module, or as a script and an entry it backs gives no snippet of the code
-it read, as a code block holding code below its `Reproduce:` line -- of each
-such entry, by its name, one entry's snippet being no other's, or of the check
-where no entry backs it: such a command reproduces nothing alone, however an
-entry names it. A lead names every failure pytest's summary reports, each with
-its error, as a lead by entries names every entry the output backs.
-
-The reviewer's own text is shown through here too (`said`): each entry with
-what it leaves out said, and each check the concise layout before leads
-showed (`_Unled`) led as a check read off a declaration is. That layout's
-feedback, persisted or posted before leads, holds no declaration to read its
-checks from again, so each is read off the paragraph it stands as, frozen as
-that layout spelled it: a sentence naming its command -- a code span -- or
-saying it named none, then how it ended, opening a paragraph at the margin
-outside any code block, and closing it on a period where the check quoted no
-output, or otherwise on a colon over a bare backtick fence holding the output,
-one blank line between. The lead goes right above the sentence, so the
+The reviewer's own text is shown through here too (`said`): each check that
+text shows concise with nothing leading it (`_Unled`) led as a check read off a declaration is. Such text
+holds no declaration to read the check from, so it is read off its sentence
+and any fence below it. The lead goes right above the sentence, so the
 paragraph opens on the lead, and showing it again leads nothing twice.
 
 Every line of a lead opens on a label of the reviewer's entry layout --
@@ -83,8 +16,7 @@ Every line of a lead opens on a label of the reviewer's entry layout --
 declaration keyword, so
 what is shown still declares nothing; the names and errors it takes from
 output stand in code spans their own backticks cannot close, so Markdown
-shows them as the output spelled them. Reading entries decides nothing
-either: what is shown is read from the text alone.
+shows them as the output spelled them, its colors aside.
 """
 from __future__ import annotations
 
@@ -104,7 +36,7 @@ from orchestrator.workflow.engine import (
     review_findings_summary as _summary,
 )
 
-# What may make up a blank line, a CRLF line's carriage return included.
+# Spelled as `review_findings_fences._BLANKS`.
 _BLANKS = " \t\r"
 
 _BACKTICK = "`"
@@ -137,14 +69,14 @@ _PATH_RE = re.compile(r"\S*/\S*|.*\.py")
 # The title a failure `--tb=line` printed stands under: none.
 _UNTITLED = ""
 
-# The bare fence the layout before leads quoted a check's output in, below its
+# The bare fence `review_findings` quotes a check's output in, below its
 # sentence (`review_findings_entries.CHECK_SENTENCE_RE`), which closes on a
 # period where the check quoted no output.
 _BARE_FENCE_RE = re.compile(f"{_BACKTICK}{{3,}}")
 _NO_OUTPUT_CLOSE = "."
 
 # The argument a command reads the code it runs from stdin by, and one giving
-# the program before it otherwise: inline, by module, or as a script.
+# the program before it otherwise: inline, by module, or as a `.py` script.
 _STDIN = "-"
 _PROGRAM_RE = re.compile(r"-[cme].*|--(?:command|eval)(?:=.*)?|.*\.py")
 
@@ -216,9 +148,9 @@ _NOT_NAMED: _Key = ()
 def lead(command: str, output: str, entries: _Entries) -> tuple[str, ...]:
     """The lines leading the failing check that ran `command` and quoted `output`, given the findings' `entries`.
 
-    The failures pytest's summary reports lead it, else the entries it backs,
+    The failures pytest's output reports lead it, else the distinct names given by entries it backs,
     else a line saying nothing names it; and either way a check whose command
-    reads stdin says, of each entry it backs, where that entry gives no
+    looks to read stdin (`_reads_stdin`) says, of each entry it backs, where that entry gives no
     snippet of the code it read -- one entry's snippet is no other's -- or
     that none was given, where no entry backs it. The output is read without
     the colors a terminal shows it in.
@@ -253,12 +185,14 @@ def said(text: str, entries: _Entries) -> str:
 
 
 def _reads_stdin(command: str) -> bool:
-    """Whether `command` reads the code it runs from stdin: a `-` argument no earlier one gave the program before.
+    """Whether `command` looks to read the code it runs from stdin: a word `-` no earlier word gave the program before.
 
-    Its arguments are split as a shell splits them, so a dash quoted inside one
-    is no argument -- or on blanks where its quoting does not close. A program
-    given inline or by module (`-c`, `-m`, `-e`), or as a script, makes a `-`
-    after it the program's own argument.
+    Guessed from the words `shlex.split` parts, or blanks where its quoting does
+    not close, with no shell syntax read. A `-` joined to a redirection or a
+    `;`, as in `python -</dev/stdin`, is missed, and a command reading only data
+    from `-`, as `cat -` does, is taken for one. A program
+    given inline or by module (`-c`, `-m`, `-e`), or as a `.py` script, makes a
+    `-` after it the program's own argument.
     """
     try:
         arguments = shlex.split(command)
@@ -286,7 +220,7 @@ def backticks(text: str, shortest: int) -> str:
 
 @dataclass(frozen=True)
 class _Reported:
-    """A failure pytest's short summary reports in a check's output.
+    """A failure pytest reports in a check's output: on a summary line, by a section alone, or by refusing the run.
 
     `name` is how a lead names it, `error` its error or "", and `unsure` says
     where its test ID ends is unavailable (`review_findings_summary`).
@@ -357,8 +291,7 @@ class _Reported:
 
         Surest where a section of that run no line took yet shows the
         exception `error` opens (`PytestOutput.showing`), the earlier the
-        surer: pytest prints its sections in its summary's order, so two lines
-        alike each take their own. Less where pytest titled a section of that
+        surer, so two lines alike each take their own. Less where pytest titled a section of that
         run by it, or an entry of the findings names it whole; not at all, an
         empty key, otherwise.
         """
@@ -378,8 +311,8 @@ class _Reported:
         A failed test or subtest is named by its node ID (`_failed`), an error
         by what failed (`_erred`), each from the sections of the line's `run`
         alone. A line of the shape pytest refuses a run in reports nothing
-        where an entry gives it as its error: a scenario of the reviewer's
-        printed it, and that entry names it.
+        where an entry backs it (`FailureEntry.backs`), since a probe of the
+        reviewer's may print that shape too.
         """
         summary = _Summary.read(line, partial(cls._named, read, entries, run))
         if summary is None:
@@ -425,15 +358,15 @@ class _Reported:
         A path names a collection -- one of any shape where pytest says it
         failed collecting it or that the line's `run` was interrupted
         collecting, as a doctest's text file, its path holding blanks or not.
-        A node ID names the setup or teardown its section says failed with the
-        line's error (`PytestOutput.phase`); or a collection, where pytest
-        says it failed collecting the node or its path, or that the line's
-        `run` says collection was interrupted; or else an error in one of the
+        A node ID names the setup or teardown the section it takes says failed
+        (`PytestOutput.phase`); or a collection -- a class pytest
+        could not collect is reported by its ID -- where pytest says it failed
+        collecting the node or its path, or the line's `run` says collection
+        was interrupted; or else an error in one of the
         three, nothing saying which. A setup's,
         teardown's, or collection's error is the summary line's, else the
-        exception the section pytest printed for it shows -- the line may be
-        too long to carry one -- and either's, the entry naming the failure's
-        where neither gives one.
+        exception the section pytest printed for it shows; where neither gives
+        one, the error is that of the entry naming the failure.
         """
         node = summary.node
         phase, raised = read.phase(node, summary.error, run)
@@ -451,7 +384,7 @@ class _Reported:
 
 
 class _Unled:
-    """Findings text read for the checks the concise layout before leads showed with nothing leading them."""
+    """Findings text read for the checks it shows concise with nothing leading them."""
 
     def __init__(self, lines: Sequence[str]) -> None:
         self._lines = lines
@@ -479,7 +412,7 @@ class _Unled:
                 yield number, lead(self._command(sentence), output, entries)
 
     def _sentence(self, number: int, line: str) -> re.Match[str] | None:
-        """`line`, line `number`, read as an unled check's sentence: opening a paragraph, outside any code block."""
+        """`line`, line `number`, as an unled check's sentence: opening a paragraph at the margin, outside any code."""
         opens = number not in self._held and self._blank(number - 1)
         return _entries.CHECK_SENTENCE_RE.fullmatch(line) if opens else None
 

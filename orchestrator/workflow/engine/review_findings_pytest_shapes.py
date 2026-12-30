@@ -2,27 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The shapes of pytest's lines that both its run structure and its sections read, and what a traceback says.
 
-Where each line of a check's output stands is read by
-`review_findings_pytest_regions` and `review_findings_pytest_runs`, and the
-sections pytest printed by `review_findings_pytest`; both read the lines here
--- a line opening a section (`SECTION_RE`), the statistics closing a run
-(`STATS_RE`), the line saying pytest could not load a conftest
-(`LOADING_RE`), and what ends a section's text (`HELD_UNTIL_RE`) -- and what
-a traceback's lines say: the exception it shows, and whether the error pytest
-gives for it opens on that (`says`). Inside a section a line of underscores
-and blanks alone parts a traceback's frames, titling nothing, and a line of
-equals signs, a heading inside or not, opens the summary.
+Inside a section a line of underscores and blanks alone parts a traceback's
+frames, titling nothing.
 
-A section's exception is the one its last traceback shows (`exception`): the
-one below the last line saying another exception was raised handling the one
-above, or from it, or the section's only one. In Python's own form, as
-`--tb=native` prints a traceback and as pytest prints an exception group --
-several fixture finalizers failing, say -- in any mode, its exception is the
-first line at the margin below the traceback's last header: for a group, the
-margin its rail sets, past which each exception it holds stands further in.
-Its message may run on below that in lines of any shape, marked ones too. Any
-other traceback marks the exception it shows with `E`: an assertion's
-explanation, a diff hint, or a syntax error's source sets its lines out
+A traceback with none of Python's own headers marks the exception it shows with
+`E` (`_marked`): an assertion's explanation, a diff hint, or a syntax error's
+source sets its lines out
 further than the exception, and a chained exception marks each exception in
 turn, the last the one raised; so its exception is the first line set out
 least in its last run of marked lines.
@@ -52,7 +37,7 @@ STATS_RE = re.compile(
     rf"[ \t]*(?:=+ )?(?:no tests ran|{_COUNT}(?:, {_COUNT})*) in \d+\.\d+s(?: \([\d:]+\))?(?: =+)?[ \t\r]*",
 )
 
-# What may make up a blank, a CRLF line's carriage return included.
+# Spelled as `review_findings_fences._BLANKS`.
 BLANKS = " \t\r"
 
 # What pytest prints failing before it runs any test, for a conftest it could
@@ -87,10 +72,8 @@ CHAINED_RE = re.compile(
     r"|The above exception was the direct cause of the following exception):[ \t\r]*",
 )
 
-# What pytest's message for an exception drops that Python's own traceback
-# keeps: a rewritten assertion's name. And what it gives for an exception
-# group holding one exception: that exception's repr and the group's name,
-# where the traceback shows the group holding one.
+# What pytest's message for an exception drops, what it gives for a group
+# holding one exception, and how that group's own traceback ends (`says`).
 _ASSERTION = "AssertionError: "
 _SINGLE_RE = re.compile(r".+ \[single exception in (?P<group>[\w.]+)\]")
 _HOLDING_ONE = "(1 sub-exception)"
@@ -111,7 +94,7 @@ def exception(lines: Sequence[str]) -> str:
 
 
 def says(raised: str, shown: str) -> bool:
-    """Whether the error `shown`, as pytest gives it on a summary line or a line traceback, opens on `raised`.
+    """Whether the error `shown`, as pytest gives it on a summary line or a line traceback, opens `raised`.
 
     `raised` is the exception a traceback shows. pytest gives a rewritten
     assertion without the `AssertionError: ` Python's own form keeps,
@@ -146,7 +129,7 @@ def _marked(lines: Sequence[str]) -> str:
 
 
 def _native(lines: Sequence[str]) -> str:
-    """The exception the last traceback in Python's own form among `lines` ends on; "" for none."""
+    """The exception the last traceback in Python's own form among `lines` to show one ends on; "" for none."""
     raised = ""
     margin: str | None = None
     for line in lines:

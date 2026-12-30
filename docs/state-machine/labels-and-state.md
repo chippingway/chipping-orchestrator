@@ -1187,7 +1187,7 @@ from the reading the caller decided on — the comment's id, every field as the 
 prerequisite fields the decision rests on, an absent one included, and the fields the caller owns — and derived over a
 fresh reading: each field the caller's staged state
 changed, every one of which it has to own, is laid over that reading; a transformation the caller's domain supplies
-decides its own owned field over the fresh value, so a total, a ledger, or a watermark both roads moved keeps both moves
+decides its own owned field over the fresh value, so the two moves of a total, a ledger, or a watermark are joined
 — or answers that the two will not join, which is refused as an owned conflict; and every other field, unknown ones
 included, is kept as the fresh reading carries it. Fields are compared as the JSON spells them, keys sorted, so `null`
 is not an absent field, `true` is not `1`, and `1.0` is not `1`, at any depth. The fresh reading can be taken alone too
@@ -1221,21 +1221,24 @@ binding takes, and the fixing recovery's release of a report no checkout can pub
 over the reading its tick last synced with the comment — what a state remembers it was read from or written as
 (`PinnedState.synced`) — rather than over the state the tick holds, because a tick stages changes between two writes (a
 run's session, the park a reply answered) that have always ridden the next one. A field the tick changed since
-that reading is its own and lands as the tick spells it; the write declares its own fields beside those, and the report
-records it was decided on. A comment-id watermark and the comment-id ledger keep both roads' moves rather than
-conflicting. The usage totals are no field a tick stages: the accounting checkpoint lands each run's as it returns and
-lays them onto the tick's state as the comment's, so every one of these writes keeps them as the fresh reading carries
-them. A road that lays another road's moves over a tick's state without writing — the
-validating reread, the run circuit's merge — advances that reading for the fields it laid, and one that replaces the
-state with what its own commit landed — the verification settlement and the evidence retirements — advances it to that
-reading whole (`pinned_commit.takes_in`), so none of it counts as the tick's own move. What a commit landed is taken
-over as a copy (`workflow/engine/pinned_adoption.py`), so nothing the tick stages afterwards moves the reading the
-commit answered with. A refused report write leaves the
+that reading is its own: it lands as the tick spells it, or refuses the write where another road moved it elsewhere.
+The write declares its own fields beside those, and the report records it was decided on. A comment-id watermark, save
+`delivered_through_comment_id`, keeps both roads' moves rather than conflicting, and the comment-id ledger is merged
+within its bound (`comments._track_orchestrator_comment`). The usage
+totals are no field a tick stages: the
+accounting checkpoint lands each run's as it returns and lays them onto the tick's state as the comment's, so every one
+of these writes keeps them as the fresh reading carries them. A road that lays another road's moves over a tick's state
+without writing — the validating reread, the run circuit's merge — advances that reading for the fields it laid, and one
+that replaces the state with what its own commit landed — the verification settlement and the evidence retirements —
+advances it to that reading whole (`pinned_commit.takes_in`), so none of it counts as the tick's own move. What a commit
+landed is taken over as a copy (`workflow/engine/pinned_adoption.py`), so nothing the tick stages afterwards moves the
+reading the commit answered with. A refused report write leaves the
 tick's state as it was and marks it withheld (`PinnedState.withheld`): the state was decided on a comment that has since
 moved, and written whole it would put back every record the refusal kept, so the whole-state writer writes nothing for
-it for the rest of the tick, until a guarded commit lands. A write sent and never confirmed is withheld the same way; a
-refusal for room alone is not, where the comment read again is still the one the tick synced with, since that comment is
-simply too full and the roads behind a report still owed are what give its room back. A report post or re-read that
+it for the rest of the tick, until a `ReportCommit` lands. A write sent and never confirmed is withheld the same way. A
+refusal for the comment's length, or by the write's own check of what it would leave there, is not, where the comment
+read again is still the one the tick synced with: neither says the comment moved, and where room was lacking the roads
+behind a report still owed are what give it back. A report post or re-read that
 leaves its transaction owed without any report write landing asks the comment the same question once more
 (`ReportCommit.withholds`): one another road wrote while the request was out withholds the state, and one still reading
 as the tick synced with leaves it to be written.
@@ -1776,7 +1779,7 @@ The keys that matter for the state machine fall into a few groups:
 
   Both groups also carry what the record **supersedes**. A record minted while an unsettled one is on the comment
   replaces it — the delivery by the write that records the new one, the transaction by the binding behind it — and
-  nothing an unsettled record owes has been written anywhere, so its round, its bookmarks and its readers would go
+  what an unsettled record owes may be written nowhere else, so its round, its bookmarks and its readers would go
   with it. They are joined onto the new record instead, the outstanding transaction first, then any unbound
   delivery, then this run's own pair, so a field two of them name keeps the newest reading of it (each was computed
   against a comment the superseded record wrote nothing to, and the watermarks ratchet forward regardless). The road
@@ -1793,17 +1796,19 @@ The keys that matter for the state machine fall into a few groups:
   It names no pull request,
   no branch and no commit, because none of those is settled until the code is published: the write that binds the
   record adds them as the subject below and drops the delivery in the same write. The revision is minted one past
-  every report the issue has already recorded — the settled one, any transaction still outstanding, and any delivery
-  still waiting to be bound — because the receipt is spelled from it and a retry finds its own comment by that
+  every recorded report that reads — the settled one, any transaction still outstanding, and any delivery
+  still waiting to be bound — because the receipt is spelled from it and a retry looks for its own comment by that
   receipt. That last one is the
   road a park answers: the reply it earns writes a fresh report over the delivery standing there, and minted at its
-  revision the replacement would carry the receipt that record already carries.
+  revision the replacement would carry the receipt that record already carries. Of two reports sharing one, the later
+  could read the earlier one's comment, where the thread still holds it, as its own, edited beyond recognition.
 
   Both writes — the record, and the binding that exchanges it — are guarded commits
   (`workflow/engine/report_commits.py`, over the [guarded commit](#pinned-state) above). Recording is decided on every
   report record its revision was minted past and its superseded bookkeeping carried from, and on the requirements
-  baseline it may be stamped with; it owns the delivery and the park and debt flags a recorded report retires. Binding
-  is decided on the three report records and on the fields the publication it is bound to was resolved from —
+  baseline it may be stamped with; it owns the delivery and the park reason and debt flags a recorded report may
+  retire. Binding
+  is decided on the three report records, on `developer_completion`, and on what its publication was resolved from —
   `pr_number`, `branch`, and the code-publication receipt — and owns the two records it swaps, so a pull request or
   receipt another road repointed since binds nothing and publishes nothing. Each is captured over the reading its tick
   last synced with, so what the tick staged since — a run's session, a park a reply answered — rides the write, and a
@@ -1915,7 +1920,8 @@ The keys that matter for the state machine fall into a few groups:
   (`implementing/late_push._publishes`) reads it too, off the state its caller handed in and no label, and holds every
   caller before anything is measured, pushed, or charged; the authorized size settlement, the implementing stage's own
   publication, and the discussion stage's plan publication push outside that seam and are not held by it. A settlement
-  retires nothing at all while it stands, for the same reason: an earlier transaction can settle long after those
+  retires neither the debt, the park, nor that budget while it stands, for the same reason: an earlier transaction can
+  settle long after those
   commits were made, and taking the debt, the park asking for their report, and the budget their publication is owed off
   with it would hand the next reply exactly the publication this flag exists to stop. Additive: an issue without it has
   no undescribed commits on that account.
@@ -1949,25 +1955,25 @@ The keys that matter for the state machine fall into a few groups:
   fields its route closes. The requirements revision is the one the run was GIVEN and never the one current when
   publication finally lands, so a delayed report cannot be stamped as answering an edit it never saw.
 
-  `developer_report_current` is what the pull request carries now — subject, revision, exact location, and content
+  `developer_report_current` is the report settled last — subject, revision, exact location, and content
   digest — and it outlives every transaction that put one there, so a later reader can tell a report this
   orchestrator published from one a human has edited since. Its `mode` member (`publish` / `verify`) says which road
   settled it, because the digest proves a different thing on each: a verified location IS the text that hashes to
   it, while a published comment is that text under a header, and a comment cut down to the bare text hashes the
   same. It is the one additive member of the record: a settlement written without it reads back with no road and is
   re-read by what its location allows (`workflow/engine/report_settled_reading.py`), while a value that names no
-  road is damage like any other — `null` included, since only the member's absence is what an older settlement
-  left. A replay holds a settlement to it too (`workflow/engine/report_replay_guards.py`): a record naming one road
+  road is damage like any other — `null` included, which no writer spells. A replay holds a settlement to it too
+  (`workflow/engine/report_replay_guards.py`): a record naming one road
   is never the completion of a pending transaction on the other, which parks as a disagreeing handoff with the debt
   intact, and a record without the member is held to the content as it always was. `developer_report_handoff` is
-  the receipt that one transaction finished; a replay under the same receipt recognizes its own completed work
-  instead of repeating it. Its `under` member is the workflow label the issue was carrying when the settlement
-  landed, and nothing reconstructs that afterwards: the reconciliation runs ahead of every handler on every
+  the receipt of the last settled transaction; a replay under it recognizes its own completed work only beside a
+  current report that agrees. Its `under` member is the workflow label the issue was carrying when the settlement
+  re-read it, and nothing reconstructs that afterwards: the reconciliation runs ahead of every handler on every
   non-terminal label, so a transaction can settle somewhere its own route's stage is not looking, and a route whose
   bookkeeping includes a hand-back that stage has to make needs to know whether the stage was ever there. It is read
   off the issue the settlement re-reads rather than off the copy in hand, and fail-closed: a settlement that could not
   take one records none, and every reader holds the absence to the stricter answer. Additive like `mode` on the current
-  report: absent on a settlement written before the member existed, and damage where it is present and names no
+  report: absent where the settlement recorded none, and damage where it is present and names no
   label, `null` included.
   Both settled records, the watermarks the run consumed, the bookkeeping its route owed, the debt that record left,
   and the drop of the pending record land in ONE durable write, because every split between them is a window a crash
@@ -1980,14 +1986,16 @@ The keys that matter for the state machine fall into a few groups:
   `developer_report_owed_round_reset`, and `park_reason` / `awaiting_human` where the park is `report_undeliverable` —
   and is decided on every report record, the handoff, the debt, the park, `developer_report_unreported_work`, and the
   pull request, branch and code-publication receipt the evidence was proved against. So another domain's evidence or
-  verdict and a usage total written meanwhile stay as they were written, a watermark and the comment-id ledger keep
-  both roads' moves, and a newer record, a repointed pull request or receipt, a park, or a field it writes moved
+  verdict and a usage total written meanwhile stay as they were written, a watermark keeps
+  both roads' moves, `delivered_through_comment_id` excepted, the comment-id ledger is merged within its bound
+  (`comments._track_orchestrator_comment`), and a newer record, a repointed pull request or receipt,
+  a park, or a field it writes moved
   another way refuses it with nothing written. Its final candidate is held to the room every write behind it needs —
   the reviewer round, and the fixing hand-back where the record raises `fixing_round_settled` — measured with the two
   settled records as they land, so a comment another road filled while the report was posted refuses it with the
   pending record kept rather than taking the room the hand-back needs. The report is on the pull request by then, so a
   refused or unconfirmed commit holds the tick with the tick's state withheld, and a later tick settles from what the
-  comment carries: a transaction still owed finds its report by its receipt rather than posting it again, and one
+  comment carries: a transaction still owed looks for its report by its receipt before it posts again, and one
   whose settlement landed after all is owed nothing. Every other road that leaves the transaction owed once its post
   or re-read has gone out — an answer lost, a report edited, gone or untrusted, the requirements moved under it —
   reads the comment once more before it answers: one another road wrote meanwhile withholds the tick's state and
@@ -2003,23 +2011,23 @@ The keys that matter for the state machine fall into a few groups:
   damage rather than a default: an empty watermark or bookkeeping array is "nothing owed" while an absent or `null`
   one is a truncation, and a location without its comment field is a truncation while the `null` spelled there is
   the description. The legacy-safe absences are the whole additive record and one member of each settled record:
-  `developer_report_current` without `mode`, which is what a settlement written before that member existed carries
-  and reads back with no road, and `developer_report_handoff` without `under`, which is the same settlement read
-  back as one nobody can place. Both are held to the stricter answer rather than guessed at, and in both a value
-  that is present and names none — `null` included — is damage like any other member. Because
+  `developer_report_current` without `mode`, which reads back with no road, and `developer_report_handoff` without
+  `under`, which reads back as a settlement nobody can place. Both are held to the stricter answer rather than guessed
+  at, and in both a value that is present and names none — `null` included — is damage like any other member. Because
   a record's absence is also what an issue with nothing recorded reads as, presence is asked apart from meaning: an
   issue that CLAIMS a record nobody can describe is the one answer a guard may not confuse with an issue that owes
   none.
 
   What counts as a claim differs across the four, and it follows from which of them is ever cleared.
-  `developer_report_delivery` is cleared by the write that binds it — and by nothing else, since a refusal that
-  dropped it would lose the only copy of what the run reported — and `developer_report_pending` is cleared on every
-  settlement. Both keep the key and hold `null`, so `null` on either is its ordinary resting state and an absence,
-  and only a payload that is present and is not an object is a claim. What a `report_undeliverable` notice offers
-  is a reply rather than a field to clear: it resumes the session, and the report that session writes is the one
-  this workflow records — over the delivery standing there, where one is — and publishes. A notice refusing a report
-  for the comment's room asks for room freed before that reply, and these two records are not where it comes from:
-  clearing either drops a report the run that wrote it cannot write again.
+  `developer_report_delivery` is cleared by the write that binds it, or by the fixing recovery releasing a report no
+  checkout can publish — by no refusal, which would lose the only copy of what the run reported — and
+  `developer_report_pending` is cleared when its transaction settles or is given up. Both keep the key and hold `null`,
+  so `null` on either is its ordinary resting state and an absence, and any other value is a claim, whether or not it
+  can be read. What a `report_undeliverable` notice offers is a reply rather than a field to clear, save
+  `workflow:fixing`'s over a delivery it cannot read: the reply resumes the session, and the report that session writes
+  is the one this workflow records — over the delivery standing there, where one is — and publishes. A notice refusing a
+  report for the comment's room asks for room freed before that reply, and these two records are not where it comes
+  from: clearing either drops a report the run that wrote it cannot write again.
   Nothing clears either settled record; a settlement REPLACES one. So `developer_report_current` and
   `developer_report_handoff` are claimed by the presence of their key alone, `null` included: a `null` there is a
   truncated write or a hand edit, and read as an absence it would be silently replaced after the next report is
@@ -2037,7 +2045,7 @@ The keys that matter for the state machine fall into a few groups:
   accepts. That second measurement is taken here rather than at settlement, because by then the report is already
   on the thread and a refused write would leave a published comment beside a record still claiming it is owed. It
   measures the WHOLE settling write — the watermarks it advances, the bookkeeping it closes, the two records it
-  adds, and the `orchestrator_comment_ids` entry that publishing the report leaves between the two — replayed
+  adds, and the `orchestrator_comment_ids` entry reserved for the report's post between the two — replayed
   through the owners that perform it rather than allowed for by a margin. That ledger entry is the one piece that
   does not happen in the settlement itself, and it is the reason a transaction accepted at the ceiling without it
   settles past the ceiling: the write that fails then fails after the report is already on the thread, and goes on
@@ -2065,7 +2073,7 @@ The keys that matter for the state machine fall into a few groups:
   it gave back is room, and a record the settlement is decided on that moved meanwhile posts nothing either, holding
   the tick with its state withheld. A refusal for room alone over the comment the tick read stands down. The commit
   behind the post asks it once more over its own final candidate, with the settled records as they land and the
-  post's ledger entry already in place rather than reserved again — a measurement never larger than this one over the
+  post's id already offered to the ledger rather than reserved again — a measurement never larger than this one over the
   same comment, so a comment nobody else wrote that passed before the post passes again.
 
   The CODE-PUBLICATION RECEIPT is reserved beside it, in *both* measurements. A transaction can be recorded before
@@ -2081,8 +2089,9 @@ The keys that matter for the state machine fall into a few groups:
   Neither is wider than the other in every field, because the reservation *replaces* what is there — so against a
   receipt already spelled wider than anything this build records (a hand edit, an older binary), the reserved world
   is the smaller of the two, and measuring it alone would accept a record whose own write is past the ceiling the
-  moment it lands. Measuring both is what makes the answer "this record fits whatever happens next" rather than
-  "it fits one of the things that might". Both settled writers refuse on the same terms: a current report or a
+  moment it lands. Measuring both is what makes the answer cover either world rather than one of them, and it covers no
+  other write: room one takes afterwards is found when the binding and the settlement are measured again. Both settled
+  writers refuse on the same terms: a current report or a
   handoff its own reader would not hand back unchanged is not stored, since a settled record nobody can act on is
   what the issue would carry in place of the one the report it just published deserved.
 
@@ -2154,7 +2163,8 @@ The keys that matter for the state machine fall into a few groups:
   `resolving_conflict`, `report_refresh` (READY only, as that road's own outcome owner holds it), and
   `late_revision` — each with the labels its report records under.
 
-  One object per stage, every member spelled on every record of it: `stage`, then the invocation's `repo`,
+  One object per stage, every member spelled on every record of it save those its `outcome` alone adds: `stage`, then
+  the invocation's `repo`,
   `issue`, `comment`, `cycle`, `ordinal` and `nonce` (`AgentResult.invocation`), then the stage's own. A `pending`
   capture adds the road's `route` and `origin` label, the `requirements` revision it was handed, the delivered input
   as `watermarks` and the round settlement as `spends` — both bounded by the report records' own vocabularies — the
@@ -2169,8 +2179,8 @@ The keys that matter for the state machine fall into a few groups:
   `report`, or `verified` with `location_slug`, `location_pr`, `location_comment` and `content` — the `accounting`
   the tracked spawn's checkpoint left (`settled`, `nothing_owed`, or `unresolved`), and the handed-off capture it
   `supersedes`, spelled whole as that stage is (`null` where it replaced none). No raw output, prompt, or other
-  staged state is kept. A `handed_off` one adds the `receipt` and `revision` of the delivery that now owns its report
-  and the `branch` and `source` it is about; a `retired` one, its `reason` (`invalidated` or `settled`) and the
+  staged state is kept. A `handed_off` one adds the `receipt` and `revision` of the delivery its transfer recorded
+  and the `branch` and `source` its report is about; a `retired` one, its `reason` (`invalidated` or `settled`) and the
   handed-off capture it still `supersedes` (`null` where none). Read only whole (`engine/completion_spelling.py`): a
   missing field is the supported absence, and anything else — `null`, a key too many or too few, a member out of its
   bound, a report the report records refuse, a road its contract refuses, a `supersedes` that is no whole handed-off
@@ -2192,7 +2202,7 @@ The keys that matter for the state machine fall into a few groups:
   the binding and settlement it reserves, so a comment another road filled since the capture refuses it for room and
   the capture stays pending; it is minted from the captured outcome under the road's frozen route,
   requirements, input and round -- no input for a road that settles its own, as a requirements-drift resume does, so
-  no baseline rides the delivery onto a later report that supersedes it -- with the capture rewritten `handed_off` in
+  none of it rides the delivery onto a later report that supersedes it -- with the capture rewritten `handed_off` in
   the same commit, what the caller's road
   retires with the report riding it, and decided on every record its handoff froze and on what that road decides its
   own recording on (`HandedRun.decided_on`), the latter as the caller read it: the report has one durable owner on
@@ -2202,14 +2212,14 @@ The keys that matter for the state machine fall into a few groups:
   retires laid onto the caller as the comment carries them, as a capture, read-back, or retirement finding the capture
   past `pending` does, so a caller that read the capture before its transfer never writes the delivery away. A
   retirement keeps the invocation; a pending capture is retired only as `invalidated`, so the only copy of a report
-  is never dropped behind a transfer nobody confirmed. A handed-off capture is the one record of the commit its
-  report is about, and of that report having come from a capture, until the transaction its delivery becomes
+  is never dropped behind a transfer nobody confirmed. A handed-off capture records the commit its
+  report is about, and that the report came from a capture, until the transaction its delivery becomes
   settles: while the delivery or that transaction stands — or a claim of either nobody can read — no retirement takes
   it (`unbound`), and neither does a later capture, save one beside its delivery standing unbound under its receipt
   and no transaction at all (`completion_handoff.carried`): that capture's own transfer supersedes the delivery, so it
   replaces the handoff only by carrying it as `supersedes`, the binding and the escaped measurement holding the
   delivery to the handoff's branch, source commit, and escaping meanwhile, and an invalidation of it retires it still
-  carrying the handoff, its invocation kept so a replay of it is refused. The binding holds the publication to that
+  carrying the handoff, its invocation kept so a replay of it writes nothing. The binding holds the publication to that
   capture's branch and source commit (`report_binding`), parking rather than binding beside a capture nobody can read
   — a park decided on the capture as the tick read it, so one a human repaired since gets no notice and no park — and
   the binding and the settlement (`report_settling`) of a captured report are measured escaped in full, as its capture
@@ -2286,10 +2296,11 @@ The keys that matter for the state machine fall into a few groups:
   the anchor's hold answers the anchor; a late revision is held beside a late record whose measurement nobody can read.
   Until it is resolved it keeps the issue's checkout out of the base refresh, beside an anchor too
   ([Base refresh](#base-refresh)), and none of it charges a run, clears a park, or grants an invocation.
-- **Rewritten-head report debt.** `developer_report_rewrite_debt` is the report a pull request is owed because this
+- **Rewritten-head report debt.** `developer_report_rewrite_debt` claims a pull request is owed a report because this
   orchestrator rewrote its head (`workflow/engine/report_rewrite_debt.py`): `pr`, `branch`, `previous_head` -- the head
-  the rewrite replaced, the first one across a retargeting, which is the head the settled report is about -- and
-  `rewritten_head`, the exact commit the rewrite published. It is what lets a rebase this orchestrator made wait for a
+  the rewrite replaced, the first one across a retargeting -- and
+  `rewritten_head`, the exact commit the rewrite published. The claim stands until a later write drops or replaces it,
+  so a report that pays it may already have settled. It is what lets a rebase this orchestrator made wait for a
   report of the head it published instead of parking for a human because `developer_report_current` still names the head
   before it. Additive: an issue without the key owes no rewrite a report, and `null` is what a paid debt leaves, so only
   a payload that is present and not `null` is a claim. The reader takes the record whole -- exactly those four members,
@@ -2299,15 +2310,15 @@ The keys that matter for the state machine fall into a few groups:
 
   A later rewrite of the head the debt names RETARGETS it onto the head that rewrite published and keeps
   `previous_head`, so repeated base advances leave one debt naming the latest head; a rewrite back onto `previous_head`
-  is refused there, since the settled report covers the head the pull request returns to and the validating hold pays
-  the standing debt. Where a report of the head the debt names has settled since, that report paid the debt, and the
-  later rewrite's own debt takes its place, naming the head the settled report is about -- a rewrite back onto
-  `previous_head` included, since the settled report no longer covers it. Replays are known by the head a rewrite
-  PUBLISHED: a rewrite onto the head the claim already names, on its pull request and branch, leaves the claim as it is
-  whatever head it says it replaced, since the claim already records that head as this orchestrator's and a replay moves
-  nothing the settled report is about. A rewrite of any other head onto one the claim does not name, of another pull
-  request or branch, or over a claim nobody can read is refused and leaves the claim as it stands, and a record that
-  would not read back as written, or that the comment has no room for, is not staged.
+  is refused there, since what pays the debt then is a settled report of the head the pull request returns to. Where
+  the report settled last is about the head the debt names, paid or not, the later rewrite's own debt takes its place,
+  naming the head the settled report is about -- a rewrite back onto `previous_head` included, since the settled report
+  no longer covers it. Replays are known by the head a rewrite PUBLISHED: a rewrite onto the head the claim already
+  names, on its pull request and branch, leaves the claim as it is whatever head it says it replaced, since the claim
+  already records that head as this orchestrator's and a replay moves nothing the settled report is about. A rewrite of
+  any other head onto one the claim does not name, of another pull request or branch, or over a claim nobody can read is
+  refused and leaves the claim as it stands, and a record that would not read back as written, or that the comment has
+  no room for, is not staged.
 
   While a claim stands, readable or not, the dispatcher holds the roads past an approval -- `workflow:documenting` and
   `in_review` ([the rewritten-head report debt](delivery-stages.md#the-rewritten-head-report-debt-every-dispatch)) --
@@ -3336,7 +3347,7 @@ The keys that matter for the state machine fall into a few groups:
   disposed of yet (`stages/validating/review_verdicts.py`): `round` (the round it ran as), `verdict` (`approved` or
   `changes_requested`), `subject` (exactly as `review_subject` spells it), `feedback` (the words a change request hands
   the developer and posts on the pull request: a live round's findings with their verification declaration set aside,
-  each check not shown passing led by what failed (`workflow/engine/review_findings.py`); `""` for an
+  each check they keep led by what failed (`workflow/engine/review_findings.py`); `""` for an
   approval, and neither an approval carrying any nor words UTF-8 cannot carry read),
   `evidence`, and `handed`. `evidence` is `null` where the reviewer's declaration earned none, and otherwise the one
   claim the verdict relies on (`review_claims.py`): its `use` -- `published` for a reviewer-reported transaction
@@ -3617,8 +3628,8 @@ The keys that matter for the state machine fall into a few groups:
   and not a receipt, `null` included, or missing from a `reviewer-reported` record tested on another commit than its
   `sha`, which only such a copy ever is), which the reconciliation re-reads ahead of the post and again at the
   settlement: that evidence still current, its artifact still the one that settled and carrying exactly the commands
-  copied, or the carry is refused. `verification_evidence_current` is the evidence the pull request
-  carries: the same binding without the commands, plus the artifact's evidence digest (`content`), the comment it landed
+  copied, or the carry is refused. `verification_evidence_current` is the evidence settled
+  last: the same binding without the commands, plus the artifact's evidence digest (`content`), the comment it landed
   as (`comment`), and whether at least one command ran and every one exited 0 (`passed`); `null` once invalidated.
   That comment is read back only in the compact format, its commands decoded from the hidden payload and the whole body
   spelled again exactly (`github/verification_artifacts.py`): a `comment` naming one with no payload -- commands shown
@@ -3629,11 +3640,12 @@ The keys that matter for the state machine fall into a few groups:
   they retired -- each with its receipt, revision, whole binding (the report revision and digest and the complete review
   subject included, since the artifact names only the subject's head), digest, `passed`, `comment` (`null` exactly for
   an abandoned transaction, which never held one), and `retired` (`superseded`, `invalidated`, or `abandoned`) -- an
-  index of artifacts that all stay on the pull request. `verification_evidence_handoff` is the receipt of the last
-  settled transaction with its pull request (`pr`), revision, target head (`head`), and, where it could be read, the
-  label the issue carried as it settled (`under`). `verification_evidence_revision` is the highest revision any
-  transaction on the issue was recorded under, raised in the same write as each record, so a revision whose artifact may
-  already be on the pull request stays spent after its record is damaged, dropped, or evicted from the history.
+  index of records, not of artifacts: retiring a record does not itself delete its artifact, and an abandoned
+  transaction may have posted none. `verification_evidence_handoff` is the receipt of the last settled transaction with
+  its pull request (`pr`), revision, target head (`head`), and, where it could be read, the label the issue carried as
+  its settlement began (`under`). `verification_evidence_revision` is the highest revision
+  any transaction on the issue was recorded under, raised in the same write as each record, so a revision whose artifact
+  may already be on the pull request stays spent after its record is damaged, dropped, or evicted from the history.
   An issue without any of the keys owes, holds, and has spent nothing, and every reader is fail-closed: a record short
   of any member, or holding a value its writer never spells (a receipt naming another revision than its own included),
   reads as none, a history that is `null`, longer than five, or whose revisions do not strictly rise reads as none, and
@@ -3679,7 +3691,7 @@ The keys that matter for the state machine fall into a few groups:
   (requirements the round was due, and a report about the subject's head written against `user_content_hash`, or older
   than a `user_content_hash` that is the subject's own requirements, which only the settlement of the reply that bought
   the round leaves), and the issue's requirements the bound revision. The post is scoped by the receipt, so an
-  accepted write whose response was lost is found rather than repeated, and it is made only once the settlement it owes
+  accepted write whose response was lost is looked for before it, and it is made only once the settlement it owes
   is proved to fit: staged at its widest -- the widest comment id and label, the artifact's ledger entry reserved
   against the ledger the comment carries now rather than the one the tick read, and room left to invalidate what it
   installs -- and prepared as the settlement's own guarded commit over the pinned
@@ -3704,15 +3716,20 @@ The keys that matter for the state machine fall into a few groups:
   settlement committed, composed over that last reading as one
   guarded commit whose prerequisites are those bound records and which owns the four evidence records, the revision
   floor -- left as the transaction's record raised it -- and the artifact's entry in `orchestrator_comment_ids`, merged
-  into whatever ledger the comment carries: read once more, the comment has to still carry every bound record as that
-  reading did, every field the settlement does not own -- a usage total, a watermark, another road's verdict or
-  comment ids -- is kept as it reads then, and the whole rendered comment has to fit. A record that moved there, a
+  into whatever ledger the comment carries, within its bound (`comments._track_orchestrator_comment`): read
+  once more, the comment has to still carry every bound record as that reading did, every field the settlement does
+  not own -- a usage total, a watermark, another road's verdict -- is kept as it reads then, and the whole rendered
+  comment has to fit. A record that moved there, a
   comment that moved under the edit, or a settlement that no longer fits leaves the transaction owed; a comment that
   will not read or was replaced holds the tick with nothing written; and a commit that went out unconfirmed holds it
   too, for the next tick to find either nothing owed or the same transaction to settle over the same artifact, with no
-  second history entry. Wherever the settlement does not land over a comment that still reads, the artifact's ledger
-  entry is committed alone, where that fits; where that entry finds the comment unreadable, replaced, or no longer
-  parsing, or goes out unconfirmed, the tick holds. A reading nobody could take holds the tick; anything a push, a drift
+  second history entry. A settlement that does not land writes nothing more where the issue read again would not read or
+  is no longer live work, where the comment does not read as the one the tick read, or where the settling commit itself
+  holds the tick. A refused binding that is abandoned offers the artifact's id to the ledger in the abandonment's own
+  commit. Otherwise, and where that abandonment is refused without holding the tick, the entry is attempted alone: one
+  that does not fit, or that meets a comment moved under its edit, leaves the ledger as it stands, and one that finds
+  the comment unreadable, replaced, no longer parsing, or refused admission, or goes out unconfirmed, holds the tick.
+  A reading nobody could take holds the tick; anything a push, a drift
   resume, a fresh reviewer, or fresher evidence answers stands down with the transaction owed. Nothing here parks: a
   record is dropped, or abandoned into history, as the **Retired** outcome of [the verification-evidence
   transaction](delivery-stages.md#the-verification-evidence-transaction-every-dispatch) lists. Every retirement the

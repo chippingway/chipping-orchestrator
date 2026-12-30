@@ -5,58 +5,29 @@
 A settlement is ONE composed write, as a developer report's is: the evidence
 that was current goes into history as superseded, the settled transaction
 becomes current, the handoff names its receipt, and the pending record is
-dropped -- all on a copy of the comment, which the settlement commits, guarded,
-over the comment as it stands only once every member reads back
-(`verification_settling`). Split across writes, a crash between two of them
-leaves an artifact on the pull request and a transaction still claiming it is
-owed, or current evidence that nothing records as ever having been published.
+dropped -- all on a copy of the comment, and only where both records it installs
+read back. Split across writes, a crash between two of them leaves an artifact on
+the pull request and a transaction still claiming it is owed, or current
+evidence that nothing records as ever having been published.
 
-Nothing here RELABELS evidence. A record retired from pending or current keeps
-its whole binding -- the commit and tree it was about, the head it answered
-for, and the report and review subject it answered to -- and goes into history
-saying why it stopped being what it was; the next current record is a
-settlement of its own. So a run is never presented as one on a commit it did
-not run on, and an invalidation says so rather than leaving stale evidence
-standing as current.
+Nothing here RELABELS evidence. A readable record retired from pending or current
+goes into history as `verification_records.HistoricalEvidence` keeps it; the next
+current record is a settlement of its own.
 
-History is BOUNDED and kept in REVISION order, lowest out first. It is an
-index of what this issue's pull request carried, not the evidence itself:
-every artifact stays on the pull request, append-only, whatever the index
-keeps. Unbounded, it would grow the pinned comment with every rewrite until a
-write GitHub refuses stranded the issue. In revision order rather than the
-order records retired, because the two differ -- a transaction abandoned before
-the evidence it would have superseded retires ahead of it -- and an index of
-artifacts is read by the revisions they carry. So the reader holds it to
-exactly what the writer leaves: at most the entries kept, each revision once,
-strictly rising. An eviction costs no revision: every later record is minted
-past the revision floor each record raises (`verification_record_state`), so
-what the index forgets is never a revision a later record can reuse.
+History is BOUNDED and kept in REVISION order, lowest out first.
+Unbounded, it would grow the pinned
+comment with every rewrite until a write GitHub refuses stranded the issue. In
+revision order rather than the order records retired, because the two differ --
+a transaction abandoned before the evidence it would have superseded retires
+ahead of it -- and the index is read by the revisions its records carry. So the
+reader holds it to at most the entries kept, each revision once, strictly
+rising.
 
 A history the reader refuses is REPLACED by the next write that indexes a
 retired record rather than preserved, since an index nobody can read indexes
-nothing and the artifacts it pointed at are still on the thread; an unreadable
-current record reads as no current evidence, which is what every consumer then
-fails closed on.
-
-The evidence transaction settles and abandons through here
-(`verification_settling`, `verification_transaction`), and a reader relying on
-current evidence reads it here first (`verification_proof`). Current evidence
-is invalidated here (`retire_current_evidence`) by the approval squash's carry
-owner (`stages/validating/squash_evidence.py`), where it proves the evidence no
-longer answers for the pull request: a carry refused, a settled carry the
-relabel's retry no longer proves, or one whose handoff that retry drops. A
-landed automatic base rewrite's finish retires it the same way where the
-rewrite moved the full tree or the verification context
-(`rewrite_finish_evidence`, the invalidation its evidence decision implies:
-`rewrite_evidence_models.RewriteEvidence.stages`), asked again as its write is
-staged -- behind any commands run, and of a decision an earlier finish
-recorded -- and lands that before the head is routed. A final-docs pass that
-publishes a docs commit retires nothing: the approval's evidence stays as it
-settled, and the run of the docs commit, where one is configured, supersedes
-it through the ordinary settlement (`stages/documenting/final_verification.py`).
-One that changed nothing retires it through the carry owner's own invalidation
-where the evidence no longer proves current behind the pass
-(`stages/documenting/retention.py`), ahead of handing the issue back.
+nothing and replacing it removes no artifact. Who settles, abandons, or
+invalidates evidence is in `docs/state-machine.md#pinned-state`
+("Pinned state").
 """
 from __future__ import annotations
 
@@ -81,10 +52,12 @@ _BY_REVISION = operator.attrgetter("revision")
 
 
 def read_current_evidence(state: PinnedState) -> _records.CurrentEvidence | None:
-    """The evidence the pull request carries now, or None for none readable.
+    """The evidence settled last and not invalidated since, or None for none readable.
 
     None covers an issue with no evidence, evidence invalidated since, and a
     record nobody can read; none of them is evidence anybody may rely on.
+    Whether the pull request still carries the artifact is
+    `verification_current`'s to say.
     """
     return _settled_fields.current_from(state.get(_records.CURRENT_EVIDENCE))
 
@@ -92,9 +65,9 @@ def read_current_evidence(state: PinnedState) -> _records.CurrentEvidence | None
 def read_evidence_history(
     state: PinnedState,
 ) -> tuple[_records.HistoricalEvidence, ...] | None:
-    """Every retired record in revision order; empty for none; None for damage.
+    """The retired records the index keeps, in revision order; empty for none; None for damage.
 
-    Damage is anything its writer never leaves: a present `null`, something
+    Damage is a present `null`, something
     other than a list, an entry that will not read, more entries than the
     index keeps, or revisions that do not strictly rise -- a repeat names one
     transaction twice, and an index out of order is one no retirement wrote.
@@ -114,9 +87,9 @@ def read_evidence_history(
 def read_evidence_handoff(state: PinnedState) -> _records.EvidenceHandoff | None:
     """The receipt of the last finished transaction, or None for none readable.
 
-    A handoff nobody can read proves nothing finished, and what a caller does
-    with that is repeat the work -- which the receipt-scoped publication turns
-    into finding the artifact already there.
+    A handoff nobody can read proves nothing finished. A transaction still
+    recorded beside it may then be answered again, by a publication that looks
+    under its receipt before it posts.
     """
     return _settled_fields.HANDOFF.read(state.get(_records.EVIDENCE_HANDOFF))
 
@@ -128,9 +101,6 @@ def settled_state(
     settled_under: WorkflowLabel | None,
 ) -> PinnedState | None:
     """The comment settling `pending` leaves, composed on a copy of `state`, or None.
-
-    The copy keeps `state`'s comment identity, so writing it rewrites the
-    comment the transaction was recorded on.
 
     None unless `pending` is the transaction `state` records, read back whole:
     a transaction minted and never recorded raised no floor and holds no place
@@ -162,9 +132,8 @@ def settled_state(
         return None
     if not _round_trips.round_trips(_settled_fields.HANDOFF.recorded, _settled_fields.HANDOFF.read, handoff):
         return None
-    # The copy is handed back to be written, so it keeps the comment it was
-    # read from: written without one, it would land as a second state comment
-    # beside the one still recording the transaction as owed.
+    # Composed on a copy, so `state` keeps the transaction as owed until the
+    # caller's commit lands.
     composed = state.copied()
     superseded = read_current_evidence(composed)
     if superseded is not None:
@@ -180,13 +149,12 @@ def settled_state(
 def retire_current_evidence(state: PinnedState) -> bool:
     """Invalidate the current evidence into history, and say whether it moved.
 
-    For a reader that has PROVED the world moved past it -- a head, a tree, a
-    context, requirements, or a report. A record nobody can read is cleared
-    without an entry, since there is nothing to index. False, with the state
-    untouched, where there is none, or where the comment could not carry the
-    result: the entry is larger than the record it replaces, and a retirement
-    reported done that GitHub then refused would leave the record standing
-    while its caller believed it gone. The recorder leaves room for this write
+    A record nobody can read is cleared without an entry, since there is
+    nothing to index. False, with the state untouched, where there is none, or
+    where the comment could not carry the result: the entry is larger than the
+    record it replaces, and a retirement reported done that GitHub then refused
+    would leave the record standing while its caller believed it gone. The
+    recorder leaves room for this write
     (`verification_record_state.settled_payload`). The caller writes.
     """
     if state.get(_records.CURRENT_EVIDENCE) is None:
@@ -207,17 +175,15 @@ def retire_current_evidence(state: PinnedState) -> bool:
 def retire_pending_evidence(
     state: PinnedState, pending: _records.PendingEvidence | None,
 ) -> bool:
-    """Drop the recorded transaction that will never settle, keeping it as abandoned history.
+    """Move the recorded transaction from pending into history as abandoned, and say whether it moved.
 
     Kept rather than forgotten because it may already have posted its
     artifact, and because its revision is one no later record may reuse.
     Only the transaction the comment records is retired: `pending` has to be
     the stored record read back whole, or None to drop a stored record nobody
-    can read, which leaves no entry. Anything else -- a transaction minted and
-    never recorded, whose revision no floor covers, or one a later record has
-    replaced, whose retirement would drop the one that IS recorded -- and a
-    result the comment could not carry leave the state untouched and answer
-    False. The caller writes.
+    can read, which leaves no entry. Anything else, and a result the comment
+    could not carry, leave the state untouched and answer False. The caller
+    writes.
     """
     stored = state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING)
     if stored is None:

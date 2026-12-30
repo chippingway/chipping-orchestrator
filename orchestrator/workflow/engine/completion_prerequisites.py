@@ -2,66 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a pending capture's road still has to stand on, and whether its run's accounting read back.
 
-The label a capture reported under and the records its road froze say which
-road it was; they cannot say whether that road is still there to finish. Each
-stands on records another owner keeps, and a capture is handed on only while
-they stand (`road_refusal`):
-
-- a report under a stage only a pull request reaches -- `validating`,
-  `in_review`, `fixing`, `resolving_conflict` -- is owed to the pull request
-  the record names, so a record naming none has nothing to hand it to;
-- a rewritten-head refresh answers the report debt that rewrite left
-  (`report_rewrite_debt`), standing on the pull request the record pins and
-  the run's branch, and naming as its rewritten head the very commit the run
-  reported on -- the refresh's own road takes a report only from a checkout
-  still on that head (`report_refresh_outcomes._checkout_refusal`), and
-  `completion_sources` holds the pull request to it too: a debt paid, gone,
-  carried onto another head, or another pull request's or branch's is a
-  refresh nobody owes now, a replacement pull request on the same head and a
-  run that left the rewritten head included;
-- a late revision answers a live adjudication
-  (`stages/decomposition/late_relabel._adjudicating`, asked when called, as the
-  engine reaches every stage owner), and one that ended leaves the revision
-  nothing to be measured by -- but a late record claiming a reading the
-  comment cannot produce (`stages/implementing/late_claims._claims_a_reading`)
-  answers that question for nobody, since its damage reads as no live
-  adjudication too.
-
-- a handoff frozen over records (`completion_frozen`) answers them as they
-  were spelled at the launch, so one another road has moved since is no
-  longer the one the run answered -- asked behind the road's own records, and
-  only where the record moved still reads: a moved record whose own reader
-  takes its new spelling as nothing it can describe (the rewrite debt, the
-  pinned pull request, a returned reviewer verdict, the final docs pass's
-  completion a refresh entered over its lineage froze, the records a change
-  request's round freezes beside it and a pull request's feedback round
-  beside its stamp, whose readers `completion_frozen_reads` keeps -- the
-  feedback anchor, the in_review route's stamp, the code-publication receipt,
-  the settled report and the verification evidence, the bookmarked batch's id
-  lists, and the pull request's readers, and the rounds and claims a
-  requirements-drift resume freezes -- and the late records the
-  late-claims owner judges field by
-  field -- the measurement evidence, the publication group, a hold's route
-  bookkeeping -- beside the two a late revision freezes to say what its
-  prompt quoted, the late comment watermark and the replies owed a whole
-  quote) is damage, not a move, and holds the capture. So does a moved
-  record no reader is registered for, since nothing here can tell its move
-  from its damage: a road that freezes a record registers its reader here,
-  with `completion_frozen_reads`, or with that owner for a late one.
-
-An auto-rebase anchor beside the capture is asked here as well
-(`anchor_refusal`): one that reads as a commit is a rewrite of the branch no
-recovery has finished, and one that does not is evidence nobody can read.
-
 A record saying a prerequisite is gone proves the capture stale; one claiming
-it in a shape nobody can read holds the capture.
+it in a shape nobody can read holds the capture. A road that freezes a record
+registers its reader here (`_READS`), with `completion_frozen_reads`, or with
+the late-claims owner for a late one: nothing here can tell the move of an
+unregistered record from its damage, so it holds the capture.
 
-A run whose usage checkpoint was refused or never confirmed is captured
-`unresolved`, and an accounting checkpoint that neither landed nor read back
-permits that run's accounting alone. So such a capture is handed on only
-once the record reads its invocation's receipt back beside counters its
-writers would write (`accounting_refusal`), and is held otherwise; nothing here
-accounts it again, since the capture keeps no usage to account.
+What each road stands on, and why an unfinished auto rebase or an unaccounted
+run stops a handoff, is "The captured-completion recovery" at
+`docs/state-machine.md#pinned-state`.
 
 Only the record the dispatcher admitted is read, and nothing is written.
 """
@@ -108,9 +57,9 @@ _GONE = _models.Decision(_models.Standing.INVALID, _models.Reason.PREREQUISITE_G
 
 _UNREAD = _models.Decision(_models.Standing.UNCERTAIN, _models.Reason.PREREQUISITE_UNREAD)
 
-# Whether a state's spelling of each record a frozen handoff may name reads,
-# by the record's name: absent reads as gone, and anything else has to be
-# what the record's own reader takes -- a final docs pass's completion, which
+# Whether a state's spelling of each frozen record no other table registers
+# reads, by the record's name: absent or `null` reads as gone, and anything
+# else has to be what the record's own reader takes -- a final docs pass's completion, which
 # a rewritten-head refresh entered over that pass's lineage freezes, read
 # whole. The stage owners among those readers are resolved when asked, the
 # late records' by the late-claims owner's own table of the fields its claims
@@ -177,7 +126,7 @@ def accounting_refusal(state: PinnedState, capture: _records.CompletionCapture) 
 
 
 def _pull_request_refusal(state: PinnedState, capture: _records.CompletionCapture) -> _models.Decision | None:
-    """A report under a pull-request stage on a record naming no pull request: gone; naming one nobody reads: held."""
+    """A record naming no pull request: gone under a pull-request stage; naming one nobody reads: held under any."""
     if state.get(_pinned_keys.PR_NUMBER) is None:
         return _GONE if capture.handoff.origin in _PULL_REQUEST_STAGES else None
     return _UNREAD if _rewrite_debt.pinned_pull_request(state) is None else None
@@ -203,24 +152,15 @@ def _debt_refusal(state: PinnedState, capture: _records.CompletionCapture) -> _m
 
 
 def anchor_refusal(state: PinnedState) -> _models.Decision | None:
-    """Why an auto rebase begun over the capture's branch, and not yet recovered, refuses it; or None.
+    """Why an auto-rebase attempt recorded over the capture's branch, and not yet ended, refuses it; or None.
 
-    The anchor's recovery resets the checkout onto the anchor or pushes the
-    replay whenever it cannot prove the attempt, so the commit the report is
-    about is no longer the branch's to hand on: no road publishes over a
-    rewrite no recovery has finished. Decided ahead of that recovery, so the
-    capture is retired before the checkout is touched, and never left for the
-    anchor and the capture to wait on each other. Only an anchor that reads
-    as a commit proves that rewrite: one that does not is evidence nobody can
-    read, and holds the capture. Only an absent or null field is no anchor,
-    since every step that ends an attempt blanks it to null
-    (`git/base_sync/attempts._clears_the_attempt`): any other spelling --
-    `false` or an empty string among them -- is a claim nobody can read too,
-    never taken for an absence. Asked behind the road's own answers, so a
-    capture waiting through a dependency hold, the `ready` decision, or an
-    unlabeled issue is left captured: none of those labels is one the base
-    refresh drives, and the anchor's own hold answers the anchor there by a
-    clear or a park that leaves the checkout where it stands.
+    An anchor that reads as a commit answers INVALID. It is pinned before git
+    runs, so it says an attempt began, not that the branch was rewritten; what
+    the answer comes to is `completion_recovery._invalidates`'s. Only an absent
+    or null field is no anchor, since every step that ends an attempt blanks it
+    to null (`git/base_sync/attempts._clears_the_attempt`): any other spelling --
+    `false` or an empty string among them -- is a claim nobody can read, and
+    answers UNCERTAIN.
     """
     anchor = state.get(_ANCHOR)
     if anchor is None:
@@ -231,7 +171,10 @@ def anchor_refusal(state: PinnedState) -> _models.Decision | None:
 
 
 def _adjudication_refusal(state: PinnedState, capture: _records.CompletionCapture) -> _models.Decision | None:
-    """A late revision beside a late record nobody can read: held; beside no live adjudication: gone."""
+    """A late revision beside a late record nobody can read: held; beside no live adjudication: gone.
+
+    The damage is asked first, since it can read as no live adjudication too.
+    """
     if capture.handoff.route is not _routes.CompletionRoute.LATE_REVISION:
         return None
     if importlib.import_module(_stage_targets._LATE_CLAIMS_OWNER)._claims_a_reading(state):
@@ -243,9 +186,7 @@ def _adjudication_refusal(state: PinnedState, capture: _records.CompletionCaptur
 def _frozen_refusal(state: PinnedState, capture: _records.CompletionCapture) -> _models.Decision | None:
     """A record the road's handoff was frozen over, moved since: proved stale where its reader reads it, held where not.
 
-    A moved record no reader is registered for holds too: nothing here can
-    tell another road's move of it from damage -- a late record no claim of
-    the late-claims owner judges among them.
+    A moved record no reader is registered for holds too.
     """
     moved = _frozen.moved_since(state, capture.handoff.frozen)
     if not moved:

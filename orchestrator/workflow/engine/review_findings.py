@@ -3,36 +3,15 @@
 """A reviewer's findings as a human is shown them, without its declaration.
 
 The findings are the slice `completion_verdicts` returns above the `VERDICT:`
-line, and that slice also holds the verification declaration the reviewer
-closes with: a RUN block listing every command with its exit status and
-output, or a REUSED line naming the evidence it inspected. The orchestrator
-reads that declaration on its own (`review_verification`) and publishes the
-evidence it earns apart from the feedback, so quoting it there again only
-buries the findings under a transcript. `_concise_findings` keeps the
-reviewer's words and drops the protocol: every marker and step line, the
-output of each check shown to pass -- one exit line, and that line reading 0 --
-and each check that wrote neither an exit status nor output, since a bare
-command inventory gives a developer nothing to act on. Any other check not
-shown to pass -- an exit line missing, blank, repeated, or reading anything
-else -- is what a developer has to act on, so it stays as a sentence naming its
-command and how it ended, over the output the reviewer quoted as a code block.
-That sentence is the supporting detail of a lead naming what failed
-(`review_findings_failures`): each test pytest's summary reports in the
-output, by its exact node ID, with its error; a path pytest could not collect,
-by that collection, never by a test ID nobody reported; otherwise each failure
-entry the reviewer wrote for it in the findings, matched by the error its
-output shows whole, ending a line, and never by its command, so runs of one
-stdin command each lead with their own scenario, even where one's error opens
-another's; or else a line saying nothing names it. The lead says
-too where the check quoted no output, and where its command reads its code
-from stdin with no snippet given to reproduce it. The findings are read whole
-for those entries before any check is shown, and stay as written, save what
-an entry leaves out -- its name, its error, or its reproduction -- which is
-said where the entry stands (`review_findings_entries`).
-The disposition of a verdict a live reviewer round returns
-(`stages/validating/review_disposition.py`) formats its feedback here once the
-declaration is read, and that is the feedback a change request is persisted
-with, posted as, and handed to its developer as.
+line, or the whole message where nothing stands there, the verification
+declaration still in it; what that earns is published
+apart, so quoting it here again would only bury the findings under a
+transcript. `_concise_findings` keeps the
+reviewer's words and drops the protocol, and each check `_Check.failing` leaves
+out. What a check that stays is shown as, what that feedback is used for, and
+what a lead (`review_findings_failures`) says are "The reviewer verification
+contract" at
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 
 Display is read apart from validation, and more loosely, since nothing here is
 accepted -- there is only text to show. A line opening on a marker or step
@@ -40,47 +19,13 @@ keyword is protocol wherever it sits, and a step line outside any block opens
 one, as the RUN line it is missing would have. A block its RUN line opens runs
 to its closing line where it has one. Where it has none, or no RUN line opened
 it to vouch that a closing line further down is its own, nothing marks where
-its output stops and the findings resume, so the doubt goes to the findings:
-the block holds only the unbroken lines below each step line and the closed
-code fences below them, and ends at the first blank line that neither a step
-line nor such a fence follows, or at a text line right below a fence.
-
-A code fence is read whole, from where Markdown opens it to where Markdown
-ends it, as `review_findings_fences` reads them: on its closing run, measured
-from the content column of the list item holding it rather than from its
-opening run; before the first line set in less than that column, which ends
-the item; or, neither coming, at the end of the findings. Indented code, which
-Markdown shows as code too, reads as a fence with no fence lines. A blank line
-inside one ends nothing, and a transcript it quotes goes, or stays as a diagnostic, in
-one piece, while a finding below where it ends stays a finding. One holding
-protocol lines below a check's command or exit line is that check's output, as
-a failing test's output may quote the protocol, even where it holds nothing
-else: a fixture may print step lines alone, and the diagnostic below it stays
-the check's. Anywhere else, one holding protocol lines beside other text is
-the findings quoting such output unless it is plainly a declaration. Every
-protocol line a quote holds -- marker lines too -- is hidden, starting,
-closing, and passing no check, and the rest stays where it stood; a quote
-holding no text goes whole, fence lines too, rather than show as an empty
-fence. Below a check that passed, or that wrote neither an exit status nor
-output, the doubt cuts the other way: that check's output goes, and a fence in
-it may as well list the block's next checks, so each step it quotes is read as
-a check of its own and one not shown passing stays, as any other would. A
-fence wraps a declaration instead right below a RUN line, only blank
-lines between, where it lists that block's steps; outside a check's output,
-where it holds protocol lines and nothing else; and where the findings declare
-nothing outside fences and it holds one whole declaration -- a RUN line
-through the closing line, or a lone marker line -- which is then the one the
-reviewer fenced. Holding any less, or set apart from its RUN line by a
-finding, it may as well be a fixture quoting the protocol, and the doubt goes
-to the text it holds. A wrapping fence's fence lines go and what it held is
-read as if they were not there.
+its output stops and the findings resume, so the doubt goes to the findings
+(`_DECLARATION_RE`). How a code fence holding protocol lines reads is on
+`_FenceReading`.
 
 Whatever the shape, the text shown holds no protocol line -- a lead's lines
 open on its own labels -- so it declares nothing a reader of declarations
-would take as evidence; what a run earned is read from its own message alone,
-and formatting makes nothing acceptable. Findings with nothing left -- none at
-all, or a declaration whose checks all passed or wrote nothing -- read as a
-sentence saying so, never as the raw message.
+would take as evidence.
 """
 from __future__ import annotations
 
@@ -108,7 +53,7 @@ _BLANK_STATUS = "(blank)"
 # The one exit status a check passes on, as the reviewer has to write it.
 _PASSED = "0"
 
-# What may make up a blank line, a CRLF line's carriage return included.
+# Spelled as `review_findings_fences._BLANKS`.
 _BLANKS = " \t\r"
 
 _LEADING_BLANK_LINES_RE = re.compile(r"\A(?:[ \t\r]*\n)+")
@@ -149,8 +94,7 @@ _LINE_KIND_RE = re.compile(
     rf"[ \t]*(?:{_KEYWORDS})|(?P<{_BLANK_KIND}>[{_BLANKS}]*$)|(?P<{_TEXT_KIND}>)",
 )
 
-# Every line opening on a keyword, whatever follows it and however deep it
-# sits: the contract's own lines and each near miss of them.
+# A line opening on a keyword, whatever follows it and however deep it sits.
 _PROTOCOL_LINE_RE = re.compile(rf"^[ \t]*(?:{_KEYWORDS})", re.MULTILINE)
 
 # One declaration -- a RUN block, or the steps of one missing its RUN line, or
@@ -159,9 +103,9 @@ _PROTOCOL_LINE_RE = re.compile(rf"^[ \t]*(?:{_KEYWORDS})", re.MULTILINE)
 # and a closing line reaches before another RUN line holds everything up to
 # it. Any other -- cut short, or missing the RUN line that would vouch a
 # closing line below closes it -- holds runs of unbroken lines opening on a
-# step line, and closed fences whole: another RUN line, a wrapping fence
-# line, a blank line neither a step line nor a closed fence follows, or a text
-# line right below a closed fence ends it.
+# step line, and quoted fences whole: any other line ends it, as another RUN
+# line, a wrapping fence line, a blank line neither a step line nor a quoted
+# fence follows, or a text line right below a quoted fence does.
 _STEP_LINES = f"{_COMMAND_KIND}{_EXIT_KIND}"
 _QUOTED_STEP_LINES = f"{_QUOTED_COMMAND_KIND}{_QUOTED_EXIT_KIND}"
 _OUTPUT_LETTERS = f"{_TEXT_KIND}{_BLANK_KIND}{_QUOTED_KIND}{_QUOTE_FENCE_KIND}"
@@ -194,9 +138,9 @@ _UNQUOTED_LETTERS = MappingProxyType(str.maketrans({
 
 # How a code fence's lines read once it is read whole: as a quote, its step
 # lines kept apart and every other protocol line it holds hidden -- its fence
-# and blank lines too where it holds no text -- or as the wrapping of a
-# declaration, whose blank lines are its content. What a fence sits below is read past the output lines between it
-# and the protocol line above, earlier fences included. A fence is plainly a
+# and blank lines too where those are all it holds beside them -- or as the wrapping of a
+# declaration, whose blank lines are its content: `_FenceReading._wraps` says
+# which. A fence is plainly a
 # declaration when what it holds is one whole: a RUN line through the closing
 # line, or a lone marker line, with only blank lines around.
 _MARKER_KINDS = f"{_RUN_KIND}{_END_KIND}{_MARKER_KIND}"
@@ -231,9 +175,9 @@ def _concise_findings(findings: str) -> str:
     """`findings` with no line of their declaration, or a sentence saying there are none.
 
     What is left is the reviewer's text around the declaration and each check
-    the declaration does not show passing, one paragraph apart, each check led
-    by the failures it records -- the failure entries that text holds among
-    them -- so the text is read whole before any check is shown, and each
+    `_Check.failing` leaves to show, one paragraph apart, each check led
+    by what `review_findings_failures.lead` answers given the failure entries
+    that text holds -- so the text is read whole before any check is shown, and each
     entry is shown with what it leaves out said as the whole text reads it.
     """
     chunks = tuple(_chunks(findings))
@@ -250,7 +194,7 @@ def _concise_findings(findings: str) -> str:
 
 
 def _chunks(findings: str) -> Iterator[str | _Check]:
-    """The text around each declaration in `findings`, and the checks failing inside it.
+    """The text around each declaration in `findings`, and the checks inside it left to show.
 
     A protocol line a quoted fence holds is hidden before anything is read, so
     it is shown nowhere and parts nothing it sits between; a step line among
@@ -292,24 +236,22 @@ class _FenceReading:
     block, a fence or indented code; `declared` whether a marker line stands
     outside all of them.
 
-    A fence ends where Markdown ends it (`review_findings_fences`), not where
-    the stricter reading the declaration readers share does, since only what
-    a reader sees is shown: on a closing run at most three spaces in from its
-    list item's content column, however far in its opening run sat, or with
-    the item, before a line set in less than that column. A finding below is
+    A fence ends where `review_findings_fences` reads it to end, not where
+    the stricter reading the declaration readers share does. A finding below is
     read as written rather than as the fence's content. Indented code reads as
     a fence with no fence lines, except that wrapping a declaration it leaves
     what it holds as written, having no closing line to end it.
 
     A fence holding no protocol line is a quote, so a blank line inside it ends
-    no block. Below a check's command or exit line, one holding protocol lines
-    is a quote too, that check's output, whatever else it holds: a failing
+    no block. Below a check's command or exit line, no unquoted protocol line
+    or wrapping fence line between, one holding protocol lines is a quote too,
+    taken for that check's output even past a finding, whatever else it holds: a failing
     test's output may quote the protocol, a fixture's nothing but. Anywhere
     else, one holding protocol lines beside other text is the findings quoting
     such output. Every protocol line a quote holds -- marker lines too -- is
-    hidden, starting, closing, and passing no check, and a quote holding no
-    text is hidden whole, so no empty fence is shown where it stood. Its step
-    lines and fence lines read apart all the same, so a check that is dropped
+    hidden, starting, closing, and passing no check, and a quote holding such
+    lines and no text is hidden whole, so no empty fence is shown where it
+    stood. Its step lines read apart all the same, so a check that is dropped
     can re-read the steps it quotes as checks of their own. A fence
     wraps a declaration instead right below a RUN line, only blank lines
     between, where it lists that block's steps; outside a check's output,
@@ -320,8 +262,8 @@ class _FenceReading:
     the text it holds. A wrapping fence's fence lines read as wrapping, so a
     declaration a reviewer fenced leaves no empty fence behind and no check
     failing inside one is quoted inside it, and its blank lines are content,
-    ending nothing before its closing line does. A fence opened and never
-    closed is read the same way, to the end.
+    ending nothing before its closing line does. A fence with no closing line
+    is read the same way, to where it ends.
     """
 
     kinds: str
@@ -380,12 +322,9 @@ class _FenceReading:
 
         Only blank lines may part a fence listing a block's steps from the RUN
         line above it: a finding between them ends a block with no closing
-        line, and below one the fence is the findings' own. A check's output
-        reaches past the text it holds to the fence, which can only make the
-        fence a quote, even one holding protocol lines alone: a failing test
-        may print a fixture that is nothing else, and the diagnostic below it
-        stays that check's. Where the check is dropped instead, the steps the
-        quote holds are re-read then (`_Check.failing`).
+        line, and below one the fence is the findings' own. A check's output is
+        taken to reach the fence past any text between: a failing test may
+        print a fixture that is protocol lines alone.
         """
         kinds = frozenset(held)
         if kinds.isdisjoint(_PROTOCOL_LETTERS):
@@ -403,9 +342,9 @@ class _FenceReading:
 class _Check:
     """One step of a declaration as a human reads it, however out of shape.
 
-    `command` is what follows its command line, or empty where it has none;
-    `statuses` what follows each of its exit lines, blank or not; `output` the
-    other lines below them, marker, wrapping fence, and quoted step lines
+    `command` is what its command line names, or empty where it has none;
+    `statuses` what each of its exit lines gives, blank or not; `output` its
+    other lines, marker, wrapping fence, and quoted step lines
     aside. `quoted` is its lines from the first step line a quote among them
     holds, and `quoted_kinds` how they read as a block's own steps.
     """
@@ -437,12 +376,12 @@ class _Check:
         )
 
     def failing(self) -> Iterator[_Check]:
-        """This check, unless it passed or wrote neither an exit status nor
+        """This check, unless it passed (one exit line, reading 0) or wrote
+        neither an exit status nor
         output -- a command inventory says nothing to act on. Then nothing of
         its own is left to show, and its output goes; but a fence in that
         output may list the block's next checks rather than quote this one's
-        output, so each step it quotes is read as a check, and one not shown
-        passing is shown."""
+        output, so each step it quotes is read as a check of its own."""
         said = any(self.statuses) or bool(self.output)
         if self.statuses == (_PASSED,) or not said:
             yield from self.failures(self.quoted, self.quoted_kinds)
@@ -450,10 +389,9 @@ class _Check:
         yield self
 
     def shown(self, entries: Sequence[_entries.FailureEntry]) -> str:
-        """The check as a developer needs it: the failures it records by name,
-        then its command and how it ended, over the output it quoted. The
-        findings' failure `entries` name those its output does not
-        (`review_findings_failures`)."""
+        """The check as a developer needs it: what leads it, given the findings'
+        failure `entries` (`review_findings_failures.lead`), then its command
+        and how it ended, over the output it quoted."""
         sentence = f"{self._subject()} {self._ending()}"
         lead = _failures.lead(self.command, self.output, entries)
         said = "\n".join((*lead, sentence))
@@ -463,7 +401,7 @@ class _Check:
         return f"{said}:\n\n{fence}\n{self.output}\n{fence}"
 
     def _subject(self) -> str:
-        """The command as a code span its own backticks cannot close."""
+        """The command as a code span (`review_findings_failures.span`), or `_NO_COMMAND` where the check names none."""
         return _failures.span(self.command) if self.command else _NO_COMMAND
 
     def _ending(self) -> str:

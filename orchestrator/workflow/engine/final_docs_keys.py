@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The wire keys the final-documentation completion adds, each spelled once.
 
-The completion (`docs_final_provenance`) is written and read by
-`final_docs_records`, and the base refresh reads its evidence member to hold a
-branch while the transaction it names is owed (`git/base_sync/frozen.py`).
-Both take the members' keys from here. The evidence member names a
+The evidence member of the completion (`docs_final_provenance`) names a
 verification transaction by the receipt and revision every evidence record
 is written under, so those two are spelled by `report_record_keys`, beside the
 evidence records' own. The keys are a current format (C-03).

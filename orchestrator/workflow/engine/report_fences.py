@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which lines of an agent's Markdown message a code fence may enclose.
 
-The developer report reader and the reviewer verification reader both ask, so
-that a marker line Markdown shows as code is never read as the outcome. The
-answer is reached without a Markdown parser, so a doubt reads as fenced: a
+Asked so that a marker line Markdown shows as code is not read as the outcome.
+The answer is reached without a Markdown parser, and errs towards fenced: a
 fence can open at the top level or behind the markers of the list items its line
 opens. Developer replies supply the Markdown boundaries for known top-level
 fences. A possible fence otherwise closes only at its opening column and stays
@@ -12,14 +11,19 @@ open to the end of the message past a line that may have ended its list item.
 A blockquote's fence needs no reading: every line inside one opens on `>`,
 and no marker line does.
 
+A line of an opening's shape is taken to open a fence even where Markdown reads
+it otherwise: as raw HTML, say, or, behind an ordered marker, as the paragraph
+above going on. The run read as closing that fence may then open one of
+Markdown's, whose lines read as unfenced here.
+
 `report_prose` asks the same question of a pull request's description, where a
 quoted fence IS code that matters, so the reading takes blockquote markers among
 the list markers on request. A fence still closes only behind the very markers
 it opened behind, so a quoted run inside an unquoted fence closes nothing.
 
 That reading errs towards code, which is the wrong way to err for a reader that
-must not take a tag quoted as code for a tag. `definite_fences` is the other
-end of the doubt: the closed fences that are fences however the text is read.
+must not take a tag quoted as code for a tag. `definite_fences` is for that
+one: closed fences alone, held to the checks it names.
 """
 from __future__ import annotations
 
@@ -29,8 +33,8 @@ from dataclasses import dataclass
 
 _LINE_RE = re.compile(r"^.*$", re.MULTILINE)
 
-# An ordered item can start after a GFM table even when
-# the display reader still sees paragraph text. Its indented fence could be a list fence.
+# An ordered item may start where the display reader still sees paragraph text,
+# and its indented fence could then be a list fence.
 _POSSIBLE_ITEM = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]|\r?$)")
 
 # What Markdown lets make up a blank line or trail a closing run: spaces, tabs,
@@ -40,7 +44,7 @@ _BLANK_CHARACTERS = " \t\r"
 
 # A line that opens a code fence as Markdown renders one, behind the markers of
 # any list items that line opens. A backtick run with another backtick after it
-# on the line is inline code, not a fence.
+# on the line opens no fence.
 _FENCE_OPENING_RE = re.compile(
     r"(?P<prefix>(?:[ \t]*(?:[-+*]|[0-9]{1,9}[.)])(?=[ \t]))*[ \t]*)"
     r"(?P<run>`{3,}(?!.*`)|~{3,}).*",
@@ -143,7 +147,7 @@ class PossibleFences:
 
 
 def _fenced_line_starts(text: str, *, quoted: bool = False) -> frozenset[int]:
-    """The offset of every line of `text` that may sit inside a code fence.
+    """The offset of every line of `text` that `PossibleFences` reads as one a code fence may enclose.
 
     A fence never closed runs to the end of the text. `quoted` reads the fences
     a blockquote holds as well, which a reader of marker lines has no use for.
@@ -165,15 +169,17 @@ def _fence_opened_by(line: str, *, quoted: bool = False) -> _OpenFence | None:
 
 
 def definite_fences(text: str) -> Iterator[tuple[int, int]]:
-    """Every closed fence of `text` that is a fence however the text is read.
+    """Closed fences of `text` that pass stricter checks than `PossibleFences` makes.
 
-    From its opening line to its closing one. Opened at the margin of its
+    Each from its opening line to its closing one. Opened at the margin of its
     markers, with no line since the last blank one opening on `<` -- an HTML
-    block runs to the next blank line, and a fence inside one is text -- and
+    block may run to the next blank line, and a fence inside one is text; what
+    runs past it, a comment or a `<pre>`, is `report_html_literals`'s to hide -- and
     closed where Markdown closes it, not merely where this owner's stricter
     reading does: a bare run Markdown would have closed on sooner, or a blank
     line that ended the blockquote the fence sat in, leaves what follows
-    outside the fence, so such a fence is not offered at all.
+    outside the fence, so such a fence is not offered at all. An ordered marker
+    is taken as the module docstring says, so a fence behind one may be none of Markdown's.
     """
     reading = _DefiniteReading()
     for line in _LINE_RE.finditer(text):
@@ -183,7 +189,7 @@ def definite_fences(text: str) -> Iterator[tuple[int, int]]:
 
 
 class _DefiniteReading:
-    """The fence a line-by-line reading stands in, and whether it is certain."""
+    """The fence a line-by-line reading stands in, and whether it still passes `definite_fences`'s checks."""
 
     def __init__(self) -> None:
         self._fence: _OpenFence | None = None

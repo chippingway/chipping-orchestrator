@@ -419,9 +419,9 @@ On a completed run's message, `_parse_report_outcome`
 answers `NO_MARKER` for a reply that never used the contract — a
 question, a disagreement, an `ACK:`, no-change prose — and `MALFORMED` for one that reached for it and missed: an
 unclosed or empty block, text after the outcome, a location or revision out of shape, a stray or second marker line,
-an `ACK:` beside it, or a marker line that may render as code. That last reading is made without a Markdown parser, so
-a doubt reads as code: a marker line four columns in or behind a tab, or on a line a code fence may enclose, whether
-that fence opened at the top level or in a list item (`workflow/engine/report_fences.py`). A reply nothing is
+an `ACK:` beside it, or a marker line that may render as code. That last reading is made without a Markdown parser, and
+errs towards code: a marker line four columns in or behind a tab, or on a line `workflow/engine/report_fences.py` finds
+a code fence may enclose, whether that fence opened at the top level or in a list item. A reply nothing is
 withheld from is read by `workflow/engine/report_markers.py`, where a possible fence closes only at its opening
 column. In a reply a snapshot is withheld from, top-level fences can close at a different indentation from their
 opener, and when an indented opener might belong to a list item, the reader still requires a closing run at the
@@ -458,7 +458,8 @@ reads one out of the run the disposition is publishing and records it before the
 `report_binding.py` binds it to the pull request the code reaches and publishes it there
 ([`_handle_implementing`](../state-machine/delivery-stages.md#_handle_implementing-label-workflowimplementing)).
 There a no-commit reply ending on a report outcome publishes the commits already on the branch where the issue still
-owes a report it could not deliver, and is read as any other no-commit reply everywhere else.
+owes a report it could not deliver, as does an `/orchestrator continue` retry's `REPORT: READY` over the commit of the
+failed run it retries, and is read as any other no-commit reply everywhere else.
 
 The **requirements-drift resume on an open pull request** acts on one too, on `workflow:validating`, `in_review` and
 `workflow:resolving_conflict`
@@ -617,10 +618,10 @@ carries one report from the run that wrote it across a process that dies mid-way
 since a transaction recovered from a text nobody kept would have to ask an agent to write it again, and a second run is
 not the same report. The publication that records one also tries to complete it on the tick it pushes; where that
 did not happen, [the developer-report transaction][report-transaction] finishes a `developer_report_pending`
-transaction ahead of every handler. Whichever of the two makes it, the settlement is one write: the report the pull
-request now carries, the receipt saying THIS transaction finished, the readers the run consumed, the round and
-bookmarks its route closes, and the debt the record left. The receipt also records the workflow label the issue was
-carrying as that write landed, read off an issue fetched again rather than off the copy the run began under.
+transaction ahead of every handler. Whichever of the two makes it, the settlement is one write: the report recorded
+as current, the receipt saying THIS transaction finished, the readers the run consumed, the round and
+bookmarks its route closes, and the debt the record left. The receipt also records the issue's workflow label, read
+ahead of that write off an issue fetched again rather than off the copy the run began under.
 Both publish through the developer-report comment owners
 (`github/developer_reports.py`, `github/pull_request_reports.py`, and `workflow/engine/report_publishing.py`'s
 `_publish_developer_report`). The reconciliation never reads an agent's message: what it acts on is the record a stage
@@ -644,7 +645,7 @@ division of labour between the developer and the orchestrator never changes.
   publishes or re-reads it, recovers it after an interruption, and hands it to the next reviewer. A human may publish
   or edit a report on the pull request themselves, and the developer's part is then to read it and verify it.
 - **What identifies a report.** A report is recorded with a *receipt* naming its publication transaction
-  (`issue-<n>-report-<revision>`), a *report revision* minted one past every report the issue has recorded, and the
+  (`issue-<n>-report-<revision>`), a *report revision* minted one past every recorded report that reads, and the
   *requirements revision* the run's handoff carried; a fresh retry handed an edited issue keeps that stamp (see the
   reviewer verification contract). The *source commit* it describes joins them when the
   delivery is bound to the publication carrying the code. The *content revision* — the SHA-256 of the report's exact
@@ -652,14 +653,15 @@ division of labour between the developer and the orchestrator never changes.
   digest is written into the published comment's header, and the settled `developer_report_current` records it
   beside the exact location; a `REPORT: VERIFIED` outcome carries the location and the content revision it asserts
   from the start. One developer result is one revision, so several reports can stand on one commit, while a retry
-  under the same receipt finds what an earlier attempt landed instead of posting again. The requirements revision is
+  under the same receipt looks for what an earlier attempt landed before it posts. The requirements revision is
   the handoff's and never the one current when publication finally lands, so a delayed report is not
   stamped as answering an edit it never saw.
 - **Where it lives.** A published report is a comment of its own on the pull request, rendered under a header naming
   that identity and ending on the orchestrator's comment marker; the pull-request description is never rewritten to
-  carry one. Its comment id joins `orchestrator_comment_ids` — including a post whose response was lost, once the
-  retry finds it — so no feedback reader takes it for a human's, while a human commenting from the same account
-  is still read. A verified report may sit in the description or in any comment on the pull request.
+  carry one. Its comment id is offered to `orchestrator_comment_ids`, which keeps the newest — including a post whose
+  response was lost, once the retry finds it — so that no feedback reader takes a listed one for a human's, while a
+  human commenting from the same account is still read. A verified report may sit in the description or in any
+  comment on the pull request.
   `developer_report_current` records the exact location either one settled at, and every later reader re-reads it
   there.
 - **Ready versus verified.** `REPORT: READY` hands the orchestrator a report to publish. `REPORT: VERIFIED` names one
@@ -862,8 +864,9 @@ the transaction its commands were minted as, is acted on not at all and parks un
 The feedback a change request is persisted with, posted as on the pull request, and handed to its developer's fix prompt
 is one text: the reviewer's findings as `workflow/engine/review_findings.py` shows them, formatted only once the
 declaration has been read off the run's own message, which nothing rewrites. Every `VERIFICATION:` marker, `COMMAND:`
-and `EXIT:` line, and the output of each check shown to pass is set aside; a check not shown passing stays as a sentence
-naming its command and how it ended, over the output the reviewer quoted, which is the diagnostic the developer acts on.
+and `EXIT:` line, the output of each check shown to pass, and a check quoting neither an exit status nor output are set
+aside; any other check stays as a sentence naming its command and how it ended, over the output the reviewer quoted,
+which is the diagnostic the developer acts on.
 The failure entries the reviewer writes beside the declaration are findings, shown as written, snippets included, save
 what an entry leaves out (`workflow/engine/review_findings_entries.py`): a `Failure:` line naming nothing, and an error
 or a reproduction no label of the entry gives, are said where the entry stands — in place on a blank label, otherwise on
@@ -881,39 +884,47 @@ standing there is shown with what it leaves out said too.
 Each check shown leads with what failed (`workflow/engine/review_findings_failures.py`), in the entries' own labels, its
 command and exit status following as supporting details. Its output is read without the colors a terminal shows it in,
 as `--color=yes` prints them, and quoted with them. Every failure pytest's short summary reports there leads, however
-many, with the error its summary line gives: a test by its exact node ID, parameters included, and a subtest pytest
+many, with the error its summary line gives: a test by its node ID, parameters included, and a subtest pytest
 reports as `SUBFAILED` by its test's node ID and pytest's description of it. A parameter may hold the dash that parts an
 ID from its message, so the ID is the one a section of the line's run showing that message's exception names — the first
 no line took yet, in pytest's order, so tests whose IDs overlap each keep their own — else one pytest titled a section
-of that run by, or an entry names whole; otherwise it ends where a message of pytest's shape may first begin, so the
-message is never cut short, and an `Unavailable:` line says where the ID ends is uncertain when a later split could end
-it too. A path pytest could not collect leads as that collection, never under a test ID nobody reported, and an `ERROR`
-node ID as the setup or teardown whose section raised its error, as a collection where its run says pytest failed
+of that run by, or an entry names whole; otherwise it ends past the first file's name repeated after a `::` with a dash
+or the line's end behind it, as a text file's doctest is named, even where that stands in a message, which the ID then
+takes in up to there; and with no such name, where a message of pytest's shape may first begin, an `Unavailable:`
+line saying where the ID ends is uncertain when a later split could end it too.
+A path pytest could not collect leads as that collection, never under a test ID nobody reported, and an `ERROR`
+node ID as the setup or teardown whose section its line takes, as a collection where its run says pytest failed
 collecting it or its path or was interrupted collecting, or else as an error in its collection, setup, or teardown;
 words of a check's own `ERROR` line naming no Python file are no collection unless pytest says so. A collection, setup,
 or teardown a section says failed, a test's own section no summary line took — as with `-rN`, or `-rE`, which leaves
 failures out — save one a summary line reporting a test that took no section pairs with, as a doctest's does, and a
 conftest or a plugin pytest could not load before running any test lead by that section, saying no summary line gives a
 test ID; a run pytest refused before running any test — a path it could not find, an argument it could not read — leads
-as the check's run itself, with the error pytest printed, unless an entry gives that line as its error: a probe may
-print `ERROR:` and a message too, and the entry's scenario name leads it. Where a summary line carries no error — pytest
+as the check's run itself, with the error pytest printed, unless an entry's error matches that line by the rule below:
+a probe may print `ERROR:` and a message too, so that line then leads nothing. Where a summary line carries no error —
+pytest
 drops it from a line too long for the terminal — the exception the section pytest printed for that failure shows gives
 one, each section going to one summary line of its own run, else the error of the entry naming the failure, else a line
 saying the summary gave none. pytest's output is read as `workflow/engine/review_findings_pytest.py` and the run
-structure under it, `review_findings_pytest_runs.py` and `review_findings_pytest_regions.py`, read it, so nothing pytest
-captured from a test, or reported under a heading for what did not fail, is read as a failure of its own, and each of
-several runs in one check's output leads with its own failures. Otherwise the check leads with each entry
-whose error its output shows whole — ending a line of it, no word running on into its start, so an error opening
-another's, `stale` beside `stale report`, backs no run showing only the longer — matched by that error, never by the
-command, so two runs of `.venv/bin/python -` each lead with their own scenario and are never merged — or with a line
-saying no test ID or scenario name was recorded for it. Whatever is missing stays visible as such: a check that quoted
-no output says no error was recorded, and one whose command reads its code from stdin — a `-` argument, split as a shell
-splits it, after no program given inline (`-c`, `-e`), by module (`-m`), or as a script; whatever names its failures —
-says, of each entry its output backs that gives no snippet as a code block holding code below its `Reproduce:` line,
-that none was recorded for it, whatever the entry names as its command, one entry's snippet being no other's, and, where
-no entry backs it, that none was recorded. A lead by entries names every entry its output backs. No lead line opens on a
-declaration keyword, and what a lead says is read from the text
-alone: the evidence, statuses, and provenance stay those the declaration recorded.
+structure under it, `review_findings_pytest_runs.py` and `review_findings_pytest_regions.py`, read it: what pytest
+captured from a test, or reported under a heading for what did not fail, leads as no failure of its own, except below
+a line there that a test printed and that reads by its shape as pytest's own ending it, as a section title as wide as
+pytest's last heading does below a rule titling captured output. Each of
+several runs in one check's output leads with its own failures. Otherwise the check leads with each distinct name given
+by the entries whose error its output shows whole — ending a line of it, no word running on into its start, so an error
+opening another's, `stale` beside `stale report`, backs no run showing only the longer — matched by that error alone,
+never by the command or by which scenario printed it, so two runs of `.venv/bin/python -` each lead with the names their
+own output matches, the same names where both match the same entries — or with a line
+saying no test ID or scenario name was recorded for it. What is found missing is said as such: a check that quoted
+no output says no error was recorded, and one whose command is taken to read its code from stdin — by the guess
+`review_findings_failures._reads_stdin` makes from the command's words, whatever names its
+failures — says, of each entry its output backs that gives no snippet as a code block holding code below its
+`Reproduce:` line, that none was recorded for it, whatever the entry names as its command, one entry's snippet being no
+other's, and, where no entry backs it, that none was recorded. A lead by entries gives each distinct name one
+`Failure:` line and an entry naming nothing none; where no entry its output backs gives a name, the line saying no test
+ID or scenario name was recorded stands instead. No lead line opens on a declaration
+keyword, and what a lead says is read from the text alone: the evidence, statuses, and
+provenance stay those the declaration recorded.
 
 Findings that are a declaration and nothing else read as a sentence saying the reviewer stated none, never as the raw
 message they sit in. The transaction keeps every command, exit status, and output exactly, and the formatting decides
