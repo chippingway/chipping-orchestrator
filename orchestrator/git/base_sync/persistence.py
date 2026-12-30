@@ -2,43 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Persist the parks an auto-rebase attempt ends in, and the rollback behind them.
 
-Every refresh-time failure parks for a human the same way
-(`_park_auto_rebase_failure`), and every road that has to put the checkout
-back onto the anchor before it parks goes through one tail
-(`_reset_clear_and_park`), which drops the attempt and the records the reset
-abandoned only where the reset itself landed -- staging first whatever a
-recovery context says it owes over that reset
-(`_AutoRebaseRecoveryContext.settles_over_a_reset`), so it rides the same
-write; the workflow's recovery hands one on every road. The notice that park
-posts says what the reset and the clean behind it came to, and the drop as what
-the park's own write makes durable (`_reset_outcome`), so a caller describes
-only why it parks. A recovery park
-that keeps the attempt instead -- that tail behind a reset that did not land,
-and the parks that never reset -- asks the recovery context first whether it
-may go on (`_proves_before_the_park`), so a transaction the workflow captured
-for the landed head is proved again before the record a human's reply brings
-back is left standing.
-
-Every park's record lands as the attempt's checkpoint
-(`checkpoints._lands_the_checkpoint`). The recovery runs under the issue's writer
-claim, taken before the issue and its pinned comment are read and held until
-the route ends (`workflow/engine/base_refresh.py`, and the dispatcher's anchor
-hold under its dispatch claim), so no other orchestrator writer moves the
-comment between the tick's reading and the park, and the tick's own earlier
-writes are checkpoints that reading moves on with. The record is decided on the
-attempt and its evidence as that reading spells them: one refused, one whose
-answer was lost, and one over an attempt or evidence record that moved without
-this road all leave the comment as it stands, logged, for the next tick to read.
-The tail's hard reset is decided on the same records and moves the checkout
-ahead of every write, so it is made only once the comment, read afresh, still
-spells them as the tick last confirmed them
-(`checkpoints._still_owns_the_attempt`) and the checkout, proven again behind
-that reading, is still the issue's own (`checkout_proof._still_its_checkout`):
-nothing is reset, cleaned, or parked where either does not hold. The clean
-behind a landed reset asks the checkout again, and a refusal there cleans and
-parks nothing.
-The finish of a rewrite that landed is the workflow's
-(`workflow/engine/rewrite_finish.py`), whichever road reached it.
+What a rollback drops, and why the drop follows a reset that landed rather than
+the intent, is in `docs/state-machine.md#pinned-state` ("Pinned state"), with
+what a recovery park that keeps the attempt asks first. The notice of a park
+behind a reset says what that reset came to (`_reset_outcome`), so a caller
+words only why it parks.
 """
 from __future__ import annotations
 
@@ -94,27 +62,19 @@ def _park_auto_rebase_failure(
 ) -> None:
     """Park an issue awaiting human for an auto-rebase failure.
 
-    Wraps `_park_awaiting_human` so every refresh-time failure mode
-    parks identically: `awaiting_human=True`, the HITL message lands
-    on the issue thread (NOT the PR -- the resume-on-human-reply
-    scan reads from the issue), `last_action_comment_id` is ratcheted
-    forward by `_park_awaiting_human`, and `reason` is kept as the
-    durable `park_reason`.
-    The record is landed here so the caller can return immediately, as the
-    attempt's checkpoint (`checkpoints._lands_the_checkpoint`): over the reading
-    the tick last confirmed, with everything the tick staged for the park
-    riding it, and decided on the attempt and its evidence as that reading
-    spells them. One that moved without this road, a write refused, and an
-    answer lost are logged with nothing put back over the comment, and the
-    next tick reads whether the park stands.
+    The HITL message lands on the issue thread (NOT the PR -- the
+    resume-on-human-reply scan reads from the issue), and `reason` is staged as
+    the `park_reason`, durable only once the record lands.
+
+    The record lands as the attempt's checkpoint
+    (`checkpoints._lands_the_checkpoint`), with everything the tick staged for the
+    park riding it. One refused or never confirmed leaves the notice posted and
+    nothing put back over the comment.
 
     `reason` must be one of `_AUTO_REBASE_PARK_REASONS` -- the refresh
     recovery branch keys off the same set to decide whether a new
     human comment on this issue is the "retry now" signal.
     """
-    # Lazy import: the guard owner sits in the workflow layer above this
-    # package, and that layer imports this package at module load time, so
-    # binding it here at module load would be circular.
     from orchestrator.workflow.engine import guards as _guards
     assert reason in _AUTO_REBASE_PARK_REASONS, (
         f"_park_auto_rebase_failure called with reason={reason!r}, "
@@ -132,81 +92,24 @@ def _reset_clear_and_park(
     reason: str,
     clean: bool = False,
 ) -> None:
-    """Restore the worktree to `reset_sha`, drop the recovery anchor, and park.
+    """Hard-reset the worktree to `reset_sha` and park, dropping the attempt where the reset landed.
 
-    The shared tail of every auto-rebase park path: a rebase / push /
-    recovery step could not safely finalize, so HEAD is hard-reset back
-    to a known SHA (the pre-rebase anchor = the last-known remote PR
-    head) so the same-tick stage handler dispatch never reads a local
-    HEAD the PR may not carry, the crash-recovery anchor is cleared (the
-    reset put HEAD back at it, so a follow-up tick would only hit the
-    "HEAD == anchor" no-op case), and the issue is parked awaiting human.
-    `clean=True` also runs `git clean -fd` after the reset to discard the
-    untracked leftovers a dirty rebase produced (recoverable via
-    `git reflog`).
+    `reset_sha` is the pre-rebase head, the one the push is leased against, so a reset
+    that landed leaves no local rewrite the PR may not carry. `clean=True` also runs
+    `git clean -fd` behind the reset, landed or not, over the untracked leftovers of a
+    dirty rebase.
 
-    A failed reset / clean is logged but does not abort the park: the
-    `awaiting_human` flag is what short-circuits the same-tick handlers,
-    and it still lands even if the worktree is left on an unexpected SHA
-    for the operator to inspect. The park's notice is the caller's
-    `message` -- why it parks -- followed by what actually happened
-    (`_reset_outcome`): the reset and the drop behind it, or a reset that
-    did not land and the attempt kept, never a reset that did not happen.
+    A failed reset / clean is logged but does not itself abort the park: the
+    `awaiting_human` flag is what short-circuits the same-tick handlers. Behind
+    a failed reset the attempt is kept, and a recovery is asked first whether
+    it may park over it (`_proves_before_the_park`).
 
-    What the park DROPS is held to that reset landing, and every record it
-    would drop is held to it alike. The size gate measures a rebased head
-    before it is pushed and, at or under the ceiling, records it as a commit
-    still owed a publication -- and a reset that landed puts the branch back
-    on the pre-rebase SHA, so that commit is not on this branch any more and
-    only the reflog still has it. Left standing there, it is a debt nothing
-    can pay and everything trips over: the pre-tick base refresh freezes this
-    branch out of the sync for as long as the issue lives, and the
-    reconciliation ahead of every handler stops the tick for a publication
-    that is never coming. An approval whose commit was abandoned is
-    superseded, which has always been one of the three things that drops one
-    -- so the owner doing the abandoning is the one that drops it. The whole
-    attempt goes with it for the same reason: the reset put HEAD back on the
-    anchor, so a follow-up tick would find the branch exactly where the
-    attempt started and have nothing to recover.
-
-    A reset that FAILED abandoned nothing, and what the comment carries is the
-    only account of where the checkout may be standing: the anchor the branch
-    would go back to, the replay the attempt recorded making and the
-    publication it made it for, the approved commit, the head its push is
-    pinned to, and the route bookkeeping that push closes. Dropped there, the
-    next tick has no anchor to bring the recovery back with and no id to ask
-    for the candidate by -- it measures whatever the worktree turns out to be,
-    while the permission the reset could not undo is left with nothing naming
-    the attempt it belongs to. So nothing is dropped: the reset is proved
-    first, and every record follows it rather than the intent.
-
-    The permission a transfer granted goes in the same write and for the same
-    reason: a rebase of a commit an authorized settlement accepted may be licensed to
-    carry that verdict over, and the reset puts the branch back onto the
-    commit the exemption never left. The exemption itself needs no repair --
-    the grant moved nothing -- so what is left over is a claim about a push
-    that will never happen, for an object no branch has any more. Only an
-    outstanding record this build can read back whole is dropped, which is the
-    rollback's own rule wherever a rewrite is undone.
-
-    A recovery's attempt may also stand guard over a record the workflow made
-    about the head the reset takes the checkout off -- a verification
-    transaction a finish captured for a landed head -- so the recovery is
-    asked to settle it on the same state first (`_releases_over_the_reset`):
-    it rides this one write with the attempt's drop, or neither lands.
-
-    The reset is decided on the attempt -- its anchor is what the checkout
-    goes back to -- and it moves the checkout ahead of every write behind it,
-    so the comment is asked first whether it still spells the attempt and its
-    evidence as the tick last confirmed them (`_resets`). One that does not
-    has nothing reset, cleaned, or parked: the tail goes no further, and the
-    record stands as the comment carries it for the next tick to read. The
-    clean deletes whatever untracked files the tree holds, so the checkout is
-    proven the issue's own once more between the reset and it
-    (`checkout_proof._still_its_checkout`): one switched while the reset ran
-    is neither cleaned nor parked, and the attempt stands for the recovery
-    that finds the checkout restored, whose reset to the same anchor moves
-    nothing.
+    Where `_resets` refuses, nothing is reset, cleaned, or parked. A clean
+    deletes untracked files, so with `clean=True` the checkout is proven the
+    issue's own once more between the reset and it
+    (`checkout_proof._still_its_checkout`): one no longer proven so is neither
+    cleaned nor parked, and the attempt stands. Without a clean, nothing asks
+    behind the reset whether the checkout was switched while it ran.
     """
     reset = _resets(context, reset_sha)
     if reset is None:
@@ -239,15 +142,7 @@ def _reset_clear_and_park(
 
 
 def _reset_outcome(reset_sha: str, reset: subprocess.CompletedProcess, cleaned: bool | None) -> str:
-    """What the park's notice says the reset to `reset_sha` came to, beside the clean behind it where one ran.
-
-    `reset` is what git answered the reset: what it printed on a reset that
-    did not land is quoted. A reset that landed is the attempt dropped with what it
-    abandoned -- by the park's own write, which the notice goes out ahead of,
-    so the notice says that write drops them rather than that they are gone;
-    one that did not land is the attempt kept whole, since records follow the
-    reset rather than the intent, and a write that fails keeps it as well.
-    """
+    """What the park's notice says the reset to `reset_sha` came to, beside the clean behind it where one ran."""
     restored = reset.returncode == 0
     said = "" if cleaned is None else _CLEANED[restored, cleaned]
     short = reset_sha[:8]
@@ -258,16 +153,12 @@ def _reset_outcome(reset_sha: str, reset: subprocess.CompletedProcess, cleaned: 
 
 
 def _proves_before_the_park(context: _AutoRebaseContext | _AutoRebaseRecoveryContext) -> bool:
-    """Whether a recovery park that keeps the attempt may go on, once the workflow proved what it captured.
+    """Whether a recovery park that keeps the attempt may go on, once the workflow answered for what a finish captured.
 
-    Every such park leaves the whole record standing for a human's reply to
-    bring the recovery back to, and a verification transaction the workflow
-    captured for the landed head stands with it. So the workflow proves it
-    again first (`_AutoRebaseRecoveryContext.proves_before_a_park`), and
-    abandons it where anything it rests on moved, before the park and not
-    behind the reply, by which time what moved may be back. False is a
-    movement it read and could not record: nothing is parked, the anchor still
-    holds every handler, and the next tick's recovery asks again. A refresh's
+    Asked before the park and not behind the reply, by which time what moved may be
+    back. True is no proof where the checkout is gone: what was captured is then
+    abandoned on `context.state`, for the park's own write to land.
+    False parks nothing, and the next tick's recovery asks again. A refresh's
     own context, ahead of any recovery, has captured nothing to prove.
     """
     proves = context.proves_before_a_park if isinstance(context, _AutoRebaseRecoveryContext) else None
@@ -284,28 +175,18 @@ def _proves_before_the_park(context: _AutoRebaseContext | _AutoRebaseRecoveryCon
 def _releases_over_the_reset(context: _AutoRebaseContext | _AutoRebaseRecoveryContext, reset_sha: str) -> None:
     """Drop the attempt a landed reset abandoned, and what the reset took the branch off.
 
-    A recovery's attempt can carry a record the workflow made about the head
-    the reset just took the checkout off -- a verification transaction a
-    finish captured for it, which the attempt is the only thing keeping
-    anyone from settling. The recovery's answer to it is staged first on the
-    state the park writes (`_AutoRebaseRecoveryContext.settles_over_a_reset`),
-    so it lands in the park's one write beside the attempt's release, or
-    neither does, and a dropped attempt never leaves it behind.
+    What a recovery owes over the reset is staged first
+    (`_AutoRebaseRecoveryContext.settles_over_a_reset`), so it lands in the park's
+    one write beside the attempt's release, or neither does.
 
-    The drop of what the reset took the branch off is staged, not written, so
-    the park's own write makes it durable: the approval and a transfer's
-    permission both name a commit only the reflog still has once the branch is
-    back on the pre-rebase anchor -- a push owed for it, and what that push
-    may carry a human's verdict over -- and neither has anything left to be
-    paid by.
+    An approval naming anything but `reset_sha`, and the permission
+    `late_transfer._abandoned_authorization` takes, are for a commit the branch no
+    longer stands on, so no push is left to pay either.
     """
     settles = context.settles_over_a_reset if isinstance(context, _AutoRebaseRecoveryContext) else None
     if settles is not None:
         settles()
     attempts._clears_the_attempt(context.state)
-    # Lazily bound for the reason the guard owner is: the size gate sits in
-    # the workflow layer above this package, and binding it at module load
-    # would make every git-side import pay for the stage tree.
     from orchestrator.workflow.stages.implementing import (
         late_approval_reading as _late_approval_reading,
         late_approval_state as _late_approval_state,

@@ -2,11 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """How many commits one revision range holds.
 
-It is read under the hardened envelope
-(`docs/architecture.md#hardened-local-git-gitcommands_git_hardened`), which is
-what keeps the number about the commits the range names: a replacement ref or
-a graft planted in the clone would otherwise add commits to the walk or cut
-them out of it.
+It is read under the hardened envelope; why a count needs that is in
+`docs/architecture.md#hardened-local-git-gitcommands_git_hardened`.
 """
 from __future__ import annotations
 
@@ -21,7 +18,7 @@ def _commit_count(
     """How many commits `commit_range` holds in `checkout`, or None where git gave no number.
 
     A walk that exits non-zero and output that is not a number are both None,
-    so neither reads as a range of no commits. Empty output is zero. What an
+    so neither reads as a range of no commits. Blank output is zero. What an
     unread count means is the caller's to decide, and `raises_malformed` is for
     one that has to tell the two apart: output that is not a number raises
     `ValueError` there, and a walk that exits non-zero is still None.

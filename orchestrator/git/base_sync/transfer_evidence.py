@@ -3,8 +3,8 @@
 """Reconstruct a clean rebase's contribution and declared publication evidence.
 
 A frozen base and whole semantic identity name both ends of the rewrite.
-Recovery requires its pending record to vouch for the actual checkout
-before asking the size gate to grant a fresh transfer.
+Nothing is decided here: what a permit is granted on is in
+`docs/state-machine.md#pinned-state` ("Exemption identity and rotation").
 """
 from __future__ import annotations
 
@@ -24,62 +24,26 @@ def _rewritten_by_the_rebase(
     after_sha: str,
     publication: _PendingRewrite | None = None,
 ):
-    """What this rebase replaced, as the evidence a transfer is granted on.
+    """What this rebase replaced, as the evidence a transfer is granted on, or None.
 
-    Assembled here because this is the one place both halves of the claim are
-    in hand at once. The pair the contribution came FROM is the one the
-    adjudication already recorded -- the commit a human ruled on and the base
-    it was measured over -- and it is the only pair a verdict may be moved off
-    and the only one a later reader re-derives the equality from. The pair it
-    went TO is this rebase's own: the head the replay left, which moves with
-    the next commit, and the base the branch now sits over, which is what the
-    remote says its base branch is at.
+    The pair the contribution came FROM is the one the exemption's semantic identity
+    names, and the pair it went TO is the head the replay left and the base the
+    remote says its branch is at. None where either cannot be shown: a comment with
+    no whole semantic identity, or a base the remote would not name or this host
+    does not hold even after a fetch.
 
-    Nothing is decided here. Whether the two pairs are one contribution is the
-    gate's question, asked over fingerprints taken from the objects
-    themselves, and every other term this hands over is re-asked there against
-    the publication the gate froze for itself.
+    Why the base is what the REMOTE says rather than the local ref the rebase
+    named is in
+    `docs/security.md#what-a-trusted-pinned-record-still-cannot-license`.
 
-    The base is frozen from what the REMOTE says the branch is at rather than
-    read off the local ref the rebase named, and that is the whole of what
-    keeps the pair honest. `refs/remotes/<remote>/<base>` lives in the object
-    store the issue's agent writes to and any worktree sharing it can repoint
-    -- after this tick's fetch, at that. A replay onto a ref carrying work the
-    remote does not have fingerprints as the little that sits on top of it,
-    while the pull request against the real base carries that work and this
-    change together, and the permit would wave the pair through unmeasured.
-    Read from the remote, the forged base is simply a different contribution
-    and the ordinary cumulative gate measures it -- which costs one
-    authenticated read on the rare tick an exempt issue is rebased.
-
-    Empty where either half cannot be shown, and that is a claim withheld
-    rather than a refusal reported. A comment with no semantic record -- an
-    issue that never earned an exemption, or a settlement whose fingerprint
-    could not be taken -- has no accepted pair to name, and a base the remote
-    would not name, or one this host does not hold even after a fetch, is no
-    commit to read a contribution over. In both the rebase goes to the
-    ordinary cumulative gate and is measured like any other candidate.
-
-    The PUBLICATION is the caller's where it hands one in, and that is the
-    difference between the tick that makes the rewrite and the tick that comes
-    back to it. The publisher is making the rewrite now, so the pull request
-    and the stage it is entered on are the ones it is looking at. A recovery
-    is not: taking them from the issue as it reads on the tick AFTER a crash
-    would compare today with today, and a relabel or a repoint made while the
-    process was down would pass as the terms the dead tick made its rewrite
-    under -- which is exactly what the permit's publication checks exist to
-    catch.
+    `publication` is the terms a recovery's attempt recorded, since the issue may
+    have been relabelled or repointed after the crash. None takes the context's own.
 
     The pre-rebase anchor goes down as the LEASE rather than as the commit
-    that was replaced, and the two are deliberately kept apart. It is the head
-    the pull request is standing on and the head the force-push behind this is
-    pinned to; that it is also the commit the exemption names is what the
-    equality of the two contributions proves, and not something this owner may
-    assert by spelling one field from the other.
+    the contribution came from, and the two are deliberately kept apart. It is the
+    head the force-push behind this is pinned to, and not always the commit the
+    exemption names (`late_transfer._put_back`).
     """
-    # Lazy import: the exemption record and the rewrite vocabulary sit in the
-    # workflow layer above this package, so binding them at module load would
-    # make every git-side import pay for the stage tree they pull in.
     from orchestrator.workflow.late_split import (
         exemption_reading as _exemption_reading,
         rewrite_values as _rewrite_values,
@@ -112,40 +76,15 @@ def _reconstructed(
     local_head: str,
     carried: _transfer_values._Handoff,
 ):
-    """The evidence a recovery hands the gate where the grant never landed.
+    """The evidence a recovery asks the permit over where the grant never landed, or None.
 
-    The one window the record cannot answer for itself. An interrupted tick
-    rebased and died before the write that would have said what the replay
-    replaced, so the reissued push reaches the gate with nothing on the
-    comment naming a rewrite -- and the ordinary cumulative gate measures a
-    change a human already ruled on past the same ceiling, with a pull request
-    open over the work.
+    Assembled over the pull request and stage the interrupted tick recorded.
 
-    Assembled from exactly the readings the interrupted tick would have taken:
-    the pair the adjudication recorded, the head the checkout is standing on,
-    the base the REMOTE names, the pinned anchor as the lease, and the pull
-    request and stage that tick recorded making its rewrite against. Those
-    last two are the dead tick's own rather than this one's, and they have to
-    be: the permit checks them against the publication it freezes for itself,
-    so terms taken from the issue as it reads now would compare today with
-    today and adopt a relabel or a repoint made while the process was down.
+    Nothing at all is assembled where `_vouches_for_the_checkout` refuses the
+    record: evidence made up to fill that gap is the one thing this owner may
+    not offer the permit.
 
-    Nothing at all is assembled where the record names some OTHER commit, or
-    where the terms it was made under cannot be read back: evidence made up to
-    fill either gap is the one thing this owner may not offer the permit, and
-    a publication taken from the issue as it reads on the tick after a crash
-    is exactly that.
-
-    A record carrying the terms and no head is assembled for, and it is the
-    one place the head in hand is not the record's own claim. That is the
-    window between git returning and the write that names what it produced:
-    the terms went down with the anchor, so which publication the attempt was
-    for is known, and the head is offered to the permit to be proved by what
-    it contributes against the pair a human ruled on. The permit refusing is
-    what that road is held by -- nothing here asserts the checkout is the
-    replay, it hands over the claim for checking.
-
-    None for every other handoff, each for its own reason: a permission still
+    None for every handoff but `UNRECORDED`, each for its own reason: one still
     outstanding IS the evidence and is re-asked over the terms the grant was
     taken on, a spent one describes a transfer that is over, one nobody can
     vouch for may not be replaced by a claim this owner made up, and an issue
@@ -174,15 +113,12 @@ def _vouches_for_the_checkout(
 ) -> bool:
     """Whether this record may be the terms the head in hand is decided on.
 
-    Two records may, and they are the two ends of one write. A record naming
-    this exact commit is the ordinary one: the attempt got past `git rebase`
-    and said what it produced. A record carrying the terms and no head at all
-    is the window before that write, where nothing on the comment names any
-    commit -- and the terms are still the dead tick's own, which is the whole
-    of what the permit needs them for.
+    A record naming this exact commit may, and so may one carrying the terms and no
+    head: the head in hand is then offered to the permit to be proved by what it
+    contributes, and nothing here asserts the checkout is the replay.
 
-    Nothing else does. A record naming another commit says out loud that this
-    checkout is not its work, and one whose terms cannot be read cannot say
+    Nothing else may: a record naming another commit disowns the checkout
+    (`models._PendingRewrite.names`), and one whose terms cannot be read cannot say
     which publication anything was for.
     """
     if recorded.sha:

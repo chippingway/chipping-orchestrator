@@ -2,10 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Combine local and remote artifact inventories into maintenance candidates.
 
-remote_inventory reports published branches and unreachable repositories;
-candidate_layout records whether anything local is left. This owner merges
-evidence per issue, keeps only each issue's current-layout branch, and orders
-the candidates deterministically.
+What a pass looks for is in `docs/configuration.md#cadence-and-budgets` ("What it
+looks for").
 """
 from __future__ import annotations
 
@@ -33,10 +31,6 @@ def _widened(
     than concatenated: one name cannot arrive twice because it is on both
     hosts, and a name the current layout does not produce cannot enter through
     this door either.
-
-    The layout is decided here because this is the last place both halves are
-    still apart. Afterwards the branches are one list by design, and nothing
-    downstream could say which of them the clone was actually holding.
     """
     held = frozenset(artifacts.branches) | frozenset(published)
     branch = _naming._branch_name(artifacts.spec, artifacts.issue_number)
@@ -66,8 +60,7 @@ def _candidate_keys(
 
     Sorted by slug and then issue number, so a candidate found only on the
     remote lands where the same issue would have landed had this host still
-    held it -- which is what lets two discoveries of an unchanged world be
-    compared.
+    held it.
     """
     keyed = set(local) | {
         (spec, issue_number)
@@ -85,9 +78,7 @@ def _keyed_candidate(
     """The candidate one repository-and-issue key stands for.
 
     A key the local scan never named is an issue whose artifacts are all on the
-    remote, and it is built with the empty local shape rather than skipped:
-    what makes it a candidate is the branch out there, and the widening beside
-    this is what puts that branch on it.
+    remote, and it is built with the empty local shape.
     """
     spec, issue_number = key
     artifacts = local.get(key) or IssueArtifacts(
@@ -101,17 +92,18 @@ def _maintenance_candidates(
 ) -> MaintenanceScan:
     """Every candidate a reclamation may consider, over host and remote.
 
-    The entry point, taking the configured specs rather than reading them, so a
-    caller driving one repository still hands over the whole set: attribution
+    A caller driving one repository still hands over the whole set: attribution
     is a question about every entry at once -- which of them share a clone,
     which of them derive one checkout directory -- and a scan told about one
     would attribute a name several could own to the only claimant it knew.
 
     A candidate here is an issue this host or its remote holds something for,
     which is a different question from what GitHub would say about it: it may
-    be open, may never have been this orchestrator's, may not exist. Deciding
-    that is the classification's, and the repositories in `refused` are the
-    ones nothing can be decided about from this answer at all.
+    be open, may never have been this orchestrator's, may not exist.
+
+    Nothing here catches what one repository's scan raises, so an exception out
+    of one would end the discovery for every other. A ref store or a remote that
+    would not answer refuses its own repository instead.
     """
     configured = tuple(specs)
     scanned = inventory._local_issue_inventory(configured)

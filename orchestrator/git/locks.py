@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 class TargetRootLockRegistry:
-    """Own one stable re-entrant lock per resolved target root."""
+    """Own one stable re-entrant lock per target root, keyed on the path as spelled."""
 
     def __init__(self) -> None:
         self.guard = threading.Lock()
@@ -26,7 +26,7 @@ class TargetRootLockRegistry:
             return lock
 
     def clear(self) -> None:
-        """Clear the compatibility-visible registry during isolated tests."""
+        """Drop every lock, for a test that has to start with none."""
         self._locks.clear()
 
 
@@ -38,8 +38,7 @@ _TARGET_ROOT_LOCKS_LOCK = _TARGET_ROOT_LOCKS.guard
 def _target_root_lock(target_root: Path) -> threading.RLock:
     """Return the lock that serializes git plumbing against `target_root`.
 
-    The process-local registry creates locks lazily and retains each lock for
-    the target root's lifetime. Locks are re-entrant so a caller already
-    holding one can call a helper that acquires it again.
+    Re-entrant, so a caller already holding it can call a helper that acquires
+    it again.
     """
     return _TARGET_ROOT_LOCKS.for_root(target_root)

@@ -2,13 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What tells one comment of evidence apart on a pull request's conversation.
 
-A developer report and a verification artifact are each a comment posted at
-most once, under a receipt naming its transaction. `EvidenceComment` is what
-the search for either one needs, and the two kinds differ only in what is
-filled in here: how a refusal and a log line name them, which exception refuses
-them, and what a comment of ours has to read as to be the one that landed. The
-search and the post themselves are `pull_request_reports`' `find_once` and
-`publish_once`.
+`EvidenceComment` is what the search for a developer report or a verification
+artifact (`pull_request_reports.find_once`) has to know of either one.
 """
 from __future__ import annotations
 
@@ -60,7 +55,7 @@ class EvidenceComment:
         Against a `bot_login`, the author of every comment carrying the receipt
         is read before any claimant is matched, so a read that raises leaves
         here even beside a comment that did land. With no login no author is
-        read, and the receipt alone makes a claimant.
+        read (`comments.authored_by_us`).
         """
         expected = self.expected()
         claimants = [

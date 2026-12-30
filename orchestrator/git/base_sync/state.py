@@ -2,11 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pinned-state keys, park reasons, and detour labels for one rebase attempt.
 
-These values are a public contract in two directions: the string keys and park
-reasons are already written into pinned-state comments on live issues, and the
-logger name is what operator log filters select on. Both are spelled out
-literally here rather than derived from the module path so that moving this
-owner cannot rename either one.
+What each key records, who writes it, and which crash window it closes are in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 
 Importing this owner loads none of the PyGithub types the attempt's context
 models annotate their fields with.
@@ -26,9 +23,7 @@ _PR_REFRESH_DETOUR_LABELS = frozenset(
     ),
 )
 
-# The publication a body edit's resume recorded beside its report, which that
-# episode's stage drops once no report of it is unbound. One a settled report
-# left behind is that episode's too, so the route opening a new one drops it.
+# The publication a conflict episode's body-edit resume recorded beside its report.
 _CONFLICT_RESUME_KEYS = (
     "conflict_resume_from_sha",
     "conflict_resume_to_sha",
@@ -37,85 +32,26 @@ _CONFLICT_RESUME_KEYS = (
 
 _PENDING_PUSH_SHA = "pending_auto_base_rebase_push_sha"
 
-# The TERMS one attempt was made under, written in the anchor's own statement
-# before `git rebase` is allowed to touch the branch. The anchor beside them
-# says which head a push is leased against and brings an interrupted attempt
-# back; these say which publication that attempt was made for, which is not a
-# thing the anchor can prove.
-#
-# They go down before git runs because that is the only moment they are still
-# facts about the attempt rather than about the tick that finds it. Taken from
-# the issue after a crash they would compare today with today, so a relabel or
-# a repoint made while the process was down would pass as the dead tick's own
-# terms.
 _PENDING_REWRITE_PR = "pending_auto_base_rebase_rewrite_pr"
 
 _PENDING_REWRITE_STAGE = "pending_auto_base_rebase_rewrite_stage"
 
-# What the attempt produced, recorded on the statement after git hands it back.
-# It is what stops a checkout nothing here made being taken for the replay: a
-# rebase REPLAYS the branch, so the divergence a replay leaves is the same
-# shape a rebuilt worktree, an operator's reset, and a branch pointed at other
-# work leave, and all of them satisfy the same lease.
 _PENDING_REWRITE_SHA = "pending_auto_base_rebase_rewrite_sha"
 
-# The base tip that replay was made onto, frozen in the anchor's write before
-# git runs and carried into the write that records the replay's head. A head
-# counted level with its base says nothing about WHICH base: one rewound or
-# repointed under it after the rebase leaves it level with a commit it was
-# never replayed onto, and only the tip the rebase actually used tells the two
-# apart. An attempt whose base ref moved while git ran carries none
-# (`startup._start_auto_rebase`), which proves nothing.
 _PENDING_REWRITE_BASE = "pending_auto_base_rebase_rewrite_base"
 
-# The head a finish has already said it published. Written after the notice and
-# the audit event and before the relabel, which is the one window a finish
-# cannot otherwise be recovered across: everything it announces goes out before
-# the pinned write that clears the record, so a process lost between them comes
-# back to an attempt that looks unfinished and announces itself a second time
-# -- a second `base_rebased` on the stream and a second notice on the pull
-# request, for one publication that happened once. A process lost before it is
-# written is answered by the notice found on the pull request and the record
-# below, with the event stream asked behind it, so neither is said twice then
-# either.
 _PENDING_ANNOUNCED_SHA = "pending_auto_base_rebase_announced_sha"
 
-# The head whose `base_rebased` event a finish of this attempt is filing,
-# written in a write of its own right ahead of the event and of the
-# announcement mark, so the event goes out only behind a write proving the
-# attempt still stands, and carried by the mark's own write as well. It says
-# the event may be out; its absence says nothing, since a finish from before
-# this record existed filed the event with none, so every finish asks the
-# event stream before filing until the mark is down; with no audit log to ask,
-# it is taken as the event filed unless this process still owes it. Additive:
-# an attempt from before this record existed carries none.
 _PENDING_ANNOUNCED_EVENT = "pending_auto_base_rebase_announced_event"
 
-# The receipt of the verification transaction a finish of this attempt
-# recorded for the landed head, written in the very write that records it. A
-# finish records that evidence before it announces anything, so with no mark
-# down this is the one durable word that a pending transaction is the
-# finish's own rather than one another road recorded meanwhile. Additive: an
-# attempt that recorded none, or one from before this record existed, carries
-# none.
 _PENDING_EVIDENCE_RECEIPT = "pending_auto_base_rebase_evidence_receipt"
 
-# A member of the attempt no road sets, named for the head whose relabel to
-# `workflow:validating` a finish made: every step that ends an attempt blanks
-# it with the rest (`attempts._clears_the_attempt`), so live comments carry it
-# null, and every write decided on the attempt holds it as read. The finish
-# reads its relabel off the mark and the label instead
-# (`workflow/engine/rewrite_finish._routes`).
 _PENDING_RELABELLED = "pending_auto_base_rebase_relabelled"
 
 _REASON_AUTO_BASE_REBASE_FAILED = "auto_base_rebase_failed"
 
 _REASON_AUTO_BASE_REBASE_PUSH_FAILED = "auto_base_rebase_push_failed"
 
-# A push that landed and whose head's report debt the pinned comment has no room
-# for. The route stops short of review with the attempt still standing, and a
-# reply -- once somebody has made room -- is what brings the recovery back to
-# record the debt and finish it.
 _REASON_AUTO_BASE_REBASE_UNRECORDED_DEBT = "auto_base_rebase_unrecorded_debt"
 
 _ERROR_SNIPPET_LEN = 120

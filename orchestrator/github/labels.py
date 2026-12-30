@@ -2,13 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """GitHub label vocabulary, bootstrap, and cached repository label reads.
 
-Bootstrap creates the canonical labels a repository lacks and leaves every
-other definition, with the issues carrying it, as it found it. The cache keeps
-each label it resolves for the client's life and remembers no failed lookup,
-so the next closed sweep asks for that label again.
-
 A workflow state is matched by its exact canonical label, through the shared
 resolver; an operator's control label is matched however a human cased it.
+What the bootstrap and each reader do with any other label is in
+`docs/state-machine.md#obsolete-bare-labels` ("Obsolete bare labels").
 """
 from __future__ import annotations
 
@@ -95,12 +92,7 @@ def issue_has_label(issue: Issue, label_name: str) -> bool:
 
 
 def issue_has_workflow_label(issue: Issue, wanted: str) -> bool:
-    """Return whether an issue carries this exact canonical workflow label.
-
-    Read through the shared resolver rather than case-insensitively as
-    `issue_has_label` reads a control: a repository's `Question` or a bare
-    `implementing` names no state, so it holds no stage's checkout either.
-    """
+    """Return whether an issue carries this exact canonical workflow label."""
     return any(
         label_for_name(getattr(issue_label, "name", None)) == wanted
         for issue_label in (issue.labels or [])
@@ -116,12 +108,7 @@ def hard_skip_control_label(issue: Issue) -> str | None:
 
 
 def workflow_label(issue: Issue) -> WorkflowLabel | None:
-    """Return an issue's workflow label, excluding control labels.
-
-    Only a canonical label counts, so an issue whose sole stage-like label is
-    a bare name such as `ready` reads as unlabeled -- see
-    `issue_workflow_label`.
-    """
+    """Return an issue's workflow label, excluding control labels."""
     return issue_workflow_label(
         issue_label.name for issue_label in issue.labels
     )
@@ -136,10 +123,8 @@ class GitHubLabelMixin:
     def ensure_workflow_labels(self) -> None:
         """Best-effort creation of the canonical labels the repository lacks.
 
-        Only the exact canonical name counts as present, the bare-spelled
-        canonical labels included. Any other definition -- a pre-namespace
-        spelling or a label of the repository's own -- is never looked up,
-        edited, or deleted, so the issues carrying it keep it.
+        Only the exact canonical name counts as present, and an existing
+        definition is never edited or deleted.
         """
         existing_names = self._existing_label_names()
         if existing_names is None:
@@ -152,7 +137,7 @@ class GitHubLabelMixin:
                 return
 
     def _existing_label_names(self) -> frozenset[str] | None:
-        """Return the repository's label names, or None if unreadable."""
+        """Return the repository's label names, or None where GitHub refuses the listing."""
         try:
             return frozenset(
                 repo_label.name for repo_label in self.repo.get_labels()
@@ -191,13 +176,10 @@ class GitHubLabelMixin:
     def _cached_label(self, name: str) -> Label | None:
         """Resolve and cache a label, while leaving failures retryable.
 
-        A resolved label is fetched once per client: every closed sweep asks
-        for the same canonical labels, and a repository's definition of one
-        does not change between passes. A failure is not remembered: a 404 is
-        a label the bootstrap could not create and a human may add at any
-        moment, and a 403 -- what an exhausted primary rate limit answers --
-        says nothing about whether the label exists, so the next call asks
-        again either way.
+        A resolved label is fetched once per client. A refusal answers None and
+        is not remembered, so the next call asks again: a human may add a
+        missing label at any moment, and a 403 says nothing about whether the
+        label exists.
         """
         cached_label = self._label_cache.get(name)
         if cached_label is not None:

@@ -2,15 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Sequencing owner for a configured `VERIFY_COMMANDS` run.
 
-This is the entry point the validating stage calls -- and the one the evidence
-policy of a landed automatic base rewrite
-(`workflow/engine/rewrite_evidence.py`) runs a rewritten head through: it mints the context
-revision from the configuration it was given, reads the commit and full tree
-to verify, proves the worktree clean, builds the stripped child environment
-once, and runs the commands in order until one of them earns a refusal.
-Per-command spawning, teardown, and classification belong to the `process`
-owner; this module owns only the baseline, the ordering, the fail-fast
-decision, and the transcript the result records.
+This module owns the baseline, the ordering, the fail-fast decision, and the
+transcript the result records. When a run is owed, what its child environment
+leaves out, and what a refusal parks under are in
+`docs/configuration.md#local-verification-gate`.
 """
 from __future__ import annotations
 
@@ -72,31 +67,18 @@ def _run_verify_commands(
     """Run each command sequentially in `worktree` with a bounded timeout.
 
     Every result carries the configuration it ran under and the context
-    revision minted from it, so no caller can hand back a result without one.
-    Empty `commands` (the default) returns ``status="not_run"`` without
-    reading or running anything: the gate keeps its no-op, and the result says
-    that nothing was verified rather than passing.
+    revision minted from it. Empty `commands` returns ``status="not_run"``
+    without reading or running anything.
 
-    Otherwise the commit and its tree are read first, the tree from the
-    commit's object id so both name one commit, and the worktree has to read
-    clean before any command runs -- a command that cleaned up changes already
-    there would otherwise pass over content no recorded tree holds. Either
-    reading failing refuses before anything runs.
+    Otherwise the commit and its tree are read first, and the worktree has to
+    read clean before any command runs -- a command that cleaned up changes
+    already there would otherwise pass over content no recorded tree holds.
+    Either reading failing refuses before anything runs.
 
-    Commands are spawned via the shell so quoting / pipes / `&&` work the way
-    an operator would type them; stdout and stderr are merged so a failing
-    build with all its diagnostics on stderr surfaces in one block in the park
-    comment.
-
-    The first non-zero exit, timeout, dirty or unprovable tree, moved HEAD, or
-    changed tree wins -- later commands are not run, since the gate is
+    The first outcome other than ``"ok"`` ends the run, since the gate is
     "everything passed" and the operator only needs the first failure to
-    triage. Dirtiness, HEAD, and tree are read AFTER EACH command so a failure
-    is attributed to the command that caused it, with that command's captured
-    output preserved for the park comment. The HEAD check guards against a
-    verify command that `git commit`s its own fixups: without it, a clean tree
-    + zero exit would look like `ok`, and the squash-on-approval + force-push
-    that follows would publish an unreviewed verify-created commit.
+    triage. What a command left behind is read before the next one starts, so it
+    is not put down to the next one.
     """
     record = functools.partial(
         _models.VerifyResult,
@@ -137,21 +119,10 @@ def _run_from_baseline(
             head_before=baselines[0],
             tree_before=baselines[1],
         )
-    # Strip GitHub credentials, production-secret-shaped variables,
-    # write-credential locators (SSH-agent / askpass), AND the agent's
-    # own provider-auth keys from the child environment. Verify commands
-    # run operator-configured shell against code the agent just produced;
-    # without this, a prompt-injected `pytest` plugin (or a hostile
-    # dependency the agent pulled in) could read `$GITHUB_TOKEN` /
-    # `$STRIPE_API_KEY` / `$ANTHROPIC_API_KEY` / `$SSH_AUTH_SOCK` / ...
-    # straight out of the orchestrator's environment and exfiltrate or
-    # push as the operator. `allow_provider_auth=False` is stricter than
-    # the agent subprocess case: the agent CLI needs its provider key to
-    # reach its model, but the verify shell does not. An operator who
-    # legitimately needs a secret in a verify command must load it from
-    # disk inside a wrapper script (`VERIFY_COMMANDS=./run-verify.sh`);
-    # inline `KEY=value pytest ...` is unsafe because the failure park
-    # comment publishes `verify.command` verbatim on the issue.
+    # Verify commands run operator-configured shell against code the agent just
+    # produced. `allow_provider_auth=False` is stricter than the agent
+    # subprocess case: the agent CLI needs its provider key to reach its model,
+    # but the verify shell does not.
     child_env = _environment.filter_agent_env(
         dict(os.environ), allow_provider_auth=False,
     )

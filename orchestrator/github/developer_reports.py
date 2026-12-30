@@ -2,28 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """The developer report a pull request carries, as one self-proving comment.
 
-A report is published as a comment of its own and never folded into the pull
-request's description. The description is shared ground: it carries the
-`Resolves #N` that closes the issue on merge, the attribution line a reuse reads
-back, a legacy `_Last agent message:_` tail nothing can tell apart from words a
-human added under it, and whatever anybody has written since. A rewrite from a
-snapshot loses every change made after the snapshot was read, so a report is
-appended beside the description and every earlier report stays where it is.
-
-Each comment says what it reports on -- the commit, the requirements revision
-the developer run was handed, and its own revision -- and what it supersedes, so
-several reports on one commit read as an ordered history rather than as
-duplicates. The hidden header repeats that identity beside the transaction's
-receipt and the digest of the text, and the ordinary orchestrator marker closes
-the body, so every reader that already passes over our comments passes over
-this one too.
+What identifies a report and where it lives is in
+`docs/workflow.md#developer-report-contract-in-developer-prompts` ("The
+developer report lifecycle"). It is never folded into the pull request's
+description, which other owners and humans write in: a rewrite from a snapshot
+loses every change made after the snapshot was read. The ordinary orchestrator
+marker closes the body, so a reader that passes over our comments by it passes
+over this one too.
 
 A comment is a report only when it is OURS and re-renders byte for byte from the
-identity and text it claims. The header is an HTML comment anybody can paste,
-and a maintainer can edit a comment that stays attributed to us, so neither the
-marker nor the author proves a report alone. A report that does not fit in one
-comment is refused rather than cut: a truncated excerpt published under the
-header would be indistinguishable from the complete report it stood for.
+identity and text it claims. Neither the marker nor the author proves one alone,
+as with a verification comment
+(`docs/security.md#what-a-trusted-pinned-record-still-cannot-license`). A report
+that does not fit in one comment is refused rather than cut: a truncated excerpt
+published under the header would be indistinguishable from the complete report it
+stood for.
 """
 from __future__ import annotations
 
@@ -81,16 +74,14 @@ class ReportRefusedError(ValueError):
 class DeveloperReport:
     """One complete developer report and the identity it is published under.
 
-    `receipt` names the publication transaction. A retry of that transaction
-    carries the same receipt and finds whatever an earlier attempt landed,
-    while a later report on the same commit is another transaction, with a
-    receipt and a revision of its own.
+    `receipt` names the publication transaction: a retry carries it unchanged,
+    and a later report on the same commit has one of its own.
 
     `text` is published verbatim -- the header's digest is taken over exactly
     it -- so a report reads back equal to the one that was posted.
 
     Refused at construction rather than at publication, so no reading of a
-    record can hand a caller a report the header could not have carried.
+    record can hand a caller one whose identity the header could not carry.
     """
 
     pr_number: int
@@ -124,9 +115,7 @@ def content_digest(text: str) -> str:
 def render_developer_report(report: DeveloperReport) -> str:
     """The one comment body `report` is published as.
 
-    `ReportRefusedError` when that body would not fit in one comment, raised
-    before any request is made: GitHub refuses the write, and an excerpt short
-    enough to be accepted is not the report.
+    `ReportRefusedError` when that body would not fit in one comment.
     """
     body = "".join((
         _preamble(report.report_revision, report.source_sha, report.requirements_revision),
@@ -156,13 +145,12 @@ def developer_report_from_comment(
 ) -> DeveloperReport | None:
     """The report one pull-request comment is, or None when it is not one of ours.
 
-    Ours by author, and a report by exact re-rendering: the identity and text
-    are read back out of the body and rendered again, and anything but the same
-    body -- an edited sentence, a stale digest, text appended after the marker,
-    an excerpt cut short -- is not a report. Nor is one whose header claims a
-    number of more digits than Python converts, which no rendering wrote. A
-    client with no login of its own takes the content alone, the same fallback
-    `authored_by_us` takes.
+    Ours by author (`comments.authored_by_us`), and a report by exact
+    re-rendering: the identity and text are read back out of the body and
+    rendered again, and anything but the same body -- an edited sentence, a stale
+    digest, text appended after the marker, an excerpt cut short -- is not a
+    report. Nor is one whose header claims a number of more digits than Python
+    converts, which no rendering wrote.
     """
     body = getattr(comment, "body", None)
     if not isinstance(body, str) or len(body) > MAX_PINNED_BODY:
@@ -187,12 +175,10 @@ def developer_report_from_comment(
 
 
 def _refusal(report: DeveloperReport) -> str | None:
-    """Why `report` cannot be published as it stands, or None when it can.
+    """Why `report` is refused at construction, or None when it is not.
 
-    An identity field has to be of its own type and spelled so the header
-    carries it verbatim. The text has to say something, and may not carry a
-    receipt marker of ours: a thread is searched for receipts by substring, so
-    a report quoting one would read to that search as the step it names.
+    The text may not carry a receipt marker of ours, for the reason
+    `comments.carries_reserved_marker` gives.
     """
     uncarriable = [
         field_name

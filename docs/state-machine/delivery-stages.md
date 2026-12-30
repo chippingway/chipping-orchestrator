@@ -3380,8 +3380,12 @@ and handed off -- and this is what it guarantees and what stops it.
      record naming no branch it may use stops the tick here with nothing created, charged, or run
      ([branch refusal](labels-and-state.md#branch-refusal)). A worktree already at the path is first proven the issue's
      own -- a worktree of the clone on that exact branch -- and refused whole otherwise, whatever it carries. The
-     issue's own worktree with unpushed commits is reused (crash recovery); otherwise it is force-removed and
-     recreated from `<spec.remote_name>/<spec.base_branch>`.
+     issue's own worktree with commits ahead of `<spec.remote_name>/<spec.base_branch>`, pushed or not, is reused (crash
+     recovery). For one with none, or whose count failed, a forced removal is attempted and its result is not read; a
+     malformed count ([`commit_counts._commit_count`](../../orchestrator/git/commit_counts.py)) raises with the
+     worktree kept. The creation that follows takes the local branch as it stands, or a new one from
+     `<spec.remote_name>/<spec.base_branch>` where the clone has none, on the short-name condition that step 6 of
+     [`_handle_resolving_conflict`](#_handle_resolving_conflict-label-workflowresolving_conflict) gives.
   3. If the worktree already has commits (recovered), skip the agent and dispose them as a finished run would be —
      through the committed-work seam, so the size gate measures them before anything is pushed — unless those commits
      are the ones a read-only relabel just certified (`read_only_baseline_sha` still equal to HEAD), which is a branch
@@ -3894,8 +3898,9 @@ and handed off -- and this is what it guarantees and what stops it.
      `docs_drift_unwind_pending` left on the record.
   5. Awaiting-human + no new comment → early return BEFORE the fetch so a transient `fetch_failed` / `diverged_branch`
      doesn't re-post its park every tick.
-  6. Ensure the PR worktree (`_ensure_pr_worktree`, restored from `<remote>/<branch>` so the dev's commits are intact)
-     and refresh via `_authed_fetch`. Failure parks with `fetch_failed`.
+  6. Ensure the PR worktree (`_ensure_pr_worktree`, under the restoration rules in step 6 of
+     [`_handle_resolving_conflict`](#_handle_resolving_conflict-label-workflowresolving_conflict)), then refresh via
+     `_authed_fetch`. A refresh that fails parks with `fetch_failed`.
   7. Divergence reading vs. the just-fetched `<remote>/<branch>`. The ref is resolved once and HEAD is counted
      against that immutable commit, so the counts and the head they were taken against name the same tip — read
      twice, a ref something moves in between leaves the branch proved against one head and the push pinned to
@@ -4562,10 +4567,10 @@ the branch. The reading is exact rather than a default: an outstanding record re
 checkout is on is the rewrite that did not happen, and the approved commits are where a human squashing by hand
 will look. A branch that moved off a recorded head this host really holds is two shapes, and the *ancestry* tells
 them apart — a recorded head still reachable from HEAD is BURIED, with nothing rewritten and the approved commits
-under whatever was committed on top of them, and one the branch replaced is the collapse, whose reflog entry the
-notice names. Anything else — a record this build cannot read whole, a recorded head no object here answers to, a
-checkout that would not report its own head, or the record-write race, which drops the record as it refuses — is
-UNKNOWN, and the notice says so rather than claiming any place at all.
+under whatever was committed on top of them, and one the branch replaced, or whose ancestry git would not read, is the
+collapse, whose reflog entry the notice names. Anything else — a record this build cannot read whole, a recorded head no
+object here answers to, a checkout that would not report its own head, or the record-write race, which drops the record
+as it refuses — is UNKNOWN, and the notice says so rather than claiming any place at all.
 
 What the gate measures is what the pull request would **come to**: the count is
 three-dot from the base the *remote* names to the candidate commit, exactly as it is before the first publication, so
@@ -4651,8 +4656,9 @@ where the checkout cannot name its own head. The COMMIT is named off the checkou
 out of the measurement and not out of a push that knows what it is publishing; a checkout
 `late_publication._checkout_head` cannot prove standing on a commit pushes the branch as it stands. The LEASE is
 whatever the CALLER established: the conflict and base-sync publications each read the remote for themselves, and
-dropping that would make `DECOMPOSE=off` the setting that turns a force-with-lease into a blind force-push. Only a
-caller that established none leaves the push to lease against git's own `ls-remote`. Both steps behind the push are
+dropping that would make `DECOMPOSE=off` the setting that turns a force-with-lease into a blind force-push. Where the
+caller established none, the seam reads the remote's tip itself and pushes under that lease, once the checkout is proven
+the issue's own behind the read. Both steps behind the push are
 claims about that one object id: the receipt that records what reached the remote, and the proof that the checkout is
 still standing on it. An unnamed push gives them no id, so the receipt is not recorded and the proof asks only whose
 checkout it is: compared against an empty name, a checkout that never moved would read as one that did, so a landed push
@@ -5095,8 +5101,8 @@ Without the receipt the candidate is measured again against a base that has move
 would route a pull request that ALREADY has the work to the adjudication, which is the one outcome this gate exists
 to prevent. Recognized, the commit is not re-*measured* and the tick finishes what it was in the middle of. It is
 still pushed, and deliberately: the push is a leased **no-op** — named against that commit and pinned to it — so git
-has nothing to send and rejects outright if somebody moved the branch between the proof and here. That request is the
-only atomic evidence there is that the publication the tick proved is still the one the pull request has; skipping it
+has nothing to send and rejects outright if somebody moved the branch between the proof and here. That request reads the
+remote once more, on the push's own connection, behind every reading the tick proved the publication by; skipping it
 would settle the receipt against a remote nothing re-read.
 
 **But the receipt is a local note, and the REMOTE is what it is evidence about.** It records what this stage last
@@ -7077,14 +7083,18 @@ of those recoverable without telling a human twice
      issue's path only once it is proven the issue's own (`creation._retained_checkout`) — detached mid-rebase of
      exactly that branch included, which is what a `rebase_in_progress` park leaves. A record naming no branch live
      work may use, and any other tree, refuse the tick with every file in place
-     ([branch refusal](labels-and-state.md#branch-refusal)). Where the directory has gone,
-     ensure the PR worktree via `_ensure_pr_worktree` (restores from `<remote>/<branch>` when THIS tick's fetch of it
-     landed, NOT base — `_ensure_worktree` would discard the PR's commits — and never from a remote-tracking ref a
-     failed fetch left behind, which resolves perfectly well while naming whatever was last seen; and from
-     `<remote>/<base>` only when the remote itself says the branch is gone, which is a merged PR whose branch GitHub
-     deleted seen from a host without the local ref: naming a ref nobody has would fail the `worktree add` on this
-     tick and every one after it, and what
-     that branch carried is in the base by then).
+     ([branch refusal](labels-and-state.md#branch-refusal)). Where none is found there,
+     ensure the PR worktree via `_ensure_pr_worktree`. It hands git the short names `<branch>`, `<remote>/<branch>`, and
+     `<remote>/<base>`, so the rest of this step holds only where no other ref shares one of them.
+     It takes the local branch as it stands. Where the clone has none,
+     it restores the branch from `<remote>/<branch>` when THIS tick's fetch of it succeeded and its tracking ref
+     resolves, NOT from base, where `_ensure_worktree` would start it without the PR's commits — and never from a
+     `<remote>/<branch>` a failed fetch left behind, which resolves perfectly well while naming whatever was last seen.
+     Otherwise the remote is asked: `<remote>/<base>` is used only when it says the branch is gone, as it does for a
+     merged PR whose branch GitHub deleted, since naming a ref nobody has would fail the `worktree add` on this tick and
+     every one after it. That answer does not say whether what the branch carried reached the base, and a base whose own
+     fetch failed is used as this clone last saw it. A remote that still
+     has the branch, or could not be asked, raises for the next tick to retry.
   7. Refresh `<remote>/<branch>` over `_authed_fetch` so a stale local ref doesn't mis-classify a "remote moved"
      situation as in-sync.
   8. Compare HEAD to the freshly-fetched `<remote>/<branch>`, through the one reading that resolves that ref once

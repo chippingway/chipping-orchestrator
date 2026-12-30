@@ -2,18 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """The refusals that stand between a finished rebase and its force-push.
 
-The workflow's publication of a clean rebase decides which of them its
-candidate earns (`workflow/engine/rewrite_publication.py`); each is spelled
-here because what it writes and resets is this package's. Each one answers the
-same question with "not this branch, not this tick": the rebased HEAD cannot
-be read, the rewrite moved nothing, the tree came back with uncommitted edits,
-or the publication was refused or its lease rejected. Three of them
-end in the shared reset-and-park tail, because the pre-rebase SHA is the
-head the remote PR still carries -- publishing past any of them would leave
-the reviewer voting on a tree the PR does not have, and parking is what
-stops the same tick's stage handlers from reading the rewritten HEAD. The
-no-op exit is the one that is not a failure: nothing moved, so only the
-crash-recovery anchor has to be dropped.
+Three of them ask for the guarded rollback to the head the push is leased
+against, and `persistence._reset_clear_and_park` says when it resets and parks.
+Going on past any of them would leave the reviewer voting on a tree the PR does
+not have, and a park is what stops the same tick's stage handlers from reading
+the rewritten HEAD. The no-op exit is the one that is not a failure: nothing
+moved, so only the attempt's own record has to be dropped.
+
+The failure modes, and the reasons they park under, are in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -31,7 +28,7 @@ def _park_unreadable_post_rebase_head(
     context: _AutoRebaseContext,
     before_sha: str,
 ) -> None:
-    """Restore the known PR head when the rebased HEAD cannot be read."""
+    """Ask for the guarded rollback to the pre-rebase head when the rebased HEAD cannot be read."""
     log.error(
         "issue=#%d cannot read local HEAD after auto base rebase; "
         "resetting to pre-rebase SHA and parking awaiting human",
@@ -55,7 +52,7 @@ def _park_unreadable_post_rebase_head(
 
 
 def _finish_noop_auto_rebase(context: _AutoRebaseContext) -> None:
-    """Clear the recovery anchor when the rebase leaves HEAD unchanged."""
+    """Drop the attempt's record when the rebase leaves HEAD unchanged."""
     log.info(
         "issue=#%d base rebase was a no-op despite %d commit(s) "
         "behind %s/%s; leaving label alone",
@@ -73,7 +70,7 @@ def _park_dirty_auto_rebase(
     before_sha: str,
     dirty_files: list[str],
 ) -> None:
-    """Reset and park rather than publish a rebase with worktree edits."""
+    """Ask for the guarded rollback rather than publish a rebase whose status read names `dirty_files`."""
     log.warning(
         "issue=#%d worktree has %d uncommitted change(s) after "
         "auto base rebase; resetting HEAD and parking awaiting human",
@@ -104,12 +101,12 @@ def _park_failed_auto_rebase_push(
     before_sha: str,
     branch: str,
 ) -> None:
-    """Reset and park after a publication that pushed nothing that landed.
+    """Ask for the guarded rollback after a publication nobody could show landed.
 
     A candidate the git owner refused for what moved since it was read, a
     force-with-lease rejection, and a push failure whose remote could not be
-    read again all leave the pull request on the anchor as far as anyone can
-    show, so each takes the same rollback.
+    read again all leave nothing showing the rewrite on the pull request, so
+    each asks for the same rollback.
     """
     spec = context.spec
     before_short = (before_sha or "")[:8]

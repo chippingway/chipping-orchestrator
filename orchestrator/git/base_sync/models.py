@@ -2,12 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Frozen inputs and decisions threaded through one auto-rebase attempt.
 
-The contexts live together because they are one another's continuations: the
-refresh's request derives a context, that context is what every publish and park
-helper receives, and the recovery context is the same attempt re-read from
-pinned state after a crash. Keeping them in one owner is what stops the fields
-a resumed attempt carries from drifting away from the fields the interrupted
-one recorded.
+The contexts are kept in one owner, so the fields a resumed attempt carries
+stay beside the ones the interrupted one was made from.
 """
 from __future__ import annotations
 
@@ -27,36 +23,10 @@ from orchestrator.workflow.state import WorkflowLabel
 class _PendingRewrite:
     """What one interrupted attempt recorded about the replay it made.
 
-    Three facts, read as one, and written in the two moments they can each
-    first be known. The pull request and the stage are the TERMS of the
-    attempt, and they go down beside the anchor before git is allowed to touch
-    the branch: taken from the issue as it reads after a crash they would
-    compare today with today, so a relabel or a repoint made while the process
-    was down would pass as the dead tick's own terms. The head is what the
-    rebase produced, so it cannot exist until git hands it back -- and it is
-    what says the checkout in front of a recovery is that attempt's own work.
-
-    That split is what makes the window between them recoverable. A comment
-    carrying the terms and no head is an attempt that was IN FLIGHT: the
-    branch may be standing on the replay it made and nothing on the record can
-    name that commit, so the head has to be vouched for by something else.
-    Which is why the terms are still worth having there -- what vouches for it
-    is asked over the dead tick's own publication rather than over whatever
-    the issue says on the tick that finds it.
-
-    Absent, DECLARED, and DAMAGED are three answers rather than one. Absent is
-    a comment carrying no member at all, which no attempt this build makes
-    leaves beside its anchor -- the terms go down in the anchor's own write --
-    so it names no publication: an incomplete transaction the recovery parks
-    with every record kept, publishing, resetting, clearing, and finishing
-    nothing (`workflow/engine/rewrite_recovery.py`), and one no rewrite
-    permission is bound to (`transfer_attempts`). Declared is the in-flight
-    window above. Damaged is
-    a comment that claims the record and cannot show it -- a member taken
-    out, a head that is not a whole git object id, a pull request that is not
-    an identity, a stage no publication is entered from -- and reading that as
-    either of the other two would let exactly the state nobody can vouch for
-    take a road reserved for one that can.
+    The pull request and the stage are the TERMS of the attempt, recorded before
+    git is allowed to touch the branch, and `sha` is the head the rebase
+    produced. How a record reads as absent, in flight, or damaged is
+    `attempt_records._pending_rewrite`'s to say.
     """
 
     sha: str = ""
@@ -65,10 +35,7 @@ class _PendingRewrite:
     # Whether the pinned comment claims this group and cannot show it. Set by
     # the reader rather than derived here, because only the reader can see the
     # difference between a member that is absent and one carrying something it
-    # could not make sense of -- and the write that ends an attempt blanks
-    # these fields rather than removing them, so a group of nulls is the
-    # record nobody wrote and a member beside a null is the one something took
-    # apart.
+    # could not make sense of.
     damaged: bool = False
 
     @property
@@ -85,23 +52,24 @@ class _PendingRewrite:
 
     @property
     def carries_no_terms(self) -> bool:
-        """Whether the comment carries no member of the group at all, beside an anchor no attempt leaves alone."""
+        """Whether every member of the group is absent or null, which no attempt leaves beside its anchor."""
         return not (self.damaged or self.is_declared)
 
     @property
     def left_a_replay(self) -> bool:
         """Whether this record says the attempt got past `git rebase`.
 
-        The terms alone do not: they go down before git runs, so an attempt
-        that pinned them and stopped there left the branch exactly where the
-        pull request has it. What says otherwise is a head -- or a claim to
-        one this reader could not make sense of, which is a record something
-        edited after a rebase rather than one nobody ever wrote.
+        The terms alone do not, since they go down before git runs. A damaged record
+        counts as saying so, since nothing left on it says git never ran.
         """
         return bool(self.sha) or self.damaged
 
     def names(self, local_head: str) -> bool:
-        """Whether this record vouches for the commit a checkout stands on."""
+        """Whether this record vouches for the commit a checkout stands on.
+
+        A whole record naming another commit disowns the checkout: it says out
+        loud that the checkout is not this attempt's work.
+        """
         return self.is_recorded and bool(local_head) and self.sha == local_head
 
     def answers_for(
@@ -109,18 +77,8 @@ class _PendingRewrite:
     ) -> bool:
         """Whether the attempt was made for the publication being finished.
 
-        What a road has to ask before it finishes anything, because finishing
-        is not silent: a notice goes to the pull request this tick holds, an
-        audit event is filed under the stage this tick reads, and the anchor
-        that would bring the tick back is dropped. A repoint or a relabel made
-        while the process was down would have all three attributed to a
-        publication the interrupted attempt was never made for -- and the
-        record is the only thing that can say so.
-
-        Answered on the terms alone, with no exception for the stage a finish
-        moves to. That relabel IS a state a recovery has to recognize -- it is
-        the last thing a finish does before the write that clears this record
-        -- but the label on its own cannot say whether it was this route's
+        False for a record not whole. The stage a finish moves to gets no exception,
+        since the label on its own cannot say whether it was this route's
         step or somebody else's, and an issue moved to `validating` after a
         crash the push never survived looks identical.
         """
@@ -148,11 +106,7 @@ class _AutoRebaseContext:
 
 @dataclass(frozen=True)
 class _AutoRebaseRequest:
-    """What the refresh read for one PR-having worktree, before the attempt's derived fields.
-
-    The refresh hands this to both of its PR routes (`workflow/engine/base_rewrite`),
-    and each derives its context from it on entry.
-    """
+    """What the refresh read for one PR-having worktree, before the attempt's derived fields."""
 
     gh: GitHubClient
     spec: _config_models.RepoSpec
@@ -189,39 +143,22 @@ class _AutoRebaseRecoveryContext:
     pr_number: int
     label: str
     pending_pre_rebase_sha: str
-    # What the interrupted attempt recorded about its own replay, where it got
-    # as far as recording anything: the head it produced, and the publication
-    # it produced it for. The anchor beside it names the lease and can prove
-    # neither, so this is what says the checkout in front of this recovery is
-    # that attempt's work and what its permit's terms are re-asked against.
     pending_rewrite: _PendingRewrite = _PendingRewrite()
     behind: int = 0
     unparking_consumed_max: int | None = None
     # What the workflow's recovery owes over a reset that takes the checkout
     # off the head the attempt landed, staged on `state` before the attempt is
-    # dropped from it, so it rides the park's write with that release or not
-    # at all (`persistence._reset_clear_and_park`): the abandonment of a
-    # verification transaction a finish captured for that head
-    # (`workflow/engine/rewrite_landing_moved.abandons_over_the_reset`), which
-    # the workflow hands in on every recovery context it builds. None owes
-    # nothing.
+    # dropped from it (`persistence._releases_over_the_reset`). None owes nothing.
     settles_over_a_reset: Callable[[], None] | None = None
-    # What the workflow's recovery asks of this context before any park that
-    # keeps the attempt standing for a human's reply -- a reset that did not
-    # land, an issue relabelled out from under it, a landing made for another
-    # publication or one its record does not account for: whether the park may
-    # go on, once a verification transaction a finish captured for the landed
-    # head was proved again and abandoned where anything it rests on moved
-    # (`persistence._proves_before_the_park`). False holds the tick with nothing
-    # parked. None asks nothing; the workflow hands its answer in on every
-    # recovery context it builds or has built
-    # (`workflow/engine/rewrite_landing_moved.abandons_unproved`).
+    # What the workflow's recovery asks of this context before a park that
+    # keeps the attempt standing for a human's reply: whether the park may go
+    # on (`persistence._proves_before_the_park`). None asks nothing.
     proves_before_a_park: Callable[[_AutoRebaseRecoveryContext], bool] | None = None
 
 
 @dataclass(frozen=True)
 class _AutoRebaseRecoverySnapshot:
-    """Local and remote branch state observed during crash recovery."""
+    """Local and remote branch state a crash recovery goes on, "" for a head nobody read."""
 
     branch: str
     local_head: str
@@ -231,13 +168,7 @@ class _AutoRebaseRecoverySnapshot:
 
     @property
     def head(self) -> str:
-        """The commit this checkout stands on, as a name anything may hold.
-
-        The same reading as `local_head` with the one absence spelled out: a
-        checkout that could not name its own head answers the empty string,
-        which every comparison behind this reads as "not that commit" rather
-        than as None.
-        """
+        """The commit this checkout stands on, or "" for one that could not name its own head."""
         return self.local_head or ""
 
 

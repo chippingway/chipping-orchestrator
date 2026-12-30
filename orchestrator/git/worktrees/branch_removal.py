@@ -2,8 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Remote and local branch removal at the commits a verdict proved.
 
-A complete checkout listing gates branch deletion; each transport rechecks
-the expected tip, and any refusal stops the remaining candidate actions."""
+A complete checkout listing gates branch deletion; each delete names the proved
+tip, and any refusal stops the remaining candidate actions, since the
+host or the remote may then not be as the verdict read it. Which side goes first,
+and why, is in
+`docs/configuration.md#cadence-and-budgets` ("What it deletes, and in what
+order").
+"""
 from __future__ import annotations
 
 from orchestrator.git.worktrees import (
@@ -19,17 +24,10 @@ from orchestrator.git.worktrees import (
 def _take_remote_branch(
     candidate: _candidates.MaintenanceCandidate, branch: str, proven: str,
 ) -> _maintenance_results.MaintenanceResult | None:
-    """Take one branch off the remote, or say why the pass stops here.
+    """Take one branch off the remote, or say why the teardown stops here.
 
-    The remote is asked what it carries before the delete is sent, so the three
-    answers stay apart: a branch that is not there is a step already done -- the
-    ordinary shape of a merged pull request's head -- a branch at another commit
-    is a push nobody here cleared, and a reading that failed is not permission
-    to delete anything.
-
-    The delete itself is leased to the same commit, so the answer above is not
-    what the deletion rests on: between this read and that push the branch can
-    move again, and the remote is what refuses it then.
+    A branch that is not there is a step already done. One that moves past
+    this reading is refused by the leased delete (`reclaim._delete_remote_branch_at`).
     """
     spec = candidate.artifacts.spec
     published = _tip_evidence._published_tip(spec, branch)
@@ -49,15 +47,10 @@ def _take_remote_branch(
 def _take_local_branch(
     candidate: _candidates.MaintenanceCandidate, branch: str, proven: str,
 ) -> _maintenance_results.MaintenanceResult | None:
-    """Take one branch out of the clone, or say why the pass stops here.
+    """Take one branch out of the clone, or say why the teardown stops here.
 
-    Reached only once the remote's copy is gone, which is what keeps a failed
-    pass discoverable: the local ref is the cheapest thing the next discovery
-    finds, so it is the last artifact of a candidate to go.
-
-    A branch the clone no longer has is a step already done. Anything else is
-    put to the pinned delete, which refuses the branch that has moved -- the
-    reading here only decides whether there is a deletion to attempt at all.
+    A branch the clone no longer has is a step already done. One that moves
+    past this reading is refused by the pinned delete.
     """
     spec = candidate.artifacts.spec
     tip = _tip_evidence._local_branch_tip(spec, branch)
@@ -77,31 +70,13 @@ def _take_branches(
 ) -> _maintenance_results.MaintenanceResult | None:
     """Take every cleared branch of this candidate, in the order it was named.
 
-    The branch goes remote-side first and then locally, so the local ref --
-    the cheapest thing the next discovery finds -- is the last artifact of a
-    candidate to go. It is only ever the issue's current-layout name; a flat
-    branch beside it is no candidate's and is left alone.
-
-    A branch nothing cleared ENDS the pass rather than being passed over. It
-    is a branch the discovery named and the classification found on neither
-    host, so nothing about it was established -- and a name that is gone at one
-    reading can be back at the next, pushed by a run this pass never saw. The
-    candidate is kept, which costs one more pass of an artifact that has really
-    gone: the next discovery does not name it, and that pass reports the rest
-    cleaned.
+    A branch nothing cleared ENDS the candidate rather than being passed over:
+    a name that is gone at one reading can be back at the next, pushed by a run
+    this pass never saw.
 
     Which branches some tree of this clone is still standing on is read once
     here, after every checkout of this candidate has come down and before any
-    branch goes. It is read at all because the plumbing delete does not ask:
-    `branch -D` refuses a branch a worktree is on and `update-ref -d` takes it
-    without a word, leaving that tree holding a HEAD nothing resolves. The
-    trees that can be on it are not only this candidate's -- an operator's own
-    `worktree add` is on the branch just as squarely, and so is a flat or
-    foreign checkout this scan never attributes.
-
-    The first stop ends the candidate. What is left is exactly what the next
-    discovery finds, and going on past a refusal would spend deletions on a
-    host that has just said it is not in the state anybody read.
+    branch goes (`checkout_listing._checked_out_branches` has why it is asked).
     """
     standing = _checkout_listing._checked_out_branches(candidate.artifacts.spec)
     for branch in candidate.artifacts.branches:
@@ -117,11 +92,9 @@ def _take_branch(
     cleared: dict[str, str],
     standing: frozenset[str] | None,
 ) -> _maintenance_results.MaintenanceResult | None:
-    """Take one branch off both hosts, or say why the pass stops on it.
+    """Take one branch off both hosts, or say why the teardown stops on it.
 
-    A listing that could not be taken keeps the branch, as every unread
-    question here does: without it nothing establishes that no tree is standing
-    on the ref about to be deleted.
+    A listing that could not be taken keeps the branch.
     """
     proven = cleared.get(branch)
     if proven is None:

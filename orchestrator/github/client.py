@@ -2,14 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Authenticated repository client and canonical repository identity.
 
-The concrete client resolves credentials and the account they post as
-(`bot_login`, read-only, which the authorship comparisons read), opens the
-PyGithub connection, creates worker clients whose repository is fetched on its
-first metadata read -- each on a requester of its own, sharing only the ledger
-of events its process owes (`workflow/engine/owed_events`) -- and pairs
-stage-entry records across the audit and analytics sinks. Repository identity comes from the API
-object: the name with the configured slug as fallback and case-insensitive
-ownership checks, and the numeric id, which survives a rename, with none.
+The concrete client resolves credentials and the account they post as, opens
+the PyGithub connection, creates worker clients, and pairs stage-entry records
+across the audit and analytics sinks. What a worker client reuses and when it
+fetches its repository is in
+`docs/state-machine.md#per-tick-flow-workflowengineticktick` ("Per-tick flow").
 """
 from __future__ import annotations
 
@@ -55,9 +52,8 @@ class GitHubClient(
 ):
     """Authenticated repository client with a worker-safe clone seam.
 
-    Review, label, and pull-request collaborators own their respective operations.
     Repository identity is read from the same client that fetched a pull
-    request, so a caller cannot prove ownership against a different spec.
+    request, so ownership is checked against the repository that answered.
     """
 
     def __init__(
@@ -94,8 +90,7 @@ class GitHubClient(
         )
         self.recorded_events: list[dict] = []
         # Events this process noted it is filing, not yet filed
-        # (`workflow/engine/owed_events`), shared with every worker client it
-        # mints, so a worker taking over from one lost mid-filing owes them.
+        # (`workflow/engine/owed_events`).
         self.owed_events: set[tuple] = set()
         self._label_cache: dict[str, Label] = {}
         self._pollable_calls = 0
@@ -104,15 +99,7 @@ class GitHubClient(
     def bot_login(self) -> str | None:
         """The account this client's token posts as, resolved once when the client was built.
 
-        What the authorship comparisons are made against: the author half of a
-        receipt read off a thread (`github.comments.authored_by_us`), the
-        pinned-state admission, and the actor of a workflow label in an issue's
-        timeline. A worker client is handed it rather than asking GitHub again.
-
-        None only on a client that knows no login -- a test double's. Each
-        comparison reads None as no account to compare against, in its own
-        direction: a receipt is read by its text alone, while the pinned-state
-        read authenticates nothing (C-04).
+        None only on a client that knows no login -- a test double's.
         """
         return self._bot_login
 
@@ -120,12 +107,9 @@ class GitHubClient(
     def repo_slug(self) -> str:
         """The repository this client reads and writes, as GitHub spells it.
 
-        Answered from the repository object rather than from the configured
-        slug, so what comes back is the canonical name: the configuration is
-        whatever an operator typed, and `ChippingWay/Chipping-Orchestrator` resolves the
-        same repository as `chippingway/chipping-orchestrator` while being a name no
-        human would recognize in a refusal. The configured spelling is the
-        fallback for a client whose repository could not be described.
+        Answered from the repository object, so what comes back is the canonical
+        name; the configured slug, in whatever casing an operator typed, is the
+        fallback for an object that carries none.
 
         A worker client's repository is completed here first. Until it has
         been fetched, PyGithub spells `full_name` out of the URL it was built
@@ -142,28 +126,17 @@ class GitHubClient(
     def repo_id(self) -> int:
         """The numeric id GitHub assigns this client's repository.
 
-        What a key that has to name one repository across processes is built
-        on, because no rename or transfer changes it. `repo_slug` is the name
-        GitHub answered when this client fetched the repository, so a poller
-        started before a rename and one started after it name one repository
-        two ways for as long as both run.
-
-        Read off the repository object, which a worker client fetches here on
-        its first metadata read, as `repo_slug` does. There is no fallback: a
-        repository that cannot be described has no id to stand in for, and
-        the read raises.
+        No rename or transfer changes it, unlike `repo_slug`. There is no
+        fallback: a repository that cannot be described has no id to stand in
+        for, and the read raises.
         """
         return int(self.repo.id)
 
     def is_own_repository(self, full_name: str | None) -> bool:
         """Whether `full_name` names the repository this client is for.
 
-        Case-INSENSITIVELY, which is the whole reason this is asked here
-        rather than spelled as an equality at each call site: owner and
-        repository names are case-insensitive on GitHub, so a repository is
-        `octo/Repo` in one answer and `Octo/repo` in a hand-typed setting, and
-        compared exactly one of this repository's own publications reads as a
-        fork's.
+        Compared case-insensitively, as owner and repository names are on
+        GitHub.
 
         A head naming no repository at all answers False. That is a pull
         request whose head repository is gone -- a deleted fork is the plain
@@ -176,12 +149,8 @@ class GitHubClient(
     def _for_worker_thread(self) -> GitHubClient:
         """Build a fresh requester/repository pair for one worker thread.
 
-        Every scheduled handler mints one, so the mint asks GitHub nothing:
-        the token and bot login are the ones this client already resolved, and
-        the repository waits for the first read of its own metadata. A handler
-        that never reads it never fetches it. The events this client's process
-        owes are the worker's too (`owed_events`), the one ledger every worker
-        of this repository shares, so another repository's never mixes in.
+        The mint asks GitHub nothing, and the events this client's process owes
+        are the worker's too (`owed_events`).
         """
         worker = GitHubClient(
             token=self._token,

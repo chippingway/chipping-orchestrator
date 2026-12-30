@@ -2,20 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The checkout an auto-rebase road is about to rewrite, proven the issue's own again.
 
-The refresh proves the checkout before it routes anything
-(`workflow/engine/base_refresh.py`), and every fetch, read, and write the road
-makes comes after that proof. The steps that take whatever the tree holds --
-the rebase that replays its branch onto the base, and the reset-and-park
-tail's `reset --hard` with the `git clean -fd` behind it -- are asked again
-here, last, with nothing written: a tree switched onto the flat branch,
-another repository's, or a detached HEAD in the meantime keeps its branch,
-its head, and its files, and the road rebases, resets, cleans, and parks
-nothing more. The clean is asked separately, behind a reset that landed,
-since the reset itself is a window a tree can be switched in, and so is a
-failed rebase's abort, which switches the tree back onto the branch the
-rebase was rewriting and discards what the index holds. The pre-PR rebase
-owner may import nothing above the git layer, so it is handed that question
-bound (`_asked_before`) rather than asking it itself.
+Asked last ahead of a step that takes whatever the tree holds, since the tree
+can be switched during any fetch, read, or write the road makes before it. Which
+steps ask it, and what a refusal leaves standing, are in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 

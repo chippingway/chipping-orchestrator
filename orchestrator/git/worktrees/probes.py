@@ -2,28 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """The local checkout reads a per-issue artifact scan is assembled from.
 
-What this host holds for an issue is a checkout under the spec's own worktrees
-directory, and that is the one root read here. A flat `issue-<n>` directly
-under `WORKTREES_DIR` is no configured entry's derivation and is never listed.
 Nothing here writes, fetches, or asks GitHub anything: the scan above exists to
 answer from artifacts alone, so an issue nobody remembers is still found by
 what it left behind.
 
-One read here is not a listing at all: which clone a checkout or a clone
-shares its git directory with. The classification tests a named checkout's
-identity by it, the checkout listing finds the clone's worktree entries with
-it, and the scan groups configured repositories by the ref store it names,
-which is why it lives here once rather than in each of them.
-
-Every listing fails closed, and for the same reason. A directory that could
-not be listed is answered with `None` rather than with the empty answer it
-resembles, because emptiness is what a caller spends to conclude that a
-repository is holding nothing -- and a scan that reports a clone as
-artifact-free because its root could not be read is the reading that costs an
-issue its checkout. A reading that came back short of what is there is
-answered the same way, since nothing in it says that it is short. An absence
-that was actually established, on the other hand, is a real answer and is
-returned as one.
+The listing fails closed. A directory that could not be listed is answered with
+`None` rather than with the empty answer it resembles, because emptiness is
+what a caller spends to conclude that a repository is holding nothing. One with
+an entry that would not read is answered the same way, since nothing in a short
+answer says that it is short.
 """
 from __future__ import annotations
 
@@ -35,10 +22,6 @@ from orchestrator.config import models as _config_models
 from orchestrator.git import commands
 from orchestrator.git.worktrees import paths
 
-# The channel is named for the worktree-lifecycle domain rather than for this
-# module's path: operators filter the rendered `orchestrator.worktree_lifecycle`
-# prefix and attach handlers to it, so an unreadable clone reports where their
-# filters already point.
 log = logging.getLogger("orchestrator.worktree_lifecycle")
 
 
@@ -50,22 +33,11 @@ def _checkout_clone(root: Path) -> Path | None:
     -- so the common directory is the only spelling that answers equal for a
     checkout and the clone that created it.
 
-    The classification asks it of a checkout whose name claims an issue, to
-    establish that the directory at that path really is a worktree of the
-    clone the name claims; the checkout listing asks it of the clone to find
-    the worktree entries it counts; and ``inventory_roots`` asks it of every
-    configured target, so entries reaching one store by different paths -- a
-    linked worktree configured as a target among them -- are grouped as the
-    one store they are. It lives here because this is the lower of the owners
-    asking it, and because it is one read rather than several.
-
     Resolved against the directory the read ran in rather than asked for
     absolutely, because git answers this one relatively whenever it can and
     the two spellings would otherwise compare unequal for a healthy checkout.
-    A path that will not resolve at all is answered `None` for the reason the
-    listings answer their own root that way: the failure is version-dependent
-    and a caller must not read it as a repository identity that was
-    established.
+    A git that will not answer and a path that will not resolve are both
+    `None`.
     """
     try:
         located = commands._git_hardened(
@@ -100,22 +72,13 @@ def _issue_checkout_number(entry: Path) -> int | None:
     is a directory in its own right. The first keeps the decomposer's scratch
     checkout and a padded `issue-007` out of a scan; the second keeps out a
     file left beside the checkouts, and a symlink to a directory anywhere on
-    the host -- what a caller acts on is the path, so a candidate reported
-    through one names a tree this orchestrator never created and never wrote.
+    the host.
 
     The mode is read with `lstat` rather than through `is_dir` / `is_symlink`,
-    which answers both questions in one call and, more to the point, in a call
-    that reports the failures those two suppress. What they suppress is
-    version-dependent -- Python 3.14 answers `False` for any `OSError` where
-    3.12 and 3.13 raise the ones outside a small ignorable set -- and an entry
-    the host would not let this process read is not one to pass over quietly:
-    it belongs to the caller's boundary, which refuses the whole repository
-    rather than reporting a directory it could only see part of.
-
-    An entry that is simply gone by the time its mode is read is the one
-    failure that is not a refusal. A checkout removed between the listing and
-    this read is a checkout this host no longer holds, which is the same
-    answer as never having listed it.
+    which suppress failures by version: Python 3.14 answers `False` for any
+    `OSError`, 3.12 and 3.13 only for a small ignorable set. An entry the host
+    would not let this process read raises, for the caller to refuse the whole
+    root; one gone by the time its mode is read is None.
     """
     issue_number = paths._issue_segment_number(entry.name)
     if issue_number is None:
@@ -131,11 +94,8 @@ def _checkout_entries(root: Path) -> tuple[int, ...]:
     """Every issue a checkout directory under `root` names.
 
     One pass with every `lstat` it takes inside it, so the caller's boundary
-    is around the per-entry reads as well as the listing. They fail
-    differently and for the same kinds of reason: a root that lists is not a
-    root whose entries can be inspected -- readable without being searchable
-    is one directory mode away -- and a read refused on one entry says nothing
-    about what the rest of them are.
+    is around the per-entry reads as well as the listing: a root that lists can
+    still hold an entry whose `lstat` is refused.
     """
     numbers = (
         _issue_checkout_number(entry) for entry in sorted(root.iterdir())
@@ -144,7 +104,7 @@ def _checkout_entries(root: Path) -> tuple[int, ...]:
 
 
 def _checkout_numbers(root: Path) -> frozenset[int] | None:
-    """Every issue a checkout directly under `root` names, or None.
+    """Every issue a directory directly under `root` names, or None.
 
     The empty set when `root` is not there at all: a directory nothing was
     ever checked out into is one with no checkouts, and that is an established
@@ -155,7 +115,6 @@ def _checkout_numbers(root: Path) -> frozenset[int] | None:
 
     `None` is kept for everything else: a root that is there and could not be
     listed, a file sitting where it belongs, an entry whose `stat` was refused.
-    A caller must not read any of those as a host that has finished its work.
     """
     try:
         return frozenset(_checkout_entries(root))
@@ -169,5 +128,8 @@ def _checkout_numbers(root: Path) -> frozenset[int] | None:
 
 
 def _worktree_issue_numbers(spec: _config_models.RepoSpec) -> frozenset[int] | None:
-    """Every issue this host still holds a per-repository checkout for."""
+    """`_checkout_numbers` over this repository's own checkout directory.
+
+    Whether a directory there is a worktree of the clone is not asked here.
+    """
     return _checkout_numbers(paths._repo_worktrees_root(spec))

@@ -20,7 +20,10 @@ def review_state_for_head(
     review: Any,
     head_sha: str,
 ) -> _ReviewStateForHead | None:
-    """Return a head review as ``(reviewer, (id, state))``, else ``None``."""
+    """Return a named reviewer's head verdict, or a dismissed one, as ``(reviewer, (id, state))``.
+
+    ``None`` for any other review.
+    """
     if (getattr(review, "commit_id", "") or "") != head_sha:
         return None
     review_state = (review.state or "").upper()
@@ -53,7 +56,7 @@ def latest_review_states_for_head(
     *,
     head_sha: str,
 ) -> list[str]:
-    """Return each reviewer's latest state on the current PR head."""
+    """Return each reviewer's latest verdict on `head_sha`, over which a later plain comment changes nothing."""
     if not head_sha:
         return []
     latest_per_user: dict[str, tuple[int, str]] = {}
@@ -148,7 +151,7 @@ class GitHubReviewMixin:
         *,
         head_sha: str,
     ) -> bool:
-        """Return whether any reviewer's latest head review is a veto."""
+        """Return whether any reviewer's latest head verdict is a veto."""
         return any(
             review_state == REVIEW_CHANGES_REQUESTED
             for review_state in cls._latest_review_states_for_head(

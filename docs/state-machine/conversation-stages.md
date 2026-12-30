@@ -229,7 +229,7 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   nothing has moved off. Gated on the moved tip, such an issue opens another round instead, and the round's own
   pre-spawn write retires the marker with it — leaving the plan pushed with no PR, no record, and nothing left that
   knows to look for it. What the marker answers is the branch itself: finished when it names the tip the checkout is
-  on now (restored from `<remote>/<branch>` when the directory is gone), spent when the branch is back at the round's
+  on now (restored when the directory is gone), spent when the branch is back at the round's
   anchor AND the remote no longer carries the commit it names, and parked `discussion_stale_publication` for any other
   tip rather than that tip being read as the round's own work. Before that refusal, the same pair of questions the
   live publication asks is asked of the COMMIT THE MARKER NAMES rather than of the tip on disk — merged anywhere, or
@@ -413,12 +413,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   from that ref would come back without the plan. Nothing here advances a ref an agent left behind, so such a commit
   parks `discussion_plan_invalid` naming which ref HEAD is on. The paths its commits change
   against `discussion_base_sha` — three-dot and `--no-renames`, so a base that moved on is not counted and a file
-  renamed onto the plan path does not pass as one, and `--ignore-submodules=none` so a gitlink the commit moved is
-  not hidden by a `diff.ignoreSubmodules=all` the agent can write into the worktree's own config (the status read
-  spells `--untracked-files=all` for the same reason) — have to be exactly `plans/issue-<number>.md`. Every one of
-  those reads asks for `-z`, since git's default output quotes an unusual path and joins a rename onto one line: an
-  untracked file named ` -> ` comes back as `?? " -> "`, which is that same line format's rename spelling, and read
-  as one it strips to nothing — a dirty tree reporting clean with the plan beside it published. A round with
+  renamed onto the plan path does not pass as one — have to be exactly `plans/issue-<number>.md`. What the path reads
+  spell out so that neither the worktree's own config nor git's quoting hides one is in
+  [Hardened local git](../architecture.md#hardened-local-git-gitcommands_git_hardened). A round with
   no base recorded at all has no reading, and parks rather than publishing paths measured from nothing. And that path
   has to be in HEAD **as a regular file**, because deleting a plan the base branch already carries changes exactly the
   path writing it would, and a deletion published as the agreed design is the "missing plan" case wearing the right
@@ -460,9 +457,10 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   is on, since a human pushing to that branch, or merging the base into it, moves the head inside the same window
   while the published commit stays in the PR — that PR is found and its number simply recorded, with no push and
   no open. That commit list is a request to GitHub, and one it can decline -- as is the enumeration the candidates
-  come from, page by page. Either failure answers `PR_LOOKUP_UNREADABLE` rather than "no pull request carries this",
-  because the amended-and-squash-merged PR this lookup exists to find has a moved head and a deleted branch, so the
-  commit list is the only place it is still visible, and a walk that never reached it says only that nobody asked.
+  come from, page by page. Unless the walk reaches a pull request that carries the commit, GitHub's refusal of
+  either answers `PR_LOOKUP_UNREADABLE` rather than "no pull request carries this", because the
+  amended-and-squash-merged PR this lookup exists to find has a moved head and a deleted branch, so
+  the commit list is the only place it is still visible, and a walk that never reached it says only that nobody asked.
   On that answer the publication stops where it stands — nothing pushed, nothing opened, nothing said on
   the thread — after writing the marker, which is both what the next tick retries from and what persists the round's
   own staged records (a session id a fresh round holds only in memory would otherwise be lost, and the retry would
@@ -617,8 +615,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   then be a stale answer: the tick after the handoff would read their own edit as an implementation and close the issue
   as `done` with no developer having run. The same read anchors the checkout, through
   `worktrees/anchoring._anchor_pr_worktree`: one authenticated fetch of the branch, a re-read of what the remote says
-  that branch is on, and a `reset --hard` onto that head
-  (an `update-ref` when the worktree is gone), both under the hardened envelope like every other reset here — the
+  that branch is on, and a `reset --hard` onto that head (an `update-ref` where no checkout is found at its path),
+  both under the hardened envelope like every other reset here — the
   checkout is agent-writable and a linked worktree can write the common repo, so an `fsmonitor` on the reset's index
   refresh or a `reference-transaction` hook on the ref update would otherwise run with this process's environment. The
   reset also NAMES its tree with `--work-tree`, which the envelope cannot do for it: `core.worktree` in the
@@ -633,8 +631,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   "the object is here" would anchor on a head the PR has moved past, and the push that followed would read their
   commit off the remote as its own lease and overwrite it. Only a remote still on that head anchors; anything else
   holds the handoff for a tick that reads the pull request again. `read_only_baseline_sha` then records where the branch
-  really ended up — the reviewed head when the move landed, and `<remote>/<base>` when the remote confirms that branch
-  is gone and what it carried has landed there, which is a base this tick FETCHED or no answer at all: a cached
+  really ended up — the reviewed head when the move landed, and `<remote>/<base>` when the handoff names no head because
+  the design landed, which is a base this tick FETCHED or no answer at all: a cached
   remote-tracking ref resolves perfectly well after a failed fetch and names the base from before the merge, the one
   base a plan that has just landed is not in — since a
   baseline naming any other commit would have the spawn path read the difference as an interrupted dev run and push it

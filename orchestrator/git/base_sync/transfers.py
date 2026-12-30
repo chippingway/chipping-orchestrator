@@ -4,7 +4,9 @@
 
 A permission must name this attempt before its phase can classify the
 handoff. Damaged or stranded claims remain unvouched, and a published
-rotation must still agree with the issue's current exemption.
+rotation must still agree with the issue's current exemption. What each handoff
+stands for is in `docs/state-machine.md#pinned-state` ("Late generation
+state").
 """
 from __future__ import annotations
 
@@ -24,26 +26,9 @@ def _carried_by(
 ) -> _transfer_values._Handoff:
     """How far the transfer this interrupted rebase was making got.
 
-    Read off the pinned comment alone, and asked before any of the recovery's
-    own effects, because it is what decides which of them the tick owes: a
-    permission still outstanding is a receipt that has to be landed, one
-    already spent is a route that only has to be finished, and a rewrite the
-    grant never reached is evidence that has to be assembled afresh.
-
-    Asked of the PERMISSION rather than of the commit the exemption names, for
-    the reason every other reader of this record is: the grant writes the
-    permission and the debt in one write for one commit, so a group whose
-    target somebody edited would otherwise be invisible here and the caller
-    would carry on as though no transfer had ever been in flight.
-
     Asked of the EXEMPTION first, before any permission standing beside it is
     believed. A permission is a claim about moving one verdict, and what says
-    which verdict is the exemption and the identity under it -- so a group
-    something damaged after the grant went down leaves a permission that still
-    reads back whole over a verdict nothing can name. Believed there, the
-    settlement re-asks a permit whose accepted contribution cannot be
-    fingerprinted, the ordinary gate measures the replay instead, and a change
-    a human already ruled on is published and announced as though it had been.
+    which verdict is the exemption and the identity under it.
 
     Asked by PRESENCE where the record has to be absent for the answer to be
     `NOTHING`, which is the difference between an issue that never earned a
@@ -51,24 +36,9 @@ def _carried_by(
     answer both with a bare None -- rightly, since the gate's only move is to
     measure -- and a caller that took that for "no verdict in flight" would
     finish a route over an exemption still naming the commit a human ruled on.
-    So a comment claiming an exemption it cannot show whole is `UNVOUCHED`,
-    and only a comment claiming none at all is `NOTHING`.
 
-    The settlement PROOF is asked the same way and for the same reason. It is
-    written by the statement that settles a transfer and dropped by the write
-    behind the record it feeds, so one standing beside a phase, a reading, or
-    an authorization this build cannot account for is a checkpoint saying two
-    things at once. It is invisible to the readers above -- they answer for
-    the permission, not for what was reported about it -- and the road it
-    would let through clears the anchor and files no record of the move.
-
-    Costs no git and no request. Every answer is a field this issue already
-    carries, which is what lets the ordinary recovery -- the overwhelming
-    majority, on issues that never earned an exemption -- pay nothing for a
-    question that is not about it.
+    Costs no git and no request.
     """
-    # Lazy for the reason every upward reach in this package is: the record
-    # sits in the workflow layer above it.
     from orchestrator.workflow.late_split import (
         exemption_reading as _exemption_reading,
         rewrite_reading as _rewrite_reading,
@@ -92,43 +62,15 @@ def _standing_permission(
 ) -> _transfer_values._Handoff | None:
     """What a permission already on the comment says about this head, or None.
 
-    None where the comment carries no claim this recovery has to answer for,
-    and a transfer that is OVER is the larger half of that. A settled record
-    is never cleared, so it outlives the attempt that earned it: the exemption
-    it moved is on the rewritten commit, the pull request is standing on that
-    commit, and the next base advance anchors its own rebase to exactly that
-    head. A settled record whose `to_sha` IS this attempt's anchor is
-    therefore the previous rotation's history rather than a claim about this
-    one -- and read as a claim it would be bound by a lease belonging to that
-    earlier attempt, come back as a group nobody can vouch for, and park an
-    attempt that has not started. So it is passed over, and the evidence for
-    THIS replay is assembled afresh like any other. A settled record naming
-    any other commit is passed over for the plainer reason that the head in
-    hand is not the one it is about.
+    None where the comment carries no claim this recovery has to answer for: no
+    group at all, one the exemption has moved past, or a settled record that is the
+    previous rotation's or names any other commit than the head in hand.
 
-    A group the EXEMPTION has moved past is passed over one step earlier, and
-    it is asked exactly as the grant asks it. The end a record's phase binds
-    is held to the commit this issue exempts, so a later adjudication accepting
-    fresh work leaves the whole group describing a commit nothing exempts --
-    which the fail-closed reader answers with a bare None, indistinguishable
-    from the damaged record it is not. Read as damage, one settled rotation
-    would park every rebase this issue could ever earn again, since nothing
-    clears that group but the next grant. `claims_the_exemption` is what tells
-    the two apart, and a record it calls stale is history rather than a claim,
-    on the same terms the writer replaces it under.
-
-    Everything else is a claim, and a claim is believed only where every field
-    of it agrees with the attempt this recovery is finishing. A group this
-    build cannot read back whole, one still outstanding for some other commit,
-    one whose DEBT does not agree with it, and one whose lease, contribution,
-    or publication belongs to some other attempt -- including one the attempt's
-    own replay record contradicts -- are all refused rather than replaced: the
+    Everything else is a claim, and one not this attempt's is refused rather than replaced: the
     group is the only account there is of how the exemption came to name what
     it names, and a caller that acted on one it could not tie to the attempt in
     front of it would be finishing somebody else's work.
     """
-    # Lazy for the reason every upward reach in this package is: the record
-    # sits in the workflow layer above it.
     from orchestrator.workflow.late_split import (
         rewrite_reading as _rewrite_reading,
     )
@@ -147,12 +89,7 @@ def _standing_permission(
 
 
 def _claimed_by_this_attempt(context, authorization, local_head) -> _transfer_values._Handoff:
-    """What a whole permission for the head in hand is, once it is bound.
-
-    Whole and about this commit is where the fail-closed reader stops; which
-    ATTEMPT it belongs to is what the two questions here add, and both have to
-    be answered before a caller acts on it.
-    """
+    """What a whole permission for the head in hand is, once it is bound."""
     if not _transfer_attempts._made_by_this_attempt(context, authorization, local_head):
         return _transfer_values._Handoff.UNVOUCHED
     if _transfer_values._is_settled(authorization):
@@ -163,18 +100,10 @@ def _claimed_by_this_attempt(context, authorization, local_head) -> _transfer_va
 def _rotated_onto(state: PinnedState, local_head: str) -> bool:
     """Whether the record now says the verdict is on this commit.
 
-    The one answer a settlement cannot take on trust from the call that made
-    it. A permit granted before the gate is re-asked inside it, so anything
-    that moved in between leaves the push landed and the verdict where it was
-    -- and a landed push with no rotation behind it is a route a recovery may
-    not finish, since finishing drops the anchor that would bring it back.
-
-    Read as the whole record rather than as the phase alone, like every other
-    reader of this group: a permission announcing itself published over fields
-    nothing here understands has not been shown to have moved anything.
+    Read as the whole record rather than as the phase alone: a permission
+    announcing itself published over fields nothing here understands has not been
+    shown to have moved anything.
     """
-    # Lazy for the reason every upward reach in this package is: the record
-    # sits in the workflow layer above it.
     from orchestrator.workflow.late_split import (
         exemption_reading as _exemption_reading,
         rewrite_reading as _rewrite_reading,
@@ -193,30 +122,15 @@ def _rotated_onto(state: PinnedState, local_head: str) -> bool:
 def _left_mid_transfer(state: PinnedState) -> bool:
     """Whether a permission on this comment still says a push is owed.
 
-    Asked where a recovery is about to walk away from an attempt rather than
-    finish it, and asked of the record alone: no fetch, no checkout, no
-    comparison -- none of which the caller is on a road to make. What it needs
-    to know is only whether walking away would leave a human's verdict
-    licensed onto a commit no push carried, with the approval debt granted
-    beside it still standing.
+    Asked of the record alone: no fetch, no checkout, no comparison.
 
-    Fail-closed in the same direction every reader of this record is. A group
-    this build cannot read back whole answers yes, because "not shown to be
-    over" is the only reading available to a caller deciding whether it is
-    safe to forget one -- and so does any group beside an exemption the
-    comment claims and cannot show, since nothing can then say which verdict
-    the group is about.
-
-    A group the EXEMPTION has moved past is the one exception, passed over
-    exactly as `_standing_permission` passes it over. A settled rotation is
-    never cleared, so a later adjudication accepting fresh work leaves it
-    describing a commit nothing exempts -- which the fail-closed reader
-    answers with the same bare None a damaged group gets. Read as owed, that
-    history would hold every attempt this issue makes under a relabel, however
-    untouched, in a park nothing it did could release.
+    Any group beside an exemption the comment claims and cannot show answers yes,
+    since nothing can then say which verdict the group is about. One the exemption
+    has moved past answers no, as `_standing_permission` passes it over, for the
+    reason `docs/state-machine.md#pinned-state` ("Pinned state") gives. Any other is
+    `rewrite_reading.outstanding_permission`'s to answer, one this build cannot
+    read back whole included.
     """
-    # Lazy for the reason every upward reach in this package is: the record
-    # sits in the workflow layer above it.
     from orchestrator.workflow.late_split import (
         exemption_reading as _exemption_reading,
         rewrite_reading as _rewrite_reading,

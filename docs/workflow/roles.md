@@ -610,10 +610,8 @@ rather than parsed, since every term of an authorization but the digest is the p
 the contribution between the pair the record names is fingerprinted again here and held to what that record says.
 Only the exemption, and the candidate goes to the ordinary cumulative reading —
 `implementing/late_authority.py` is where the two are asked together. Between the settlement and the publication the
-exemption also holds the branch out of the base refresh — but on two conditions, since the record is never cleared
-and freezing on its presence would take every issue that ever earned a verdict out of the refresh for good. The head
-has to still be that commit, and the stage that has to act on it has to still have the issue: past the handoff the
-branch is review's, and keeping a pushed branch in step with base is the PR-aware sync's job.
+exemption also holds the branch out of the base refresh, on the conditions
+[Base refresh](../state-machine/labels-and-state.md#base-refresh) gives.
 
 `late_approved_sha` names the commit the gate itself approved and has still to push, which a crash
 in that window brings back here with its generation already retired: re-deciding it there would measure a settled
@@ -1569,7 +1567,7 @@ are indistinguishable from the outside, so the marker this generation stamps int
 among the issue's comments before another is posted. That search is asked only when the flag is unset, so a resume
 past the announcement costs nothing.
 
-The pull request this cycle's work is on then gets superseded through the new `supersede_pr` helper: one marked notice
+The pull request this cycle's work is on then gets superseded through the `supersede_pr` helper: one marked notice
 linking forward to the umbrella, every child, the snapshot ref, and the exact commit, and a close if it is still open.
 Which pull request that is is decided by the side of publication the generation was entered on, and by the **entry**
 rather than by the hold beside it — both can name the same pull request, since a generation entered past the first

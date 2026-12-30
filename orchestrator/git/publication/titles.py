@@ -2,35 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a published subject line may say, and which one gets written.
 
-Every surface here answers one question -- what subject the orchestrator
-writes on a pull request and on the commit a squash collapses to -- and each
-is built from the one below it: the patterns say which lines carry a prefix,
-the two history reads supply the lines they are read on, and the inference and
-the selection above them decide. The type list tells the inference alone which
-prefixes are not repo-local, and a predicate cannot drift from the caller that
-picks a title with it.
-
-The ` (#N)` reference a published commit subject ends in is not chosen here:
-a pull request's title is picked before the request has a number, so
-``pr_references`` beside this owner spells it for the commits published onto
-one, and the selection below never adds it.
-
-What that selection does ask the same owner for is the REMOVAL of the tracked
-issue's reference, from every line it reuses. The subject contract every
-commit-producing prompt carries already reserves that trailing number for
-publication, so a conforming subject arrives without one and the removal does
-nothing to it. What it covers is the lines no contract reaches: a commit made
-before that contract, one a human wrote by hand, and an issue title somebody
-typed the number onto the end of. Any of those would put the issue on a title
-whose own pull request body is what links the issue -- the same link spelled
-from the wrong side, and named twice. Asking the one owner that decides
-references leaves this removal and the later rewrite agreeing on which number
-is the issue's and which is somebody else's, so a title and the commit
-published under it cannot disagree about what a subject may keep.
-
-The history reads are commit MESSAGES, not branch geometry: what is asked of
-git here is what past subjects say, so ``probes`` beside this owner keeps the
-ahead/behind and fork-point reads and this one never consults them.
+The tracked issue's trailing reference is taken off every line the title
+selection reuses, and no reference is appended: a title is picked before the
+request has a number. Which lines carry such a reference, and why it goes, is in
+`docs/workflow.md#commit-subject-contract-in-commit-producing-prompts` ("The
+commit-subject contract in commit-producing prompts").
 """
 from __future__ import annotations
 
@@ -55,14 +31,7 @@ _PREFIX_TOKEN_RE = re.compile(r"^([a-z][a-z0-9-]*)(?:\([^)]+\))?!?:\s+\S")
 
 
 def _first_commit_subject(spec: _config_models.RepoSpec, worktree: Path) -> str:
-    """Subject line of the oldest commit in `origin/<base>..HEAD`, or ''.
-
-    Used by `_on_commits` to derive a PR title from what the agent actually
-    wrote, so the PR title matches the commit history when the subject is
-    reusable. Reads the base branch from the spec so a multi-repo deployment
-    with mixed default branches (e.g. one repo on `main`, another on
-    `master`) compares against the right remote.
-    """
+    """Subject line of the oldest commit in `<remote>/<base>..HEAD`, or ''."""
     log_result = commands._git(
         "log", "--reverse", "--format=%s",
         f"{spec.remote_name}/{spec.base_branch}..HEAD",
@@ -77,9 +46,8 @@ def _first_commit_subject(spec: _config_models.RepoSpec, worktree: Path) -> str:
 def _is_prefixed_subject(subject: str) -> bool:
     """True if `subject` is a reusable `<token>: <subject>` line.
 
-    Any lowercase prefix counts, so a repo-local `event:` / `career:`
-    subject is reused verbatim rather than discarded for a synthesized
-    `feat:`.
+    Any prefix of lowercase letters, digits, and hyphens that starts with a
+    letter counts, a repo-local `event:` / `career:` included.
     """
     return bool(_PREFIXED_RE.match(subject or ""))
 
@@ -120,13 +88,9 @@ def _infer_subject_prefix(
 ) -> str:
     """Fallback `<type>` prefix for an orchestrator-synthesized subject.
 
-    Called only when neither the agent's first commit subject nor the issue
-    title already carries a reusable `<prefix>:` form. When a repo-local
-    prefix (one outside the Conventional Commits allowlist, e.g. `event:` /
-    `career:`) dominates recent base-branch history, reuse it so the
-    synthesized subject matches the repo's own style instead of blindly
-    defaulting to `feat:`. Otherwise fall back to `fix` for bug-labelled
-    issues and `feat` everywhere else.
+    The most common prefix of recent base-branch history where that is
+    repo-local (outside the Conventional Commits allowlist), and otherwise
+    `fix` for an issue labelled `bug` or `fix` and `feat` everywhere else.
     """
     counts: Counter[str] = Counter()
     for subject in _recent_base_subjects(spec, worktree):
@@ -156,20 +120,10 @@ def _pr_title_from_commit_or_issue(
     Prefer the agent's first commit subject when it already carries a
     reusable `<prefix>:` form (so the PR title matches the commit history),
     then the issue title when it does, and only otherwise synthesize a
-    `<fallback_prefix>: <issue title>` -- `fallback_prefix` comes from
-    `_infer_subject_prefix`, so the synthesized form honors the repo's own
-    style. Traceability is preserved by the `Resolves #<n>` line in the PR
-    body, so the title stays clean.
+    `<fallback_prefix>: <issue title>`.
 
-    Each candidate sheds the tracked issue's trailing reference through
-    `pr_references` before it is weighed, and nothing is appended in its
-    place. A subject written under the contract carries no such reference and
-    is handed back untouched; the removal is what covers the lines that
-    contract does not reach -- a commit made before it, one a human wrote by
-    hand, and an issue title with the number typed onto the end. A reference
-    to any other number is somebody else's link and survives, as does a number
-    written into the middle of the line, which is prose rather than a
-    reference. Stripping ahead of the prefix test rather than after it is what
+    Each candidate sheds the tracked issue's trailing reference before it is
+    weighed. Stripping ahead of the prefix test rather than after it is what
     keeps a line that was only a reference (`feat: (#12)`) from being reused
     as a title with nothing left after the colon.
     """

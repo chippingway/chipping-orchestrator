@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Classify how far a rebase's exemption transfer reached.
 
-The bounded handoff vocabulary distinguishes missing, outstanding,
-settled, and unprovable claims. Reading a workflow authorization phase
-waits for the call that needs that higher-layer record.
+What each handoff stands for is in `docs/state-machine.md#pinned-state` ("Late
+generation state").
 """
 from __future__ import annotations
 

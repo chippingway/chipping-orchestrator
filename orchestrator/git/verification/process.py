@@ -2,13 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """One verify command's subprocess lifecycle and its `VerifyCommandOutcome` verdict.
 
-Spawning, group teardown, and bounded draining live beside the classification
-that reads their outcome because the verdict depends on how the shell was torn
-down: a timeout keeps only what the bounded drain rescued, while a completed
-command is judged on its exit code plus the worktree probes. The shell is
-started into its own process group and drained through the agent package's
-process-group owner, so the shutdown sweep reaches an in-flight verify child
-exactly as it reaches an agent run.
+A timeout keeps only what the bounded drain rescued, while a completed command
+is judged on its exit code plus the worktree probes. How a verify group is
+reached at shutdown is in `docs/architecture.md#process-model` ("Signals").
 """
 from __future__ import annotations
 
@@ -31,12 +27,7 @@ _DRAIN_BUDGET_SECONDS = 5
 
 
 def _combine_output(stdout: str, stderr: str) -> str:
-    """Merge a command's captured stdout and stderr into one block.
-
-    stderr is appended after stdout (newline-separated when stdout did not
-    end in one) so a failing build with all its diagnostics on stderr
-    surfaces in a single block in the park comment.
-    """
+    """One block of a command's captured stdout, then its stderr from a new line."""
     combined = stdout or ""
     if stderr:
         if combined and not combined.endswith("\n"):
@@ -49,13 +40,11 @@ def _kill_verify_group(proc: subprocess.Popen) -> None:
     """SIGKILL a timed-out verify command's whole process group.
 
     `start_new_session=True` made `proc.pid` a group leader, so one `killpg`
-    tears down the shell AND every descendant (`make -j` workers, pytest-xdist
-    forkers, backgrounded `&` subshells) together -- a plain `proc.kill()`
-    reaps only the shell and lets a survivor keep mutating the worktree after
+    signals the shell AND the descendants still in its group (`make -j` workers,
+    pytest-xdist forkers, backgrounded `&` subshells) -- a plain `proc.kill()`
+    signals only the shell and lets a survivor keep mutating the worktree after
     the orchestrator has already posted `verify_timeout` and parked the issue.
-    `os.getpgid(proc.pid)` reads that group id; `ProcessLookupError` /
-    `PermissionError` cover the race where the shell exited between the
-    timeout firing and this call (nothing left to kill).
+    A group already gone, or one this user may not signal, is passed over.
     """
     with suppress(ProcessLookupError, PermissionError):
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -64,10 +53,11 @@ def _kill_verify_group(proc: subprocess.Popen) -> None:
 def _drain_verify_output(proc: subprocess.Popen) -> tuple[str, str]:
     """Read whatever a killed verify shell buffered, killing harder if it hangs.
 
-    A bounded first drain covers the normal case. If it times out -- a
-    descendant that escaped the group via its own `setsid` is still holding
-    the pipe fd open -- `proc.kill()` reaps the leader and a second bounded
-    drain runs. Returns `("", "")` if both drains time out.
+    A bounded first drain covers the normal case. If it times out -- as when a
+    descendant that escaped the group via its own `setsid` still holds the pipe
+    fd open -- `proc.kill()` signals a shell that has not exited and a second
+    bounded drain runs. Returns `("", "")` if both drains time out, with the
+    shell then not known to be reaped.
     """
     drained = _process_groups.communicate_bounded(proc, _DRAIN_BUDGET_SECONDS)
     if drained is None:
@@ -99,8 +89,8 @@ def _timeout_verify_result(
 ) -> _models.VerifyCommandOutcome:
     """Kill a timed-out verify group and retain its bounded partial output.
 
-    Nothing is read after the kill, so the after-readings stay None rather
-    than repeating the baseline as though HEAD and its tree had been observed.
+    HEAD and its tree are not read after the kill, so the after-readings stay None
+    rather than repeating the baseline as though they had been observed.
     """
     _kill_verify_group(proc)
     partial_output = _combine_output(*_drain_verify_output(proc))
@@ -124,9 +114,9 @@ def _completed_verify_result(
 ) -> _models.VerifyCommandOutcome:
     """Classify one completed command into its outcome record.
 
-    HEAD and its tree are read after every command, a failing one included, so
-    the transcript records what each command left behind. A zero exit passes
-    only on a status read that proved the worktree clean, and then only if
+    HEAD is read whatever the exit code, and its tree wherever HEAD could be read,
+    so the transcript records what a failing command left behind too. A zero exit
+    passes only on a status read that proved the worktree clean, and then only if
     both readings match the baseline.
     """
     head_after = _probes._head_sha(worktree)

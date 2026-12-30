@@ -2,10 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hardened checkout reads and clone reads serialized with worktree mutations.
 
-Two checkout reads are spelled here rather than at their caller: whether git
-reads a directory as the root of its own work tree, and which branch an
-unfinished rebase in the tree is rewriting, since a rebase leaves HEAD
-detached until it finishes.
+What the hardening turns off is in
+`docs/architecture.md#hardened-local-git-gitcommands_git_hardened`.
 """
 from __future__ import annotations
 
@@ -34,9 +32,7 @@ def _hardened_read(
 
     `None` is the reading that did not happen -- a git that could not be
     spawned, a `root` the host will not run a process in -- as against the
-    non-zero result a caller reads off a command that did. Both fail closed
-    downstream, but only one of them says anything about the artifact, so
-    they are not folded together here.
+    non-zero result a caller reads off a command that did.
     """
     try:
         return commands._git_hardened(*args, cwd=root)
@@ -90,8 +86,7 @@ def _rebased_branch(worktree: Path) -> tuple[ProbeAnswer, str]:
     A rebase leaves HEAD detached until it finishes, so a checkout an
     interrupted rebase or a conflict left mid-replay names no branch through
     HEAD; the state directory git keeps for the rebase names the branch it is
-    rewriting, and that is the one reading that ties the detached tree to a
-    branch. `REFUTED` is no rebase in progress, or one rewriting a detached
+    rewriting. `REFUTED` is no rebase in progress, or one rewriting a detached
     HEAD; `UNREADABLE` is a git or a file that would not answer.
     """
     for head_name in _REBASE_HEAD_NAMES:
@@ -108,13 +103,12 @@ def _rebased_branch(worktree: Path) -> tuple[ProbeAnswer, str]:
 def _clone_read(
     spec: _config_models.RepoSpec, *args: str,
 ) -> subprocess.CompletedProcess | None:
-    """The same read against the clone, under the lock its refs move behind.
+    """`_hardened_read` in the clone, under the clone's `locks._target_root_lock`.
 
-    Every mutation of this clone's worktrees and branches serializes on that
-    lock, so a ref read taken outside it can land between a `worktree add`
-    and the branch it creates -- and answer that a branch this orchestrator
-    is in the middle of publishing does not exist. The lock is re-entrant, so
-    a caller already holding it pays nothing for asking again.
+    This entry's worktrees are added under that lock, so a ref read taken
+    outside it can land between a `worktree add` and the branch it creates --
+    and answer that a branch this orchestrator is in the middle of publishing
+    does not exist.
     """
     with locks._target_root_lock(spec.target_root):
         return _hardened_read(spec.target_root, *args)

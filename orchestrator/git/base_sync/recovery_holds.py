@@ -3,12 +3,9 @@
 """Hold, and answer, an auto-rebase anchor the ordinary recovery cannot reach.
 
 That road starts from a head it can read, over a checkout the refresh walked.
-A checkout whose base lag cannot be counted names a commit nothing here can
-read, so the refresh takes the fail-closed abort over it directly. And a tick
-the refresh never reached leaves the anchor for the dispatcher, which asks
-here whether that holds the stage handler back and what a held tick is owed:
-a missing checkout restored where the refresh drives the label, and the
-refresh's own ineligible answer where it does not.
+What a checkout whose base lag cannot be counted, and a tick the refresh never
+reached, are owed instead is in `docs/state-machine.md#pinned-state` ("Pinned
+state").
 
 The hold reads the refusals it releases for off their own owners -- the
 hard-skip off `refresh_selection`, the late claims off `frozen` -- so it and
@@ -66,39 +63,10 @@ def _recovery_holds_dispatch(
 ) -> bool:
     """Whether an unfinished auto-rebase attempt holds this issue's handler.
 
-    The anchor is the refresh's to answer, and the refresh answers it ahead of
-    every handler -- but only on a tick that REACHES it. A base fetch that
-    failed, a pull request that would not read, an issue that would not fetch:
-    each returns before the recovery runs and leaves the anchor exactly where
-    it was. The handler behind the dispatcher then runs over a checkout
-    standing on a replay no push has published -- a reviewer spawned on
-    `validating`, a developer resumed on `fixing`, a decomposer spawned over a
-    measured generation -- which is precisely the agent an interrupted rebase
-    must not cost. So the dispatcher defers while the anchor stands.
-
-    Every label the refresh does NOT drive is held, whatever else stands: a
-    read-only conversation stage, a decided commit, and a generation an
-    adjudication is still deciding included. What the refresh would answer
-    there reads no pull request and fetches nothing, so the dispatcher takes
-    that road itself rather than waiting on a walk that may never come -- a
-    clear, or the stranded park, and over a checkout that is not on disk the
-    park -- and there is nothing for a release to wait out. Beside a live
-    adjudication the dispatcher first hands the replay to it where the two
-    records describe one (`workflow/engine/rewrite_takeover.py`), so an anchor
-    reaching this hold there is one that handoff refused.
-
-    On a label the refresh DOES drive, one shape is released, because it is
-    ended by an owner ahead of every stage handler and a hold over it would
-    never end: a late claim the dispatcher's own reconciliation answers -- a
-    frozen pair, an approved push -- which freezes the refresh out, sits
-    behind this question, and asks it again once it has run. Every other
-    record or park the refresh freezes on is a handler's to end and holds, a
-    park some stage left included: its handler takes it down on a reply and
-    runs straight on into the agent the park was holding back, so the refresh
-    answers the anchor under it instead, with the recovery alone. A checkout
-    that is not on disk is held and restored for the next refresh to walk,
-    and one whose HEAD names a commit nothing can read is held until the
-    refresh has answered it with its reset and park.
+    Every label the refresh does not drive is held. On one it does, a late claim
+    releases the hold, since the dispatcher's own reconciliation answers that ahead
+    of every stage handler and asks this again once it has run, and so does a
+    checkout nothing can read under a park of the refresh's own (`_refresh_reaches`).
 
     An operator's hard-skip releases on every label, since no handler runs
     under one. Asked of the label the dispatcher resolved rather than read
@@ -124,19 +92,12 @@ def _refresh_reaches(
 
     Asked last, because it is the only question in the hold that costs git.
 
-    A HEAD that reads as a commit this store holds is the ordinary case, and
-    it waits. So does one that does not, until the refresh has ANSWERED it:
-    the base lag over such a checkout cannot be counted, and the refresh takes
-    that as its cue to reset and park -- but a refresh that never reached the
-    checkout, its base fetch having failed, has answered nothing, and a
-    handler let through then would run over an anchor no road has read. Only
-    the park that answer writes releases the hold, since past it the reply
-    that retries is the refresh's own and every stage handler stands down on
-    it anyway.
+    Only a refresh's own park over a HEAD nothing can read ends the wait, since past
+    it the reply that retries is the refresh's own.
 
     The HEAD is proved to be a commit rather than read as a name, because a
     ref pointed at an object this store does not hold still names one -- and
-    it is exactly that checkout whose lag the refresh cannot count.
+    the refresh cannot count that checkout's lag.
     """
     head = _probes._head_sha(worktree)
     if head and _probes._commit_present(worktree, head):
@@ -159,27 +120,14 @@ def _answers_an_unreadable_checkout(
     consumed_comment_id: int | None,
     **answers: Callable[..., object] | None,
 ) -> bool:
-    """Reset and park an anchor over a checkout whose HEAD cannot be read.
+    """Ask for the guarded rollback over a checkout whose lag against base could not be counted.
 
-    The one state no recovery road can classify, because every one of them
-    starts from a head it can read. The refresh counts the lag before any of
-    them runs, and a count that fails over a pinned anchor is a checkout
-    naming a commit this store does not hold -- a half-arrived fetch, a store
-    pruned under a crashed tick, a ref somebody pointed at nothing. Left
-    alone, the anchor stands for good: the refresh stops before the recovery
-    every tick, and the dispatcher defers to a recovery that never comes.
+    Left alone, the anchor would stand for as long as the count fails: the refresh
+    stops before the recovery, and the dispatcher defers to one that never comes.
 
-    So it takes the fail-closed abort every unverifiable reading takes: the
-    branch goes back onto the anchor, which is the head the pull request
-    carries, and a human is asked. Records follow the reset rather than the
-    intent -- a reset git refuses drops none of them, so the tick after a
-    repair still has the anchor to come back with. `answers` are the
-    workflow recovery's, handed on to the abort's recovery context as every
-    recovery road's are (`_AutoRebaseRecoveryContext`), by the workflow's
-    recovery (`workflow/engine/rewrite_recovery.answers_an_unreadable_checkout`):
-    what it owes over a reset that landed (`settles_over_a_reset`) and what it
-    asks before the park of one that did not (`proves_before_a_park`). An
-    answer not handed in is the context's None.
+    `answers` are the workflow recovery's, handed on to the abort's recovery
+    context (`_AutoRebaseRecoveryContext`). An answer not handed in is the
+    context's None.
     """
     return snapshot._abort_recovery_unverified(
         _AutoRebaseRecoveryContext(
@@ -200,12 +148,7 @@ def _answers_an_unreadable_checkout(
 
 
 def _held_anchor_context(gh, spec, issue, state, label) -> _AutoRebaseRecoveryContext:
-    """The recovery context an anchor the dispatcher holds a handler back for is read and answered in.
-
-    The dispatcher asks the hold over its checkout, and hands it to the answer
-    (`_answers_a_held_anchor`) with what the workflow asks before a park keeps
-    the attempt.
-    """
+    """The recovery context an anchor the dispatcher holds a handler back for is read and answered in."""
     return _AutoRebaseRecoveryContext(
         gh=gh,
         spec=spec,
@@ -225,30 +168,15 @@ def _answers_a_held_anchor(
 ) -> None:
     """What an anchor the dispatcher holds a handler back for is owed.
 
-    Where the refresh drives the label, the refresh is what answers it, and
-    the one thing it can be missing is a checkout to walk: only the checkouts
-    that exist are walked, so one that is not on disk is brought back and
-    nothing else, and the next refresh classifies the anchor over whatever the
-    local branch still names.
+    Where the refresh drives the label, a restore of a checkout not found on disk
+    is attempted (`_restores_the_checkout`), for the next refresh to walk, and
+    nothing else. Where it does not, the refresh's own ineligible road is taken
+    here, toward a clear or the stranded park, and with none found toward the
+    park, since there is no head to read. Nothing is answered where
+    `_stands_on_its_branch` refuses.
 
-    Where it does not, what the refresh would answer is the ineligible road,
-    which reads no pull request and fetches nothing -- so it is taken here
-    rather than left for a walk that may never come: a failed base fetch
-    returns before any, and a read-only stage or a decided commit is skipped
-    without one. Over a checkout on disk it is that road exactly, a clear or
-    the stranded park. With no checkout there is no head to read, which that
-    road parks on too. The park is taken once, with every record kept: a
-    human who puts the label back and replies sends the issue down the
-    recovery, and one who reconciles the record by hand ends the hold with it
-    -- the only road beside a live adjudication, whose own guard puts its
-    label back, which is what that park then asks for.
-
-    Reached under the writer claim the dispatching worker holds, which is the
-    claim the refresh syncs a worktree under, so it never runs beside a
-    refresh of the same issue on this host -- and it asks for no claim of its
-    own, which that hold would refuse. `proves_before_a_park` is what the
-    workflow's recovery asks before the stranded park keeps the attempt
-    (`_AutoRebaseRecoveryContext.proves_before_a_park`).
+    `proves_before_a_park` is what the workflow's recovery asks before that park
+    keeps the attempt (`_AutoRebaseRecoveryContext.proves_before_a_park`).
     """
     context = replace(context, proves_before_a_park=proves_before_a_park)
     if context.label in _PR_REFRESH_DETOUR_LABELS:
@@ -266,13 +194,10 @@ def _answers_a_held_anchor(
 def _stands_on_its_branch(context: _AutoRebaseRecoveryContext) -> bool:
     """Whether the record and the checkout let the ineligible road answer a held anchor.
 
-    That road reads the checkout's head as the attempt's and clears the
-    attempt or parks it, so it is taken only over a record naming the
-    issue's current branch and a tree at its path proven the issue's own --
-    detached by an unfinished rebase of exactly that branch included, which
-    is how an interrupted attempt leaves it (`creation._retained_checkout`).
-    A refusal has been said where it was met, and the hold stands with every
-    record kept and nothing posted.
+    The record has to name a branch live work may use (`naming._admitted_branch`), and
+    a tree at its path be proven the issue's own, one an unfinished rebase of it left
+    detached included (`creation._retained_checkout`). A refusal has been said where
+    it was met, and the hold stands with every record kept and nothing posted.
     """
     if _worktree_naming._admitted_branch(context.state, context.spec, context.issue.number) is None:
         log.warning(
@@ -288,22 +213,15 @@ def _stands_on_its_branch(context: _AutoRebaseRecoveryContext) -> bool:
 
 
 def _restores_the_checkout(spec, issue_number: int, state) -> None:
-    """Bring back the checkout an unanswered anchor names, and nothing else.
+    """Try to bring back the checkout an unanswered anchor is about, and nothing else.
 
-    The stage handler that would recreate it rebuilds it onto whatever the
-    local branch still names, which for an interrupted rebase is the
-    unpublished replay, and then hands that to an agent. Restored here
-    instead, nothing runs behind the restore: the tick stays held, and the
-    next refresh walks the checkout and classifies the anchor over it.
-
-    Restored from the pull request's own branch, the way every other checkout
-    onto a publication is, so a local ref that survived the checkout is what
-    comes back and a missing one is rebuilt from the remote. A restore that
-    fails is logged rather than raised: the dispatcher still holds the tick,
-    and the next one tries again. A record naming no branch live work may use
-    restores nothing, and neither does a branch or checkout the creator
-    refuses: the refusal has been said where it was met, and the hold stands
-    with nothing restored for a human to reconcile.
+    Restored through the creator a live pull request's checkout comes from
+    (`_ensure_pr_worktree`), under its rules. A restore that fails is logged
+    rather than raised: the dispatcher still holds the tick, and the next one
+    tries again. A record naming no branch live work may use restores nothing,
+    and neither does a branch or checkout the creator refuses: the refusal has
+    been said where it was met, and the hold stands with nothing restored for a
+    human to reconcile.
     """
     try:
         _worktree_creation._ensure_pr_worktree(

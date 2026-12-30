@@ -1,14 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Pull-request creation, editing, labeling, and branch deletion.
-
-The complete client surface includes the read, developer-report,
-verification-artifact, and retirement owners through this mixin. Reads
-preserve unknown publication evidence, reports and verification artifacts are
-each appended beside the description rather than written into it, and
-retirement keeps its notice and close ordered; these mutation methods retain
-the exact ref the caller proved before asking GitHub to change them.
-"""
+"""Pull-request creation, editing, labeling, and branch deletion."""
 from __future__ import annotations
 
 import logging
@@ -38,13 +30,7 @@ class _PullRequestEvidence(
     _pr_reports.GitHubPullRequestReports,
     _pr_verification.GitHubPullRequestVerification,
 ):
-    """The two append-only evidence surfaces one pull request carries.
-
-    Grouped because they are one kind of thing reached one way: a developer
-    run's report and the workflow's own verification artifact are each posted
-    beside the description and never into it, and each answers on the owner
-    that defines it.
-    """
+    """The two evidence surfaces one pull request carries, each posted beside the description."""
 
 
 class GitHubPullRequestMixin(
@@ -75,14 +61,7 @@ class GitHubPullRequestMixin(
         )
 
     def edit_pr_body(self, pr: PullRequest, body: str) -> None:
-        """Rewrite one pull request's body.
-
-        For a caller that adopts a PR it did not necessarily open -- the
-        discussion stage reuses whatever is open on the branch it published,
-        and implementing reuses that same plan PR once the dev's commits are
-        on the branch -- and so has to make the description say what the
-        branch now carries.
-        """
+        """Replace one pull request's body whole."""
         pr.edit(body=body)
 
     def pr_comment(self, pr_number: int, body: str) -> IssueComment:

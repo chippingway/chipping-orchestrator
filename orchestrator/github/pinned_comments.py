@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """GitHub comment reads, writes, and watermarks for pinned state.
 
-Both writers use the pinned-state parser on the same thread traversal that
-locates the target comment. The whole-state writer can create a pin. The
-strict editor requires the authoritative comment to match the caller's
-reading and reports whether GitHub confirmed the edit.
+What each writer creates, refuses, and answers, and why both decide on the one
+walk they land from, is in `docs/state-machine.md#pinned-state` ("Pinned
+state").
 """
 from __future__ import annotations
 
@@ -28,7 +27,7 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
     """Durable pinned-state reads/writes and issue comment scans."""
 
     def read_pinned_state(self, issue: Issue) -> PinnedState:
-        """Return the first authenticated, state-only pinned comment."""
+        """Return the reading of the first authenticated, state-only pinned comment, or an empty state without one."""
         trusted_login = self.bot_login
         repo = getattr(issue, "repository", None)
         repo_slug = getattr(repo, "full_name", None) or getattr(self, "_repo_slug", None)
@@ -48,27 +47,17 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
         issue: Issue,
         state: PinnedState,
     ) -> PinnedState:
-        """Create or replace the issue's authoritative state-only comment.
+        """Rewrite the pinned comment `state` names, or post one where it names none or that one is gone or not state.
 
-        A `withheld` state is not written at all, and is answered unchanged.
-        So is every state written by a client that does not know whose token
-        it holds: it can authenticate no comment, so it could not tell a
-        refused record from none and would post a pin beside one. A state the
-        walk below finds a record refused admission for -- the comment the
-        caller's id names, or one ahead of it, or one anywhere where that id
-        names no state comment -- is not written either, and that refusal
-        RAISES (`pinned_refusal.RecordRefused`) rather than answering: neither
-        writer may overwrite that comment, create a replacement beside it, or
-        silently stamp it as current, and a caller answered quietly would go
-        on to whatever the write was for over a record nobody can read -- one
-        a human's edit since the caller's reading is enough to leave. A state
-        carrying no version is stamped with the supported one, and a state the
-        next reading would refuse -- another version, a value JSON cannot
-        spell, nesting past the recursion limit -- is not written either.
+        The comment rewritten need not be the one a read takes (`_pinned_comment`).
 
-        The named comment is rewritten only where that same walk admitted it;
-        one that is gone or no longer state is replaced by a new comment, as
-        an issue with nothing pinned is given its first.
+        Nothing is written, and the state is handed back, where it is
+        `withheld` or where this client knows no login. Nothing is written
+        either where `_pinned_comment` answers a record refused admission, and
+        that refusal raises `pinned_refusal.RecordRefused`. Behind those, a
+        state the next reading would refuse (`PinnedAdmission.payload_refusal`)
+        is handed back unwritten. A state carrying no version is stamped with
+        the supported one.
         """
         if state.withheld:
             log.warning(
@@ -115,25 +104,11 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
 
         The strict counterpart of `write_pinned_state`, for a caller that
         derived `state` from a reading and has to land on that reading or
-        nowhere. It never posts: a comment that is gone, that is no longer
-        the authenticated state-only comment it was, or that a supported
-        record ahead of it on the thread has displaced as the one every reader
-        takes, is answered MISSING rather than recreated or edited where no
-        reader would see it. The walk that finds the comment is also the
-        last reading before the edit, so a comment another writer moved since
-        `over` was read -- compared as the comment's JSON spells it, where
-        `null` is not an absent field and `true` is not `1` -- is answered
-        MOVED and left as it stands. Behind that walk, and immediately before
-        the edit, a caller's question is asked (`edit_questions`): an answer
-        that the edit no longer stands is HELD, with nothing sent.
-
-        Nothing is sent over a record refused admission -- answered
-        UNSUPPORTED, or MOVED where it will not parse at all -- nor for a state
-        the next reading would refuse, another version, a value JSON cannot
-        spell, or nesting past the recursion limit, answered UNSUPPORTED. A
-        state carrying no version is stamped with the supported one. A client
-        that does not know whose token it holds authenticates no comment, so
-        its walk finds none and it answers MISSING.
+        nowhere: it never posts, and the walk that finds the comment is its own
+        last reading before the edit. What each answer says of the comment is
+        on `PinnedEdit`. A state carrying no version is stamped with the
+        supported one. The walk of a client that knows no login finds no
+        comment, which is MISSING.
 
         The two requests are the primitives below, so the in-memory double
         answers through this same policy over its own records.
@@ -186,8 +161,7 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
         merely quotes the marker -- an adjudicator explaining itself, a human
         pasting a payload back -- which is right for a reader looking for
         conversation and wrong for one looking for a receipt this orchestrator
-        posted: a sentence carrying somebody else's copy of the marker would
-        be invisible to the only read that could tell it had been said.
+        posted.
 
         `comments` is a read the caller already holds, cut in place of the
         thread's own. A caller deriving several answers from one batch -- the
@@ -223,25 +197,15 @@ class GitHubStateMixin(GitHubIssuePollingMixin):
     ) -> tuple[IssueComment, PinnedState] | None:
         """The comment a write naming `comment_id` answers to, and what it reads as, or None.
 
-        Every comment the walk passes is admitted through the one owner, so
-        the reading a writer decides on is the read it lands from: nothing a
-        writer sends rests on an earlier walk of the thread. The named comment
-        is answered where it is still what `read_pinned_state` would take as a
-        record -- authored by the trusted account, nothing but the marker --
+        The named comment is answered while it still authenticates as state,
         whatever it was admitted as. An authenticated comment refused admission
         is answered in its place where it comes ahead of it, and wherever it is
-        on a thread on which no id is named or the named comment is not state:
-        a caller holding a stale id never reaches past a refused record, nor
-        posts a replacement beside one. None is a thread carrying neither: the
-        named comment gone, edited into prose, or by an author the read does
-        not trust, since a rewrite of that would be the record of nobody's
-        reading.
+        on a thread where no named comment stands as state. None is a thread
+        carrying neither.
 
         `authoritative` is the strict edit's walk, which stops at the first
         record the read would take: a supported one ahead of the named comment
-        answers None as well, since that comment is no longer the record any
-        reader takes, and an edit landing there would be confirmed over a
-        record nobody reads. The whole-state writer walks on past it.
+        answers None as well. The whole-state writer walks on past it.
         """
         trusted_login = self.bot_login
         repo_name = getattr(getattr(issue, "repository", None), "full_name", None)

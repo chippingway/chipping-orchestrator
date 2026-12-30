@@ -1,37 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Which configured repository a local branch belongs to, and which issue.
+"""Which configured repository an issue branch belongs to, and which issue.
 
-A branch found in this host's orchestrator-owned namespace is not evidence of
-anything on its own. Several ``REPOS`` entries may share one `target_root` --
-a public and a private remote over a single checkout is the shape branch
-namespacing exists for -- and their ref stores are one store, so a name there
-is attributed by comparing it against every configured spec at once rather
-than by reading it in isolation. Every function here takes that set.
-
-Two rules, both exact and both failing closed:
-
-* A name is attributed only when a spec's own `naming._branch_name` produces
-  it character for character. Nothing is parsed back into a slug, so a
-  segment no configured entry writes, an extra path component, a padded
-  number, and the flat pre-namespacing `orchestrator/issue-<n>` -- which
-  carries no slug at all -- are left alone rather than reconstructed into a
-  repository, however few entries share the clone.
-* A name several specs derive identically -- two slugs the ref sanitizer
-  cannot tell apart -- is attributed to none of them.
+A name is attributed only when a spec's own `naming._branch_name` produces it
+character for character, and one several specs derive is attributed to none of
+them (`docs/security.md#scheduled-artifact-reclamation`).
 
 The refusal costs one thing -- a branch this scan will not report -- and the
 alternative costs more: a branch attributed to the wrong repository is one a
 caller acts on against the wrong GitHub issue.
-
-The checkouts those branches are standing in ask the same question of a
-directory, and ``checkout_attribution`` answers it for the per-repository
-parent a lossy sanitizer can hand to two entries. A checkout standing on a
-branch name two entries derive is refused with the name (`_shared_branch`),
-since a crafted slug can share another entry's branch while keeping a
-checkout directory of its own; a teardown spending one issue's names
-immediately rather than through a scan asks both rules at once
-(`_sole_claimant`).
 """
 from __future__ import annotations
 
@@ -41,10 +18,6 @@ from collections.abc import Iterable
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import checkout_attribution, naming as _naming, paths
 
-# The channel is named for the worktree-lifecycle domain rather than for this
-# module's path: operators filter the rendered `orchestrator.worktree_lifecycle`
-# prefix and attach handlers to it, so the refusals below report where their
-# filters already point.
 log = logging.getLogger("orchestrator.worktree_lifecycle")
 
 _REF_SEPARATOR = "/"
@@ -57,7 +30,7 @@ _LISTED = ", "
 # issue's own current-layout name.
 IssueBranches = dict[int, tuple[str, ...]]
 
-# What one clone's branches say about the repositories sharing it.
+# What one listing's branches say about the repositories sharing a clone.
 AttributedIssues = dict[_config_models.RepoSpec, IssueBranches]
 
 
@@ -66,14 +39,9 @@ def _matching_owners(
     issue_number: int,
     specs: tuple[_config_models.RepoSpec, ...],
 ) -> tuple[_config_models.RepoSpec, ...]:
-    """Every spec on this clone whose own derivation produces `branch`.
+    """Every one of `specs` whose own derivation produces `branch`.
 
-    The current layout carries the publishing spec's ref-safe slug, so it is
-    matched by re-deriving each spec's name for that issue and comparing:
-    another repository's segment, a segment no ``REPOS`` entry produces, an
-    `issue-<n>` tail hanging under two path components, and the flat name with
-    no segment at all match nobody. More than one match is the sanitizer
-    collision, handed to the caller in the only form that can express it.
+    More than one is the sanitizer collision, for the caller to refuse.
     """
     return tuple(
         spec for spec in specs
@@ -84,15 +52,13 @@ def _matching_owners(
 def _branch_attribution(
     branch: str, specs: tuple[_config_models.RepoSpec, ...],
 ) -> tuple[_config_models.RepoSpec, int] | None:
-    """The repository and issue one local branch belongs to, or None.
+    """The repository and issue one branch belongs to, or None.
 
     None covers three different artifacts, deliberately answered the same
     way: a name carrying no readable issue number, a name no configured
     repository publishes, and a name more than one of them could. Only the
-    last is worth an operator's attention -- the other two describe branches
-    somebody else's tooling, a human, or an earlier layout left in the
-    `orchestrator/` namespace for manual disposition, and a scan that ran
-    every tick would say so every tick.
+    last is worth an operator's attention -- the other two are names no entry
+    in `specs` derives, left for manual disposition.
     """
     issue_number = paths._issue_segment_number(
         branch.rsplit(_REF_SEPARATOR, 1)[-1],
@@ -134,11 +100,10 @@ def _record_attribution(
 def _attributed_issues(
     branches: Iterable[str], specs: tuple[_config_models.RepoSpec, ...],
 ) -> AttributedIssues:
-    """Group one clone's orchestrator branches by repository and issue.
+    """Group one listing's orchestrator branches by repository and issue.
 
     A repository with no branch of its own is absent from the answer rather
-    than present with an empty entry, so a caller reading it back gets the
-    same shape whether the clone holds one repository's branches or several.
+    than present with an empty entry.
     """
     owned: AttributedIssues = {}
     for branch in branches:
@@ -155,12 +120,7 @@ def _shared_branch(
 ) -> bool:
     """Whether another spec among `specs` derives this issue's branch name too.
 
-    The branch rule asked of one repository and issue rather than of a name a
-    listing turned up. A checkout standing on such a name is as unattributable
-    as the name itself: the ref sanitizer's digest suffix lets a crafted slug
-    land on another entry's branch name while the two keep distinct checkout
-    directories, so the directory settles nothing about whose work the tree
-    holds. `spec` itself is always a claimant, whether or not `specs` lists it.
+    `spec` itself is always a claimant, whether or not `specs` lists it.
     """
     claimants = (
         spec, *(other for other in specs if other.slug != spec.slug),
@@ -184,10 +144,8 @@ def _sole_claimant(
 ) -> bool:
     """Whether this issue's current-layout branch and checkout are `spec`'s alone.
 
-    The scan's two collision refusals, asked by a teardown that is handed one
-    repository and one issue instead of a listing: a branch name another
-    configured entry derives identically, and a checkout directory the path
-    sanitizer hands another entry too. Either makes the issue's artifacts
+    False where another configured entry derives the same branch name or is
+    handed the same checkout directory. Either makes the issue's artifacts
     nobody's, so a caller about to delete them leaves them instead. `spec`
     itself is always a claimant, whether or not the configuration lists it.
     """

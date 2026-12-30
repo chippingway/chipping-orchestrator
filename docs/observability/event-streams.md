@@ -766,8 +766,8 @@ anything will be revisited.
 **Fields.** The `ts` / `repo` / `issue` / `event` envelope, plus four extras and nothing else:
 
 - `outcome` — `cleaned`, `retained`, or `failed`. `cleaned` is every artifact the candidate was found holding now gone
-  from this host and the remote, absences included; `retained` is the pass declining to act; `failed` is a step that
-  ran and was refused.
+  from this host and the remote, absences included; `retained` is the pass declining to act on what the candidate still
+  holds, some of which an earlier step may have taken; `failed` is a step it attempted that did not report success.
 - `reason` — the closed code that *fixes* the outcome, listed below. The two fields are separate because two readers
   want different things: a count of what a pass did comes off `outcome`, and what to go and look at off `reason`.
 - `layout` — where the candidate's artifacts were found: `current` (this host still holds the slug-namespaced branch

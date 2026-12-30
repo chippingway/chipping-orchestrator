@@ -1,42 +1,24 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The per-repository token and the askpass session every git call spends it in.
+"""The per-repository token and the askpass session a token-bearing git call spends it in.
 
-The lookup, the askpass script, the detached environment, and the record built
-from them sit on one owner because they are one decision about a secret: which
-repository's token to read, how git is handed it, and how long the file that
-prints it lives. What a caller gets back from a session is the shape a
+What a caller gets back from a session is the shape a
 token-bearing call is spawned from -- a URL naming the `x-access-token`
-username and nothing else, an environment where the token sits as `$GIT_TOKEN`
+username and no token, an environment where the token sits as `$GIT_TOKEN`
 for the askpass script to print, and the token itself, which the caller reads
 back to redact its own stderr. Nothing here puts it in an argv, and that is the guarantee:
 `/proc/<pid>/cmdline` is world-readable and the environment of another user's
 process is not.
 
-A token-bearing call reaches that session through one admission, written once
-here rather than at each caller: `_TokenOperation.admitted` resolves the token,
-refuses -- and logs -- a checkout whose own config could redirect the call,
-and only then opens the session, in that order, yielding either the session or
-the `_TransportRefusal` that stopped it. What a refusal hands back to its own
-caller -- a failed fetch, a `None`, a `False` -- stays that caller's, so the
-admission decides only whether a token is sent; the record names the operation
-the way each refusal is logged, so one admission writes every caller's lines.
+The script lives for the `with` block that opened the session -- written into a
+private temporary directory, owner-only because /tmp is not, and removed on
+exit. One a killed process leaves behind holds no token: it only prints
+`$GIT_TOKEN`.
 
-The script lives for exactly the `with` block that opened the session --
-written into a private temporary directory, owner-only because /tmp is not,
-and removed on exit, so nothing that prints the token outlives the operation
-it was written for.
-
-Resolution is per repository rather than per process: a deployment serving
-several slugs keeps one token file each, and a call authenticates with the one
-belonging to the repo it names.
-
-Three callers and no others: the two transports -- `branch_transport` and
-`ref_transport` -- and the namespace listing in `ref_discovery`, each importing
-this module directly and entering the admission rather than the steps behind
-it. Nothing republishes these names, and the admission reads the lookup, the
-probe, and the session off their owners at call time, so a test intercepting
-any of them targets the module that defines it.
+The token is resolved for the repository a call names, so a deployment serving
+several slugs can keep one token file each. The order it is resolved in, the
+process-wide sources first, is in
+`docs/configuration.md#github-personal-access-token`.
 """
 from __future__ import annotations
 
@@ -53,18 +35,11 @@ from orchestrator import config
 from orchestrator.config import models as _config_models
 from orchestrator.git import commands
 
-# The channel is named for the git-plumbing domain rather than for this
-# module's path: operators filter the rendered `orchestrator.git_plumbing`
-# prefix and attach handlers to it, so a token this owner could not resolve
-# reports where their filters already point.
 log = logging.getLogger("orchestrator.git_plumbing")
 
 _ASKPASS_MODE = 0o700
 
 # What a token is replaced by wherever a caller reports a call's own output.
-# Spelled once here rather than at each of them because the guarantee is one
-# and belongs to the owner of the secret: nothing this package logs or hands
-# back carries the credential it authenticated with.
 _REDACTED = "***"
 
 
@@ -81,8 +56,7 @@ class _GitAuthSession:
 def _scrubbed(reported: str, token: str) -> str:
     """The output of a token-bearing call with the token taken out of it.
 
-    Spent on the stderr every token-bearing caller logs a refusal with, and
-    once more on the stderr a ref read hands back for somebody else to report.
+    Spent on stderr that is logged or handed back for somebody else to report.
     Neither is a place a credential may reach, and a call is not required to
     have leaked one for the scrub to be worth taking -- the URL git is handed
     names only the `x-access-token` username, so a token in that output is a
@@ -92,7 +66,7 @@ def _scrubbed(reported: str, token: str) -> str:
 
 
 def _resolved_git_token(spec: _config_models.RepoSpec, operation: str) -> str | None:
-    """Resolve a per-repository token and log an operation-specific error."""
+    """The token for the repository `spec` names, or None, logged as what `operation` cannot do."""
     token = config._resolve_github_token(spec.slug)
     if token:
         return token
@@ -105,7 +79,12 @@ def _resolved_git_token(spec: _config_models.RepoSpec, operation: str) -> str | 
 def _git_auth_env(
     askpass: Path, token: str, *, include_identity: bool,
 ) -> dict[str, str]:
-    """Build the detached environment for one token-bearing git command."""
+    """Build the detached environment for one token-bearing git command.
+
+    Global and system config are detached because an agent runs as the same OS
+    user: a url rewrite it planted in `~/.gitconfig` would carry the token to a
+    host of its choosing.
+    """
     auth_env = {
         **os.environ,
         **commands._GIT_NO_PROMPT_ENV,
@@ -149,9 +128,8 @@ class _TransportRefusal(enum.Enum):
     """Why an admission sent no token: none resolved, or a hijackable checkout.
 
     Typed rather than spelled as a falsy session because the branch transport
-    hands back a different diagnostic for each -- a fetch's stderr and a branch
-    read's detail -- while every other caller refuses alike. Neither ever
-    spawned token-bearing git.
+    hands back a different diagnostic for each, as a fetch's stderr or a branch
+    read's detail. Neither refusal ever spawned token-bearing git.
     """
 
     NO_TOKEN = "no token"
@@ -163,7 +141,9 @@ class _TokenOperation:
     """One token-bearing git operation, named the way its refusals are logged.
 
     `cwd` is the checkout whose own config is probed -- the one the call runs
-    in. `operation` finishes the missing-token line ("cannot <operation>"),
+    in. A call about the repository rather than about one checkout names the
+    clone: its config is the one to probe, and a per-issue checkout may already
+    be gone. `operation` finishes the missing-token line ("cannot <operation>"),
     `refused` the hijacking line ("refusing to <refused>: <checkout> ..."), and
     `checkout` says which kind of checkout carried the config, so the lines
     one admission writes name what each caller was doing and where.
@@ -185,8 +165,11 @@ class _TokenOperation:
         without its checkout ever being read; the checkout's config is probed
         next, so no askpass script is written for a call that would be
         refused; and the session opens last, for exactly the caller's `with`
-        block. A refusal yields no session at all, so nothing past it can
-        reach a token.
+        block. A refusal yields no session, so that block is handed no token.
+
+        The probe raises for a git that cannot be spawned or a `cwd` that has been
+        removed, and opening the session raises where the host will not let this
+        process write the askpass script. Neither is answered as a refusal.
         """
         token = _resolved_git_token(spec, self.operation)
         if not token:

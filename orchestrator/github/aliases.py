@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Descriptor that binds a module function unchanged onto a client mixin.
 
-Three owners in this package publish a stateless helper both as a module
-function and as an attribute of the composed `GitHubClient`. Assigning the
-function straight into a mixin body would turn it into an instance method and
-feed the client itself as the first argument, so the read has to go through a
-descriptor that hands the function back untouched -- the same object whether a
-caller reaches it off the module, the class, or an instance.
+Assigning a stateless function straight into a mixin body would turn it into an
+instance method and feed the client itself as the first argument, so the read
+goes through a descriptor that hands the function back untouched -- the same
+object whether a caller reaches it off the module, the class, or an instance.
 """
 from __future__ import annotations
 

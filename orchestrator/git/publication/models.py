@@ -2,35 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """The record a squash hands back, in the three shapes it can end in.
 
-One record rather than a tuple, because the third shape is what a tuple of
-flags could not carry honestly: a candidate the size gate held is neither the
-success a caller hands on nor the failure it parks over, and reading it as
-either is how an adjudication ends up with a park notice on top of it or a
-handoff underneath it.
-
-The validating workflow returns this outcome for both fresh and recovered
-squashes. Its approval handoff uses the count for the publication notice and
-the branch's standing for a failure notice.
+What a held squash leaves on the branch, and how the four places a failed one leaves it in
+are told apart, are in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 # The four places a failed squash can leave the branch, named because the
-# notice behind one is what an operator acts on and no two of them are the
-# same errand. INTACT is the ordinary failure: it aborted before anything
-# destructive or restored what it rewound, so the commits a reviewer approved
-# are at HEAD and squashing by hand starts from them. COLLAPSED is a failure
-# taken over a rewrite an earlier tick left standing -- the approved history is
-# off the tip, and reachable only from the head the record names. BURIED is a
-# branch that grew PAST that head instead: nothing was rewritten and the
-# approved commits are in the branch's own history, under whatever was
-# committed on top of them, so an operator sent to the reflog would be sent
-# past the commits they are looking for. UNKNOWN is none of them shown: a
-# record this build cannot read whole, a recorded head no object here answers
-# to, or a checkout that would not report the head it is on. Told apart rather
-# than folded into a flag, because a notice that guesses between them sends a
-# human looking for commits that are not where it says.
+# notice behind one is what an operator acts on. INTACT is also the default, for
+# a failure with no collapse recorded: it aborted before anything destructive or
+# restored what it rewound.
 BRANCH_INTACT = "intact"
 
 BRANCH_COLLAPSED = "collapsed"
@@ -44,32 +27,16 @@ BRANCH_UNKNOWN = "unknown"
 class _SquashOutcome:
     """What one squash-and-publish did.
 
-    `success` with a `sha` is the ordinary shape: the branch was rewritten and
-    the remote force-pushed to match, `count` naming how many commits the one
-    commit on it replaced and 0 meaning there was nothing for this call to
-    rewrite -- no commits over the base, or a single one already committed
-    under the subject a publication gives it. One is the branch rewritten for
-    its SUBJECT alone: a commit was made and pushed, and no history was
-    replaced by less of it, which is why the notice a handoff posts is owed
-    only above that. A failure carries the `error` its caller parks with and
-    leaves the original commits on the branch.
+    `success` is a branch that went out, or one with no rewrite to make. `count`
+    is how many commits the one commit `sha` replaced: 0 where nothing was
+    rewritten, and 1 where the branch was rewritten for its SUBJECT alone.
 
-    `standing` is what a FAILURE says about the branch it is leaving behind,
-    and it names one of three places rather than answering yes or no. The
-    caller words a human's notice from it, and each of the three sends an
-    operator somewhere different.
+    A failure carries the `error` its caller parks with, and `standing` says
+    which of the four places it leaves the branch in.
 
-    `held` is neither, and it is the gate having taken the issue out of this
-    caller's hands in one of two shapes. RECORDED, something durable names the
-    squashed commit -- an oversized generation the adjudication is deciding
-    about, or a frozen pair whose count never came back -- and the commit
-    stays on the branch for the verdict or the reconciliation that answers it.
-    REFUSED, the gate could not take its reading at all and froze nothing -- a
-    pull request a human closed mid-rewrite, a head somebody moved under it --
-    and it has already parked with the notice that reading earned, while the
-    branch has been put back where the squash found it so the retry has
-    commits to squash, measure, and publish afresh. On both the caller must
-    neither park over the gate's own answer nor carry on with a handoff.
+    `held` is neither: the gate took the issue out of this caller's hands, so
+    the caller must neither park over the gate's own answer nor carry on with a
+    handoff.
     """
 
     success: bool = False

@@ -1,13 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Refuse a recovered replay whose verdict transfer cannot be completed.
+"""Refuse a recovered replay nothing licenses, or a landed head whose route cannot be finished.
 
-An unlicensed replay returns to the anchor through the guarded rollback.
-A push that already landed keeps its checkout and recovery records for
-reconciliation. These outcomes serve the workflow's retry of an unpublished
-replay (`workflow/engine/rewrite_retry.py`) and its recovery of a push already
-landed (`workflow/engine/rewrite_landed.py`), whose reasons the git owner
-names (`landed_recovery`).
+For an unlicensed replay the rollback onto the anchor is asked for, on the
+conditions `persistence._reset_clear_and_park` gives. A head the pull request
+already carries keeps its checkout and its attempt for reconciliation. The
+recovery that ends in either is in `docs/state-machine.md#base-refresh` ("Base
+refresh").
 """
 from __future__ import annotations
 
@@ -29,26 +28,19 @@ def _park_unfinished_recovery(
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
     detail: str,
 ) -> bool:
-    """Park, without a reset, a landed push this tick may not finish.
+    """Ask to park, without a reset, a landed head this tick may not finish.
 
-    The push went out and the route behind it could not be closed. `detail` is
-    the reason it could not, and it is the operator's whole starting point.
+    This tick read the pull request on the checkout's head, or pushed that head
+    itself, and may not finish the route behind it. `detail` is the reason, and it
+    is the operator's whole starting point: that nothing shows this attempt
+    published the head is one of them (`landed_recovery._unfinishable`).
 
-    HEAD is deliberately left alone. Every other park here resets onto the
-    pre-rebase anchor because that is the head the remote still carries; here
-    the remote carries the rewrite instead, so a reset would take the checkout
-    off work the pull request has and hand the next reader a branch behind its
-    own publication.
+    HEAD is deliberately left alone. Every other park here asks for a reset onto
+    the pre-rebase anchor; here a reset could take the checkout off work the pull
+    request has and hand the next reader a branch behind it.
 
-    The anchor stays pinned with it, and that is what makes the park
-    recoverable rather than terminal. It is also the whole reason this park
-    exists rather than the ordinary relabel: the anchor is the only thing that
-    brings this recovery back, so clearing it over a verdict that may not have
-    moved leaves the next tick to measure a rewrite a human already ruled on
-    and route it into adjudication a second time. A human's reply re-enters
-    this route, the remote is read again, and whatever it turns out to be is
-    classified from scratch -- which is why the recovery context is asked
-    first whether the park may go on (`persistence._proves_before_the_park`).
+    The attempt stays pinned with it, and whether the park may go on is asked
+    first, for the reason `persistence._proves_before_the_park` gives.
     """
     if not persistence._proves_before_the_park(context):
         return True
@@ -82,26 +74,16 @@ def _park_unvouched_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor rather than measure a record nobody can read.
+    """Ask for the guarded rollback rather than publish past a claim nobody can vouch for.
 
-    The comment claims something about the commit this issue exempts -- a
-    transfer group short of a member, an exemption it cannot show whole, an
-    identity taken under a scheme this build does not compute -- or a push
-    owed for some other commit with no permission explaining it, and the
-    branch is standing on a replay with nothing on the remote yet.
+    The comment claims an exemption, a transfer, or a debt nobody can tie to this
+    attempt (`transfers._carried_by`), and the checkout is standing on a head the
+    remote is not on.
 
-    Every other road from here ends in the ordinary cumulative gate, and for
-    an adjudicated change that is the wrong answer twice over: the replay is
-    measured past the same ceiling and routed into a second adjudication, with
-    a pull request already open over the work, on the strength of a record
-    nothing checked. The permit refuses the same claim for the same reason, so
-    there is nothing this tick could do with it but ask.
-
-    So the branch goes back onto the anchor -- the head the remote still
-    carries, so nothing is lost that the reflog does not have -- and the issue
-    parks. The record itself is left exactly as it stands: a group this reader
-    cannot vouch for is the only account there is of how the exemption came to
-    name what it names, and the rollback drops only what it can read whole.
+    The road behind this refusal could reach the ordinary cumulative gate, whose
+    reading is no answer for an adjudicated change
+    (`transfer_permits._permits_the_publication`) and whose own write would
+    replace a debt somebody else is owed (`transfer_publication._foreign_debt`).
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
@@ -136,21 +118,9 @@ def _park_refused_permit_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor when the permit for an unpushed replay refuses.
+    """Ask for the guarded rollback when the permit for an unpushed replay refuses.
 
-    The branch is standing on a rewrite of a commit an adjudication accepted
-    and the push it was made for never went out. The permit is the whole of
-    what may let that push out here: measured instead, an oversized replay
-    goes back into adjudication with a pull request already open over the
-    work, and a small one is force-pushed and the route finished with the
-    verdict still on the commit a human ruled on.
-
-    So the branch goes back onto the anchor -- the head the remote carries
-    wherever a retry was ever possible -- and the issue parks. The permission
-    the rollback finds goes with the object it was granted for, on the
-    rollback's own terms: the replay is on no branch after the reset, so a
-    claim about a push that will never happen is dropped, and the exemption
-    stays exactly where the adjudication put it.
+    Why it is not measured instead is `transfer_permits._permits_the_publication`'s.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
@@ -183,29 +153,14 @@ def _park_unproven_replay_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor where nothing can vouch for a replay in flight.
+    """Ask for the guarded rollback where nothing can vouch for a replay in flight.
 
     The attempt died between `git rebase` and the write that names what it
-    produced, so the terms are on the comment, the anchor is on the remote,
-    and no id anywhere names the commit the checkout is standing on. The one
-    thing that can still say whose work it is, is the verdict this issue
-    carries: the permit re-fingerprints the contribution in front of it
-    against the pair a human ruled on, and a replay of that change proves out
-    where a checkout somebody rebuilt does not.
-
-    Reached where that evidence will not assemble at all -- a semantic record
-    this issue never earned or nothing can read, a base the remote would not
-    name, an object this host does not hold. There is nothing left to prove
+    produced, and the evidence a permit would prove the replay by will not
+    assemble (`transfer_evidence._reconstructed`). There is nothing left to prove
     the head by, and the road behind this one is the ordinary cumulative
     reading, which answers a different question: a count says how big a
-    change is, never whose it is. Measured and pushed on that, a worktree
-    rebuilt from elsewhere lands on the pull request under a lease the anchor
-    satisfies.
-
-    So the branch goes back onto the anchor the remote is still carrying and
-    the issue parks. Nothing is lost that the reflog does not have, and the
-    rebase this branch is still owed is one the next tick makes for itself
-    once a human has said the checkout is where they want it.
+    change is, never whose it is.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(

@@ -4,53 +4,14 @@
 
 The count is the prospective pull request's own diff -- the frozen base
 against the exact candidate commit, three-dot, so a base that moved on since
-the branch forked is not read as work this branch did -- and it is deliberately
-the plainest reading of it there is. Every path counts. There is no exemption
-for a lockfile, generated code, a migration, a snapshot, a golden fixture, an
-i18n catalog, a notebook, a vendored tree, a mass move, or a mass reformat: an
-exemption list is a bypass anybody can move work into, and the number is only
-worth adjudicating if a reader can reproduce it from the diff in front of them.
+the branch forked is not read as work this branch did. Every path counts, for
+the reasons `docs/configuration.md#cadence-and-budgets` gives at
+`MAX_ADDED_LINES`. Which inputs the reading is pinned against, and which two it
+refuses because no pin reaches them, is in
+`docs/architecture.md#hardened-local-git-gitcommands_git_hardened`.
 
-Two of the readings that follow from that are git's to make rather than this
-owner's. Binary content has no lines in it to add, so git reports `-` for the
-path and it totals nothing. And a move is not one event here: `--no-renames`
-is passed, so a relocated file is reported as the deletion and the addition it
-literally is, and the content that arrived at its new path counts like content
-arriving anywhere else. With rename detection on it would cost nothing at all,
-which is a candidate made to measure small by moving into place what it was
-going to write anyway.
-
-Which paths have lines at all -- and how many lines they come to -- is decided
-by inputs the agent can write, so the reading is pinned to the commit rather
-than to the checkout it is taken in. The algorithm is part of that: git's
-algorithms pair a change with repeated lines in it differently, and the same
-two commits count 4 additions per path under `myers` and 7 under `histogram`,
-so a count left to `diff.algorithm` is one a `git config` beside the work can
-retune the ceiling from below. By
-default git resolves `.gitattributes` out of the WORKING TREE, so an
-uncommitted `* -diff` beside the work has every path report as binary and a
-candidate of any size measure as zero -- while the pull request a human then
-reads shows the text in full. The attribute source is therefore pinned to the
-candidate's own tree -- in the ENVIRONMENT, since `GIT_ATTR_SOURCE` outranks
-the config a `-c` would set and an inherited one would otherwise name any tree
-it liked -- the user and system attribute files are taken out of the reading,
-and the size above which git stops looking for lines is restated at its default
-so a `core.bigFileThreshold` planted in the shared repository cannot lower it. A
-`.gitattributes` the candidate COMMITS is left to speak: it is part of what is
-being measured and part of what a reviewer sees.
-
-Two inputs are outside all of that, and a measurement refuses rather than
-reports when either is present. `$GIT_DIR/info/attributes` is not config, so no
-override on the command line reaches it, and it outranks the pinned tree. A
-diff driver defined in the repository's own config can declare a path binary
-once anything assigns it. Both live where the agent works, and neither can be
-neutralized from here.
-
-A reading that could not be taken is never a small candidate. A diff that
-failed and a record this build cannot account for are both typed failures with
-no number beside them, because what a failed `git diff` writes to stdout is
-nothing -- the same thing a candidate that changes nothing writes -- and
-publishing on that reading is how an unadjudicated implementation goes out.
+A diff that failed and a record this build cannot account for are both typed
+failures with no number beside them, for the reason `measurement.models` gives.
 """
 from __future__ import annotations
 
@@ -73,28 +34,17 @@ log = logging.getLogger("orchestrator.git_plumbing")
 
 # What the diff is asked for and how it comes back. `--numstat` is the only
 # form that reports per-path counts machine-readably AND says outright that a
-# path was binary; `-z` because the caller counts records rather than reading
-# paths, and git's default output quotes an unusual name and could split one
-# record across what reads as two.
+# path was binary.
 _NUMSTAT = "--numstat"
 
 _NO_RENAMES = "--no-renames"
 
 _NUL_DELIMITED = "-z"
 
-# Spelled on the command line because the worktree's own `.git/config` is
-# agent-writable and `diff.ignoreSubmodules=all` set there would drop a moved
-# gitlink from a count that is supposed to cover every path.
 _IGNORE_SUBMODULES_NONE = "--ignore-submodules=none"
 
-# Which of git's algorithms decides what "added" means, stated at the default
-# rather than left to `diff.algorithm`. The algorithms disagree about how to
-# pair up a change with repeated lines in it, and they disagree by whole lines:
-# the same two commits count 4 additions per path under `myers` and 7 under
-# `histogram`. A number that moves with a setting in the shared repository is
-# not one a verdict can be defended by -- two hosts would adjudicate the same
-# candidate differently, and a `git config` beside the work would retune the
-# ceiling from below it.
+# Named because the same two commits can count 4 additions per path under
+# `myers` and 7 under `histogram`.
 _DIFF_ALGORITHM = "--diff-algorithm=myers"
 
 # `diff.relative` restricts a diff to the directory it is run from and reports
@@ -116,38 +66,21 @@ _NO_ATTRIBUTES_FILE = ("-c", f"core.attributesFile={os.devnull}")
 # threshold of `1` makes every file in the candidate binary.
 _DEFAULT_BIG_FILE_THRESHOLD = ("-c", "core.bigFileThreshold=512m")
 
-# Where the in-tree `.gitattributes` of the diff are read from, and it is an
-# ENVIRONMENT setting rather than a `-c` because that is the one that wins:
-# `GIT_ATTR_SOURCE` outranks the `attr.tree` config, so a value this process
-# inherited would decide the reading over any pin on the command line. Left to
-# itself git reads attributes out of the working tree -- the checkout the agent
-# was just writing in -- so an UNCOMMITTED `* -diff` beside the work would have
-# the commit measure as zero. Pinned to the candidate's own tree, the answer
-# comes from the content being measured and matches what the pull request
-# shows.
 _ATTRIBUTE_SOURCE = "GIT_ATTR_SOURCE"
 
-# The attributes installed beside git itself, which no `-c` reaches either.
-# They are root-owned rather than agent-writable, but a measurement is only
-# worth what it reports on any host, so the host-wide file is left out of it
-# the same way the user's own is.
 _NO_SYSTEM_ATTRIBUTES = MappingProxyType({"GIT_ATTR_NOSYSTEM": "1"})
 
-# The attribute source no command line reaches: not config, so no `-c`
-# overrides it, and it outranks both the pinned tree and the user file.
 _INFO_ATTRIBUTES = "info/attributes"
 
-# Config that can declare a path binary once an attribute assigns it. Global
-# and system config are detached by the hardened envelope, so a match is the
-# shared repository's own -- writable from the agent's worktree, and reachable
-# by nothing on the command line.
+# The keys of a diff driver an attribute can assign to a path: `binary` is what
+# declares the path binary, and the other two are refused beside it. Global and
+# system config are detached by the hardened envelope, so a match is the
+# repository's own.
 _BINARY_DRIVER_CONFIG = r"^diff\..*\.(binary|textconv|command)$"
 
 # The field layout of one `--numstat -z` record: added, deleted, and the path,
 # tab-separated, with `-` in both count fields when git has nothing textual to
-# report for it. Only the two count fields are split off, because a path is
-# allowed to contain a tab and splitting on every one of them would make a
-# legal filename unreadable.
+# report for it.
 _NUMSTAT_FIELDS = 3
 
 _COUNT_FIELDS = 2
@@ -171,13 +104,7 @@ def _measure_candidate(
     missing rather than a diff error standing in for a missing token.
 
     What was established before the stop is carried on the result. A candidate
-    that could not be proved still reports the base that was frozen for it, so
-    the record written before the retry -- and the comment a human reads --
-    names the commit this attempt was going to measure against rather than
-    re-deriving one from a branch that has moved since. The stopping end's own
-    line travels with it for the same reason: this is the last owner that
-    holds it, and everything past here reports a measurement that did not
-    happen from the record alone.
+    that could not be proved still reports the base that was frozen for it.
     """
     base = commits._freeze_base_commit(spec, worktree)
     if not base.is_frozen:
@@ -199,29 +126,12 @@ def _count_added_lines(
 ) -> AdditionMeasurement:
     """Count the lines `candidate_sha` adds against `base_sha`.
 
-    Both ends are ids the caller established, and naming them is what makes
-    the reading repeatable: the same pair measures to the same number on the
-    next tick, on a retry after a crash, and in the diff a human opens to check
-    it. Nothing here consults a ref, so neither the branch moving nor the base
+    Nothing here consults a ref, so neither the branch moving nor the base
     advancing changes what a frozen pair says.
 
-    Hardened for the reasons every read of an agent-writable worktree is, and
-    for one that belongs to this reading in particular: object replacement
-    would have git count the diff of a commit nobody wrote under the id the
-    record names, so the envelope that turns it off is what ties this number to
-    the commit that gets published.
-
-    Pinned as well as hardened, because both what counts as text and how many
-    lines it comes to are decided by inputs that are not commits: the attribute
-    source is the candidate's own tree rather than the checkout the diff is
-    taken in, the user and system attribute files are taken out of it, the
-    big-file threshold is restated at its default, the algorithm that pairs a
-    change up is named, and the diff is held to the whole repository rather
-    than to a directory. The two pins that go in the environment are there
-    because the environment outranks the command line for them -- an inherited
-    `GIT_ATTR_SOURCE` would otherwise name whatever tree it liked. What none of
-    that reaches is refused rather than reported on, since a reading nobody can
-    pin would call a candidate of any size zero.
+    Every failure carries both commits and is logged. An input
+    `_unpinnable_diff_inputs` finds refuses the reading as `DIFF_UNPINNABLE`
+    before the diff is taken.
     """
     unpinnable = _unpinnable_diff_inputs(worktree)
     if unpinnable:
@@ -275,31 +185,16 @@ def _count_added_lines(
 def _pinned_attributes(candidate_sha: str) -> Mapping[str, str]:
     """The environment one diff reads its attributes under.
 
-    Both entries are here rather than on the command line because for these
-    two the environment is what git consults last: an inherited
-    `GIT_ATTR_SOURCE` beats an `attr.tree` given as config, so a `-c` pin would
-    be overridden by whatever the process was started with, and the system
-    attributes answer to no config key at all.
+    The system attributes are turned off here because no `-c` answers for them.
     """
     return {_ATTRIBUTE_SOURCE: candidate_sha, **_NO_SYSTEM_ATTRIBUTES}
 
 
 def _unpinnable_diff_inputs(worktree: Path) -> str:
-    """What would decide this diff that nothing on the command line reaches.
+    """The diff-driver config and attributes file this reading is refused over, or "" for neither.
 
-    Everything else this reading depends on is stated as an override, and an
-    override wins over any config a worktree carries. These two do not answer
-    to one. `$GIT_DIR/info/attributes` is a file rather than a setting, and it
-    outranks every attribute source there is; a diff driver declared in the
-    shared repository's config turns a path binary the moment any attribute
-    assigns it, including one the candidate legitimately committed. Both are
-    writable from the checkout the agent works in.
-
-    So a measurement that finds either refuses instead of reporting, and says
-    what it found: the alternative is a number that reads as a small candidate
-    and was decided by whatever was planted. Empty when the reading can be
-    pinned, and the two findings are joined rather than one shadowing the
-    other, since an operator clearing one has to clear both.
+    The two findings are joined rather than one shadowing the other, since an
+    operator clearing one has to clear both.
     """
     found = []
     drivers = commands._git_hardened(
@@ -315,26 +210,17 @@ def _unpinnable_diff_inputs(worktree: Path) -> str:
 
 
 def _planted_attributes(worktree: Path) -> str:
-    """The repository-local attributes file, named if it carries anything.
+    """What refuses this reading over the repository-local attributes file, or "" for nothing.
 
     Located through git rather than assembled from the worktree path, because
     a linked worktree keeps its own git directory while `info/` stays in the
     shared one -- so the file an agent plants from the issue's checkout is the
     file every other checkout of that clone is measured under.
 
-    Inspected rather than read, and inspected without following a link. The
-    path is one the agent can create, so what sits there is not necessarily a
-    file: a FIFO would block the tick on the open, a symlink to `/dev/zero`
-    would return bytes until the process ran out of memory, and a large regular
-    file would be read into it for nothing. A `stat` of the link itself answers
-    the only question that matters -- is anything there, and does it have
-    content -- without opening whatever is behind it.
-
-    Fail-closed at every step, since the whole point of the check is to refuse:
-    a git directory that cannot be located, an entry that is not a regular
-    file, and one that cannot be stat-ed are all reported as blocking. Only an
-    answer that the path holds an empty regular file, or nothing at all, lets a
-    measurement proceed.
+    Fail-closed at every step: a git directory that cannot be located, an entry
+    that is not a regular file, a link included, and one that cannot be stat-ed
+    are all named as blocking. "" is an empty regular file at that path, or
+    nothing at all.
     """
     located = commands._git_hardened(
         "rev-parse", "--git-path", _INFO_ATTRIBUTES, cwd=worktree,
@@ -361,8 +247,7 @@ def _added_lines(numstat_stdout: str) -> int | None:
 
     None on the first record that cannot be accounted for, rather than a total
     over the rest of them: a partial count is a number that looks exactly like
-    a whole one and would be adjudicated as though a reviewer had seen the
-    paths it skipped.
+    a whole one.
     """
     total = 0
     for record in numstat_stdout.split(_NUL_SEPARATOR):
@@ -378,18 +263,13 @@ def _added_lines(numstat_stdout: str) -> int | None:
 def _record_additions(record: str) -> int | None:
     """The lines one numstat record adds, 0 for binary, None if unreadable.
 
-    Binary is a real answer and zero is the right count for it: the path is in
-    the diff and nothing was ruled out, there are simply no lines in it to add.
-    Anything else this owner cannot read -- a record with a count missing, a
-    count that is not a whole number, a negative one, a record naming no path
-    at all -- is not a count, and saying so is what keeps an unrecognized
-    report from being totalled as nothing.
+    Unreadable is a record short of a field, an added count that is not a whole
+    number, a negative one included, or a record naming no path at all.
 
     Only the two counts are split off the front. A path is bytes, and a tab is
     one of the bytes it may contain -- under `-z` it arrives unquoted, so a
     record split on every tab would report four fields for a perfectly legal
-    filename and refuse the whole count over a path that changed like any
-    other.
+    filename.
     """
     fields = record.split(_FIELD_SEPARATOR, _COUNT_FIELDS)
     if len(fields) != _NUMSTAT_FIELDS or not fields[-1]:

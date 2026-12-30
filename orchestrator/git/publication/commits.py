@@ -2,31 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The commits the orchestrator creates on a branch itself, and how.
 
-There are two. A squash collapses the approved commits into one the
-orchestrator authors, and the documenting stage replaces the docs commit it
-publishes with one whose subject names its pull request. Both are created in a
-checkout an agent can write the config of, so both go through the one hardened
-envelope spelled here -- detached global and system config, with hooks,
-fsmonitor, and signing turned off -- rather than through copies that could each
-lose a different protection.
-
-The replacement is bound to the commit it replaces, never to whatever HEAD is
-by the time it lands. It is built from that commit's own tree, parents, and
-author, so nothing but its message and committer differ, and HEAD is moved onto
-it only by a compare-and-swap against that commit: a checkout something
-committed on in the meantime refuses the move instead of having the newer
-commit rewritten and handed on in the docs commit's place. `git commit --amend`
-cannot make that promise, since it rewrites whatever HEAD is when it runs.
-The swap is about the commit and not the branch, since HEAD names whichever
-branch the checkout is on, so a caller may hand in a question of its own --
-whose checkout this still is -- asked immediately before the move.
-
-The message a replacement starts from is read off the same object, and both
-that read and the rebuild carry the bytes git stored: text capture translates a
-CR LF pair, and a lone CR, into LF on the way in, and a body read that way and
-written back would be one nobody wrote. Which subject a squash is given is
-``titles``'s question, and the reference a published subject ends in is
-``pr_references``'s.
+What envelope they are made in, and what the replacement of a docs commit keeps
+of the commit it replaces, are in
+`docs/architecture.md#hardened-local-git-gitcommands_git_hardened`.
 """
 from __future__ import annotations
 
@@ -40,8 +18,8 @@ from pathlib import Path
 from orchestrator import config
 from orchestrator.git import commands
 
-# The overrides every orchestrator commit is created under, in a checkout whose
-# config an agent can write.
+# The overrides a commit made here is created under, in a checkout whose config
+# an agent can write.
 _COMMIT_OVERRIDES = (
     "-c", "core.hooksPath=/dev/null",
     "-c", "core.fsmonitor=",
@@ -50,7 +28,8 @@ _COMMIT_OVERRIDES = (
 
 # How a message's bytes ride as text and back. Git promises nothing about the
 # encoding of a message, so a byte that is not UTF-8 is carried as a surrogate
-# and written back as the byte it was.
+# and handed back to git as the byte it was. By default `git commit-tree` then
+# stores such a byte re-encoded, as though it had been Latin-1.
 _MESSAGE_ENCODING = "utf-8"
 
 # The header lines a replacement is rebuilt from. Each is matched against the
@@ -72,10 +51,9 @@ _MoveProof = Callable[[], object]
 class _Amendment:
     """What replacing one commit with a new message came to.
 
-    `sha` is the replacement HEAD was moved onto, and empty wherever HEAD was
-    not moved. `moved` says the compare-and-swap refused: HEAD was no longer
-    the commit being replaced, or something else held it. `error` is git's own
-    line for whichever step refused.
+    `sha` is the replacement, empty where none was made. `moved` says git refused
+    the compare-and-swap, as it does where HEAD is no longer the commit being
+    replaced. `error` is what whichever step refused reported.
     """
 
     sha: str = ""
@@ -86,11 +64,10 @@ class _Amendment:
 def _orchestrator_commit_env(
     author: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """Return the hardened identity every orchestrator commit is created under.
+    """Return the hardened environment a commit made here is created under.
 
-    The squash commit is authored and committed as the orchestrator. A
-    replacement keeps the author of the commit it replaces, handed in as
-    `author`, so only its committer is the orchestrator's.
+    Author and committer are both the orchestrator, save where `author` names
+    the author a replacement keeps.
     """
     return {
         **os.environ,
@@ -125,10 +102,7 @@ def _commit_parts(worktree: Path, revision: str) -> tuple[str, str] | None:
 
     Read off the commit object rather than through `git log`, whose output a
     repository-local `log.showSignature` or `i18n.logOutputEncoding` would
-    change, and as bytes rather than as text, whose newline translation would
-    change the message itself -- a caller writes back what it reads here.
-    Hardened, so a planted replacement object cannot answer for the commit
-    either.
+    change.
     """
     read = commands._git_hardened_bytes(
         "cat-file", "commit", revision, cwd=worktree,
@@ -163,11 +137,10 @@ def _amend_commit_message(
 ) -> _Amendment:
     """Replace `commit` at HEAD with a commit carrying `message` instead.
 
-    The replacement is built from `commit` by id, and HEAD is moved onto it
-    only if HEAD is still `commit` when the move lands -- so the id that comes
-    back is the one commit a caller may publish in `commit`'s place, and a HEAD
-    read afterwards is no substitute for it. The index is never read: anything
-    staged stays staged and out of the replacement.
+    HEAD is moved only if it is still `commit` when the move lands, where `git
+    commit --amend` would rewrite whatever HEAD is when it runs. The answer
+    carries a `sha` only where HEAD was moved onto it. The index is never read:
+    anything staged stays staged and out of the replacement.
 
     That compare-and-swap is about the commit and not about the branch: HEAD
     is a symbolic ref, so the move lands on whichever branch HEAD names when
@@ -195,8 +168,8 @@ def _replacement(worktree: Path, commit: str, message: str) -> _Amendment:
     """Create `commit` over again carrying `message`, without moving any ref.
 
     Its tree, its parents, and its author's identity and date are `commit`'s
-    own. A commit object that cannot be read, or one missing a header it is
-    rebuilt from, is refused rather than guessed at.
+    own. A commit object that cannot be read, or one whose tree or author header
+    does not parse, is refused rather than guessed at.
     """
     headers = (_commit_parts(worktree, commit) or ("", ""))[0]
     tree = _TREE_RE.search(headers)
@@ -209,8 +182,7 @@ def _replacement(worktree: Path, commit: str, message: str) -> _Amendment:
         for argument in ("-p", parent)
     ]
     # The message goes in on stdin as the bytes it was read as: an argument
-    # cannot carry every byte a message may hold, and nothing on this path may
-    # translate one.
+    # cannot carry every byte a message may hold.
     created = subprocess.run(
         [
             "git", *_COMMIT_OVERRIDES,

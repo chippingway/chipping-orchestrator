@@ -1,14 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Park an ordinary crash recovery that cannot go on, its checkout and push failures included.
+"""Ask for the rollback of an ordinary crash recovery that cannot go on, its checkout and push failures included.
 
-The workflow's recovery coordinator (`workflow/engine/rewrite_recovery.py`)
-supplies the verified comparison and preserves the order of its decisions,
-and takes the unclassifiable and diverged parks here; its retry
-(`workflow/engine/rewrite_retry.py`) takes the dirty and failed push parks.
-Replay-specific refusal outcomes live with their checkout, publication, and
-transfer owners, and a recovery that lands or finds its push landed is
-finished by the workflow (`workflow/engine/rewrite_finish.py`).
+The failure modes, and the reasons they park under, are in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
@@ -28,7 +23,7 @@ def _reject_unknown_recovery_comparison(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Park when unequal heads cannot be classified as ahead or behind."""
+    """Ask for the guarded rollback when unequal heads cannot be classified as ahead or behind."""
     log.warning(
         "issue=#%d auto-rebase recovery: local HEAD (`%s`) differs "
         "from remote PR head (`%s`) but the divergence probe "
@@ -55,7 +50,7 @@ def _park_diverged_recovery(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor instead of overwriting an out-of-band PR update."""
+    """Ask for the guarded rollback rather than overwrite an out-of-band PR update."""
     spec = context.spec
     local_short = recovery_snapshot.local_head[:8]
     persistence._reset_clear_and_park(
@@ -82,7 +77,7 @@ def _park_dirty_recovery(
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
     dirty_files: list[str],
 ) -> bool:
-    """Reset and clean a recovered rebase that carries worktree changes."""
+    """Ask for the guarded rollback, and the clean behind it, of a recovered rebase whose status names `dirty_files`."""
     local_short = recovery_snapshot.local_head[:8]
     persistence._reset_clear_and_park(
         context,
@@ -105,7 +100,7 @@ def _park_failed_recovery_push(
     context: _AutoRebaseRecoveryContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
-    """Restore the anchor after a recovered force-push fails."""
+    """Ask for the guarded rollback after a recovered force-push fails."""
     local_short = recovery_snapshot.local_head[:8]
     pre_rebase_short = _recovery_notices._short(context.pending_pre_rebase_sha)
     persistence._reset_clear_and_park(

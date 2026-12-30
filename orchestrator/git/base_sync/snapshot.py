@@ -1,21 +1,17 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What an interrupted auto-rebase can still be proven to have done.
+"""Read where an interrupted auto-rebase's checkout and remote branch stand, and clear its attempt.
 
-Nothing here selects an outcome; this owner only establishes the facts one is
-selected from. The pinned recovery anchor says which SHA the PR head carried
-before the rewrite, so the local head plus the freshly fetched remote head are
-what tell an already-published rewrite apart from one that never got pushed.
-Every read that cannot produce both of those SHAs -- a failed fetch, a failed
-or empty `rev-parse` -- resolves to the same fail-closed answer: reset onto the
-anchor and park. A recovery that guessed instead would force-push over a PR
-head it never saw.
-
-The two clears a recovery ends an attempt with here -- under a label the
-refresh no longer drives, and over a checkout that never left the anchor --
-land as the attempt's checkpoint (`checkpoints._lands_the_checkpoint`), staged on
-a copy of the tick's state, so that state drops the attempt only once the
-comment has. Only a clear that landed lets the tick's ordinary rebase go on.
+An interrupted tick's pinned recovery anchor says which SHA the branch stood on
+before the rewrite. The local head and the freshly fetched remote head say where
+each stands now, not how it came to stand there: a rewrite nobody pushed and one
+pushed and then rolled back onto the anchor read alike.
+A remote head that could not be read -- a failed fetch, a failed
+or empty `rev-parse` -- resolves to the same fail-closed answer: the guarded
+rollback onto the anchor (`persistence._reset_clear_and_park`). A recovery that
+guessed instead would push or finish over a PR head it never saw. What a recovery
+decides on these readings is in `docs/state-machine.md#pinned-state` ("Pinned
+state").
 """
 from __future__ import annotations
 
@@ -39,7 +35,7 @@ from orchestrator.git.worktrees import naming as _naming
 def _abort_recovery_unverified(
     context: _AutoRebaseRecoveryContext, detail: str,
 ) -> bool:
-    """Restore the recovery anchor when the remote state cannot be verified."""
+    """Ask for the guarded rollback onto the recovery anchor when the remote state cannot be verified."""
     persistence._reset_clear_and_park(
         context,
         context.pending_pre_rebase_sha,
@@ -60,11 +56,10 @@ def _abort_recovery_unverified(
 def _clear_ineligible_recovery(
     context: _AutoRebaseRecoveryContext,
 ) -> bool:
-    """Clear an interrupted-rebase anchor after an operator relabel; the recovery owns the tick either way.
+    """Clear an interrupted-rebase anchor after an operator relabel; True, landed or not.
 
-    Nothing runs behind it on this tick whether or not the clear lands
-    (`_clears`): one that did not leaves the anchor standing, and the next
-    tick answers it again over whatever the comment then records.
+    No rebase of this tick's follows it. Where the clear did not land
+    (`_clears`), the next tick takes up whatever the comment then records.
     """
     if _clears(context):
         log.info(
@@ -117,9 +112,9 @@ def _fetch_recovery_snapshot(
 def _clear_unchanged_recovery(
     context: _AutoRebaseRecoveryContext,
 ) -> bool:
-    """Clear an anchor when HEAD never moved beyond the pre-rebase SHA; whether the recovery owns the tick.
+    """Clear the attempt of a checkout read standing on its pre-rebase SHA; whether the recovery owns the tick.
 
-    False -- the ordinary rebase goes on from the anchor on this same tick --
+    False -- the ordinary rebase may go on from the anchor on this same tick --
     only once the clear has landed (`_clears`). That rebase pins an anchor of
     its own and pushes behind it, so a clear refused or never confirmed holds
     the tick instead: the attempt the comment still records, or may, is the
@@ -156,7 +151,7 @@ def _read_remote_recovery_head(
     context: _AutoRebaseRecoveryContext,
     branch: str,
 ) -> str | None:
-    """Read the freshly fetched remote PR head or park fail-closed."""
+    """Read the freshly fetched remote PR head, or ask for the guarded rollback and answer None."""
     spec = context.spec
     remote_ref = f"refs/remotes/{spec.remote_name}/{branch}"
     remote_head_result = commands._git_hardened(
@@ -212,8 +207,8 @@ def _complete_recovery_snapshot(
             remote_head=remote_head,
         )
     # A reading that did not happen answers zero and zero, which is what an
-    # in-sync branch answers -- and the heads above already disagree, so the
-    # classifier behind this rejects that pair rather than acting on it.
+    # in-sync branch answers -- and the heads above already disagree, so a
+    # classifier left with the counts alone rejects that pair.
     divergence = publication_probes._branch_divergence(
         context.spec, context.worktree, snapshot.branch,
     )

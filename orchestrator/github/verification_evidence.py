@@ -2,38 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a workflow verification artifact reports, and who witnessed it.
 
-Evidence is a sequence of commands, each with the status it exited and
-whatever transcript the artifact carries for it. The sequence is rendered once,
-here, and its revision is taken here over that rendering, so the digest an
-artifact publishes is taken over one spelling of it whichever presentation
-carries the commands: the hidden payload `verification_payloads` encodes, or
-the quote a reviewer is handed. A revision settled under one of them is the
-revision under the other, and a reread can be exact.
+Evidence is a sequence of commands, rendered once, here, and its revision is
+taken here over that rendering, so a revision settled under the hidden payload
+(`verification_payloads`) is the revision under a reviewer's quote too.
 
-Who ran those commands is part of the evidence rather than a footnote to it.
-This orchestrator can report commands it spawned itself and watched exit; it
-can also carry a reviewer's account of commands nobody here observed. Both are
-publishable and they are not worth the same, so the witness travels with the
-commands and is stated where a reader sees it.
-
-A command that would not render back as the command it names is refused where
-it is declared, which is the only place the two can still be told apart: text
-carrying the backtick that delimits it or a line ending that would make it two
-lines, a transcript carrying the fence that closes it -- at any indent and
-behind any line ending, since a fence closing the block early would show what
-follows as text outside the evidence, and let two different sequences render
-alike and so share one revision -- and either carrying a receipt marker of
-ours, which a thread search recognizes by substring and so would read as a
-step nobody took.
-
-Line endings are read as Python reads them rather than as the newline alone,
-which is wider than the three GitHub breaks a line on. Deliberately: refusing
-one transcript costs its producer a sanitizing pass, while missing one leaves
-a rendering showing content the evidence never reported.
-
-An empty sequence renders as an explicit absence. A section that simply listed
-nothing would read as a run that passed, and the one thing an artifact may
-never do is let the absence of a command stand in for a command that succeeded.
+A command whose text the rendering would show as something else is refused where
+it is declared, which is the only place the two can still be told apart. A
+transcript carrying the fence that closes it is one: closed early, the block
+would show what follows as text outside the evidence, and let two different
+sequences render alike and so share one revision. So is text carrying a receipt
+marker of ours, for the reason `comments.carries_reserved_marker` gives.
 """
 from __future__ import annotations
 
@@ -52,26 +30,23 @@ _TRANSCRIPT = f"\n\n{_OPENING_FENCE}\n{{output}}\n{_FENCE}"
 
 _SEPARATOR = "\n\n"
 
-# What the rendering says when no command ran, spelled out rather than left blank.
+# Spelled out, since a section listing nothing would read as a run that passed.
 NOTHING_RAN = (
     "No verification command was configured, so none ran. This artifact "
     "records that absence and is not evidence that anything passed."
 )
 
 # The characters a command line may not carry: the delimiter it is rendered
-# between, and either line ending that would make it two lines. The carriage
-# return is one of them wherever it stands on its own, since GitHub breaks a
-# line on a bare one and would render whatever follows as its own block.
+# between, and either line ending that would make it two lines, a bare carriage
+# return included, since GitHub breaks a line on one.
 _UNRENDERABLE_IN_COMMAND = frozenset("`\n\r")
 
 
 class ArtifactRefusedError(ValueError):
     """A workflow verification artifact this format will not publish, and why.
 
-    One refusal type across both owners, because a caller publishing an
-    artifact has one thing to catch: a command that would not render back as
-    itself is refused for the same reason an identity the header cannot carry
-    is, and neither can become a comment.
+    One refusal type for the commands, their payload, and the artifact they go
+    out in, because a caller publishing one has one thing to catch.
     """
 
 
@@ -94,11 +69,15 @@ class VerifiedCommand:
 
     `command` is the command line exactly as it was run or reported.
     `exit_status` is what it exited with, and `output` whatever transcript the
-    artifact carries for it -- already redacted and bounded by whoever produced
-    it -- or empty when it carries none.
+    artifact carries for it, neither redacted nor bounded here, or empty when it
+    carries none.
 
-    Refused at construction rather than at rendering, so no reading of a record
-    can hand a caller a command an artifact could not have carried.
+    Its members' types, and that its text is one the rendering's format can
+    carry, are checked at construction rather than at rendering, so no reading
+    of a record can hand a caller a command that fails them. One that passes may
+    still have no revision to publish, which is
+    `verification_payloads.encode_evidence`'s to refuse; where Python cannot
+    convert its status, `rendered` raises `ValueError`.
     """
 
     command: str
@@ -121,7 +100,7 @@ class VerifiedCommand:
         return line + _TRANSCRIPT.format(output=self.output)
 
     def _refusal(self) -> str | None:
-        """Why this command cannot be rendered as it stands, or None when it can."""
+        """Why this command is refused at construction, or None when it is not."""
         if not self._typed():
             return "a reported command is not a command line, a status, and a transcript"
         if not self.command.strip() or _UNRENDERABLE_IN_COMMAND & set(self.command):
@@ -133,12 +112,13 @@ class VerifiedCommand:
         return None
 
     def _fenced(self) -> bool:
-        """Whether the transcript carries a line GitHub would read as closing it.
+        """Whether a line of the transcript opens on the fence, which could close its block.
 
-        Split on every line ending rather than on the newline alone: a fence
-        hidden behind a bare carriage return closes the block where GitHub
-        renders it, while a reader splitting on newlines sees one transcript
-        line that merely contains a fence and never ends.
+        At any indent, and behind every line ending Python reads, which is wider
+        than the three GitHub breaks a line on -- a bare carriage return among
+        them. Deliberately: refusing one transcript costs its producer a
+        sanitizing pass, while missing one leaves a rendering showing content
+        the evidence never reported.
         """
         return any(
             line.lstrip().startswith(_FENCE)
@@ -163,10 +143,5 @@ def render_commands(commands: tuple[VerifiedCommand, ...]) -> str:
 
 
 def content_revision(commands: tuple[VerifiedCommand, ...]) -> str:
-    """The revision of one evidence section: the SHA-256 of its exact rendering.
-
-    Taken over the rendering, and here rather than beside any one way of
-    presenting it, so the hidden payload (`verification_payloads`) and a
-    reviewer's quote name evidence by one revision.
-    """
+    """The revision of one evidence section: the SHA-256 of its exact rendering."""
     return _reports.content_digest(render_commands(commands))

@@ -1,28 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Anchoring one auto-rebase, and the two ways starting it can end badly.
+"""Anchoring one auto-rebase, and the ways starting it can end badly.
 
-The pre-rebase SHA is the whole reason these helpers live together. It is the
-lease a later force-push is pinned to and the anchor a crashed tick is
-recovered from, so it has to be readable before git is allowed to move HEAD
+The pre-rebase SHA is the lease a later force-push is pinned to and the anchor a
+crashed tick is recovered from, so it has to be readable before git may move HEAD
 and pinned before the rewrite runs -- an attempt that mutated the worktree
 first and recorded the anchor second would leave a tick that died in between
-with a rewritten branch nobody can compare against. Between that write and
-the rebase the checkout is proven the issue's own again (`checkout_proof`),
-and a refusal leaves the anchor standing with nothing rebased. Reading it fails closed,
-and a rebase that then fails is aborted back onto it before the outcome is
-routed: conflicted files are the dev agent's work, anything else is a park.
-
-The attempt's own terms go down in the anchor's own statement for the same
-reason the anchor does: they are what a later tick re-asks this attempt's
-publication checks against, and read off the issue after a crash they would
-compare today with today. So does the base tip the rebase is about to replay
-onto, frozen off `<remote>/<base>` before git runs: that ref lives in a store
-the worktree can write, so a reading taken once git has returned may name a
-commit the replay was never made onto, and whether a landed head still stands
-on its base is read against this frozen tip (`attempt_records._recorded_onto`).
-A ref that no longer names it once the rebase returns -- moved while git ran --
-leaves the attempt naming no base at all, which proves nothing.
+with a rewritten branch nobody can compare against. What goes down in that write
+beside it is in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -77,26 +62,12 @@ def _record_auto_rebase_attempt(
     before_sha: str,
     consumed_comment_id: int | None,
 ) -> None:
-    """Persist the anchor, the attempt's terms, and any retry unpark.
+    """Persist the anchor, the attempt's terms, the base tip, and any retry unpark.
 
-    All of it before git runs, because every field here is something the
-    branch moving would make unanswerable. The anchor is the head the pull
-    request is standing on and the head the force-push behind this rebase is
-    leased against. The TERMS beside it -- the pull request this attempt
-    publishes onto and the stage it was entered from -- are what a later tick
-    re-asks the attempt's own publication checks against: read off the issue
-    then they would compare today with today, and a relabel or a repoint made
-    while the process was down would pass as this tick's own.
-
-    They go down here rather than with the head the rebase produces, and that
-    is what makes the window between `git rebase` returning and the write
-    recording its output recoverable at all. A crash there leaves a checkout
-    on a replay nothing names -- but the terms on the comment still say which
-    publication the attempt in flight was for.
-
-    The base tip the rebase will replay onto is frozen here too
-    (`_frozen_base`), before git runs, for the same reason: read once the
-    replay exists it would be whatever the ref says then.
+    All of it before git runs, since what the attempt started from cannot be read
+    back afterwards. The base tip is no exception (`_frozen_base`): that ref
+    lives in a store the worktree can write, so read once git has returned it may
+    name a commit the replay was never made onto.
     """
     if consumed_comment_id is not None:
         context.state.set(_pinned_keys.LAST_ACTION_COMMENT_ID, consumed_comment_id)
@@ -111,7 +82,7 @@ def _record_auto_rebase_attempt(
 def _frozen_base(context: _AutoRebaseContext) -> str:
     """The commit `<remote>/<base>` names in `context`'s checkout now, or "" where it reads as none.
 
-    Resolved by the reading every later count of the replay takes
+    Resolved by the reading `rewrite_facts` counts a replay against its base with
     (`publication.probes._branch_divergence`), so the tip frozen here and the
     one a landed head is counted against are spelled by one owner.
     """
@@ -124,14 +95,13 @@ def _handle_failed_auto_rebase(
     pr: PullRequest,
     conflicted_files: list[str],
 ) -> None:
-    """Abort a failed rebase, then route conflicts or park other failures.
+    """Ask git to abort a failed rebase, then route conflicts or park other failures.
 
-    The abort switches the checkout back onto the branch the rebase was
-    rewriting and discards what the index holds, so it is made only once the
-    checkout is proven the issue's own again (`checkout_proof`): a tree
-    switched while the rebase or its conflict read ran keeps its branch and its
-    staged content, nothing is routed or parked, and the anchor stands for the
-    recovery that finds the checkout restored.
+    An abort that fails is logged, and the attempt is dropped and the route or the
+    park taken behind it all the same.
+
+    Over a checkout no longer proven the issue's own, nothing is aborted, routed,
+    or parked, and the anchor stands (`checkout_proof`).
     """
     if not checkout_proof._still_its_checkout(
         context.spec, context.issue.number, context.worktree, "aborting the rebase",
@@ -193,16 +163,12 @@ def _start_auto_rebase(
 ) -> str | None:
     """Anchor and execute the rebase, returning the known pre-rebase SHA.
 
-    The checkout is proven the issue's own again behind the head's read and
-    ahead of the anchor's write (`checkout_proof._still_its_checkout`): the
-    anchor is what a recovery resets the branch back to, so a head read off a
-    tree switched onto the flat branch in that window is never recorded as
-    one, and nothing is written, rebased, or parked. It is proven once more
-    behind that write and ahead of the rebase, since the write is a request a
-    tree can be switched during and the rebase would replay whatever branch
-    HEAD names; refused there, nothing is rebased or parked, and the anchor
-    stands over the issue's own head for the recovery that finds the
-    checkout restored.
+    None where no clean rebase came of it: an unreadable head and a failed rebase
+    are parked or routed here, and a checkout no longer proven the issue's own is
+    left as it stands. Refused ahead of the anchor's write, that checkout leaves
+    nothing recorded, so a head read off a switched tree is no anchor; refused
+    behind it, the anchor stands for the recovery that finds the checkout
+    restored.
     """
     before_sha = probes._head_sha(context.worktree) or ""
     if not checkout_proof._still_its_checkout(
@@ -224,7 +190,8 @@ def _start_auto_rebase(
         _handle_failed_auto_rebase(context, pr, conflicted_files)
         return None
     if _frozen_base(context) != (context.state.get(_PENDING_REWRITE_BASE) or ""):
-        # The ref moved while git ran, so nothing says which tip the replay
-        # sits on; the replay's own record carries the blank.
+        # The readings on either side of the rebase disagree, one that read as
+        # nothing included, so nothing says which tip the replay sits on; the
+        # replay's own record carries the blank.
         context.state.set(_PENDING_REWRITE_BASE, None)
     return before_sha

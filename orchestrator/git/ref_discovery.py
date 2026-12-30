@@ -5,38 +5,13 @@
 The one question about a remote that starts from no name at all. Every read
 the transport beside this owns is asked about a refname somebody already has --
 a branch the clone still carries, a snapshot ref a record names -- so a branch
-whose local ref was deleted, or whose whole clone was rebuilt, is invisible to
-all of them while the remote still carries it. This asks the remote what it
-holds under a namespace and gets those names back, which is the only way an
-artifact this host no longer names is found.
+nobody can name, its local ref deleted or its whole clone rebuilt, is invisible to
+all of them while the remote still carries it.
 
-Its own owner because nothing is pinned to what it says. A single-ref read is
-half of a lease -- the caller states the reading back as the value its write
-must still find -- and the writes that spend one sit beside it for that reason.
-A listing pins nothing: it opens the question of which artifacts exist, and
-every decision about one of them is taken afterwards, by a caller that has to
-establish each name on its own.
-
-The read is asked of the remote rather than of the local ref store for the
-reason every read here is: the object store a worktree shares is writable by
-the agent running in it, so a local ref that looks like the answer proves
-nothing, while the remote's own answer is the one nothing on this host can
-rewrite.
-
-The call runs under the whole token-bearing envelope: the one admission
-`credentials` owns -- a token resolved per repository, a refusal when the
-worktree's local config carries a url rewrite or an `http.*` setting that could
-redirect the call to an attacker-controlled host, and an askpass session that
-keeps the token out of the world-readable `/proc/<pid>/cmdline` -- with global
-and system config detached and hooks, credential helpers, and fsmonitor
-disabled by `-c`. The session carries the token back here for the one thing
-the environment cannot do: scrubbing it out of the stderr a failed listing is
-logged with.
-
-Which namespace is asked about, and what a name found there means, belongs to
-the caller. The artifact discovery under `git/worktrees/` owns the
-orchestrator's own branch namespace and is what spends this listing, on the
-half of its scan the host cannot answer.
+Nothing is pinned to what it says: a listing opens the question of which
+artifacts exist, and a decision about one of them needs that name established
+on its own. Why the remote is asked rather than the local ref store is on
+`ref_transport`, and the admission in front of the call is `credentials`'s.
 """
 from __future__ import annotations
 
@@ -47,10 +22,6 @@ from pathlib import Path
 from orchestrator.config import models as _config_models
 from orchestrator.git import commands, credentials
 
-# The channel is named for the git-plumbing domain rather than for this
-# module's path: operators filter the rendered `orchestrator.git_plumbing`
-# prefix and attach handlers to it, so a listing that answered nothing reports
-# where their filters already point.
 log = logging.getLogger("orchestrator.git_plumbing")
 
 
@@ -104,19 +75,9 @@ def _remote_ref_names(
 ) -> tuple[str, ...] | None:
     """Ask the REMOTE which refs it carries under one pattern.
 
-    The read that finds an artifact this host holds no copy of, and the entry
-    point every caller of this owner takes: the refusals in front of the
-    listing -- a token nobody could resolve, a worktree whose config could
-    hijack the transport -- are the same ones a token-bearing read owes
-    anywhere, and a caller reaching the listing without them would carry the
-    token past both.
-
     Two answers a caller must keep apart: the empty tuple is the remote
     answering that it holds nothing under the pattern, and None is a read that
-    established nothing -- a missing token, a worktree whose config could
-    hijack the transport, an unreachable remote. A caller that took the second
-    for the first would conclude a repository has no artifacts left because
-    nobody could ask it.
+    established nothing -- a refused admission or a failed `ls-remote`.
     """
     listing = credentials._TokenOperation(
         cwd=worktree,

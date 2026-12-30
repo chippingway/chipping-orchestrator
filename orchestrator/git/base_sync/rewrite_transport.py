@@ -2,46 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Publishing one exact rewrite candidate, and observing where it landed.
 
-The push names the candidate's rewritten head and is leased against its
-original one, so a checkout that moved publishes nothing it did not read and a
-pull request somebody pushed to since rejects the update instead of being
-overwritten. Both go through the branch transport's hardened push; this owner
+Every push here goes through the branch transport's hardened one; this owner
 adds only the refusals `rewrite_facts` reads ahead of it and the reading that
 classifies a push git did not confirm.
 
-The refusals are taken on the checkout and the remote as they stand when the
-push is about to go out, never on the readings a candidate was prepared with
-alone. A candidate is a frozen record, and the same one handed in after its
-push landed still says the remote is on the anchor: only the fresh reading
-shows the branch already standing on it, which is what refuses a second push
-of a publication that has happened. The same holds the other way round: a
-candidate prepared over a remote already on it is read again too, since that
-claim of a landing is only as good as the moment it was read.
-
-That reading and the push are two calls (`_refused_before_the_push`,
+The refusals and the push are two calls (`_refused_before_the_push`,
 `_pushes_the_candidate`), so a caller with a question of its own to ask
 between them -- whether the publication ended while the remote was being read
--- asks it immediately before anything is sent. A candidate the fresh reading
-finds already standing is sent nothing; a caller that would finish it proves
-it first with a push leased to the candidate itself (`_proves_the_landing`),
-which git answers only while the branch is still there.
+-- asks it once the remote has been read and before anything is sent.
 
-That reading is what makes an uncertain response a recorded fact rather than
-a failure. A push can land and lose its answer on the way back, and a caller
-that took every failure for a rejection would roll a published branch back
-onto a lease the pull request has already left. So the remote is read again,
-and only a branch shown elsewhere is a rejection.
-
-Nothing here decides what an outcome means for the issue -- no size policy, no
-announcement, no route, no pinned-state write. The workflow's ordinary
-publication of a clean rebase makes its push here, once the size gate and the
-transfer permit have ruled on the candidate
-(`workflow/engine/rewrite_publication.py`), and so does the crash recovery's
-retry of a replay nothing published (`workflow/engine/rewrite_retry.py`). The
-recovery of a push an interrupted tick already landed
-(`workflow/engine/rewrite_landed.py`) observes it here instead -- or, where
-the transfer it carried is still outstanding, proves it with the leased no-op
-the gate settles that transfer through. See `rewrite_handoffs`.
+Nothing here decides what an outcome means for the issue. What refuses a push,
+and what a lost answer comes to, is in
+`docs/architecture.md#push-path-gitbranch_transport_push_branch`.
 """
 from __future__ import annotations
 
@@ -72,14 +44,11 @@ def _refused_before_the_push(
     """What `candidate` comes to with nothing sent, as the push would find it; None where it may go out.
 
     A refusal on the candidate's own readings is answered without touching
-    git again, save the one that claims a landing: a remote the candidate was
-    prepared standing on is read again like everything else. The fresh
-    reading refuses in the candidate's own order, so a remote on the candidate
-    is PUBLISHED only where the head, the tree, and the base still hold -- it
-    claims a landing, and excuses nothing else a push would have been refused
-    on. One that has left the candidate since it was read there is refused as
-    moved, back onto the anchor included, which is somebody's rollback rather
-    than a branch to publish over.
+    git again, save the one that claims a landing (`_READ_AGAIN`). What the
+    fresh reading refuses, and in what order, is `rewrite_facts._moved_since`'s.
+    A remote that has left the candidate since it was read there is refused as
+    moved where nothing else refuses first, back onto the anchor included, which
+    is somebody's rollback rather than a branch to publish over.
     """
     prepared = candidate.refusal
     if prepared not in _READ_AGAIN:
@@ -123,17 +92,14 @@ def _proves_the_landing(
 ) -> _LandedRewrite:
     """Prove at the remote that the branch still stands on `candidate`, sending nothing.
 
-    A push of the candidate leased to the candidate itself: the branch already
-    carries it, so there is nothing to send, and git answers it only where the
-    lease still holds -- the one proof taken atomically at the remote rather
-    than off a reading a foreign push may have overtaken since. Proved, it is
+    A push of the candidate leased to the candidate itself; why that proves the
+    landing, and is never a push this tick made, is in the section the module
+    docstring links. Proved, it is
     the publication refused as already published that it was.
 
     An answer git did not confirm is settled by reading the remote again, and
-    a remote still on the candidate is that same refusal: the proof had
-    nothing to send whatever became of its answer, so it never reads as a push
-    this tick made. A remote anywhere else is a rejection, and one nobody
-    could read is uncertain, as a push's is.
+    a remote still on the candidate is that same refusal. A remote anywhere
+    else is a rejection, and one nobody could read is uncertain, as a push's is.
     """
     rewritten = candidate.rewritten_head
     proved = branch_transport._push_branch(
@@ -184,13 +150,7 @@ def _unconfirmed(
     worktree: Path,
     candidate: _RewriteCandidate,
 ) -> _LandedRewrite:
-    """Classify a push git answered with a failure by reading the remote again.
-
-    A branch shown anywhere but the candidate is a rejection: the lease held,
-    or the push never reached the remote, and either way nothing of it is
-    there. A branch shown ON the candidate, or one nobody could read, is the
-    uncertain response -- the record's `landed` says which.
-    """
+    """Classify a push that came back unconfirmed by reading the remote again (`_PushOutcome`)."""
     after = branch_transport._remote_branch_read(spec, worktree, candidate.branch)
     rejected = after.sha is not None and after.sha != candidate.rewritten_head
     outcome = _PushOutcome.REJECTED if rejected else _PushOutcome.UNCERTAIN
@@ -211,10 +171,7 @@ def _observes_the_landing(
 ) -> _LandedRewrite:
     """Read where the remote has `candidate`'s branch now, pushing nothing.
 
-    For a rewrite an earlier tick may already have published: an accepted
-    push whose tick never came back is recovered from this reading, and
-    never from a second push of the same commit. The reading is taken afresh
-    rather than carried over from the one the candidate was prepared with, so
+    Read afresh rather than carried over from the one the candidate was prepared with, so
     a remote that moved past the recovery's own fetch is not called landed.
     """
     standing = branch_transport._remote_branch_read(
