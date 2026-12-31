@@ -136,7 +136,7 @@ the conversation — **zero added prompt tokens and zero behavior change**. See
 Every prompt above quotes the issue thread through the trust filter in `workflow/engine/prompt_context.py`. A prompt
 that quotes the WHOLE thread is bounded to the last 4000 characters; the one that quotes a slice of it is not — the
 human-reply followup carries exactly the replies past a park's watermark, and `resume_batch._UNBOUNDED_EXCERPT` keeps
-that batch uncapped so the record cannot name an omission the followup never made — as does the initial decomposer's
+that batch uncapped so each nonempty reply it may deliver reaches the followup whole — as does the initial decomposer's
 (`decomposition/replies.py`), whose followup and fresh-spawn conversation both quote the replies past the boundary
 whole. Two readers render the bounded text and they differ in one thing — whether anything is going to be recorded
 about it:

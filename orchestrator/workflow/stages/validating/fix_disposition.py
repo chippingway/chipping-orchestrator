@@ -1,48 +1,22 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The one disposition every finished developer fix reaches, read against the road it came down.
+"""The one disposition finished developer fixes share, read against the road each came down.
 
-Three roads hand this stage a finished developer fix: the plain one
-(`_handle_dev_fix_result`) -- a reply to a park, and the `fixing` stage's
-resume of a round whose report, where it wrote one, is already recorded -- the
-requirements-drift resume (`drift_outcomes`), and the reviewer-requested round
-(`fix_reports`). The
-questions after the run are the same on all three and asked in one order
-(`FixRoad.disposes`): an interrupted run first, so a shutdown-killed agent
-parks nothing and the next tick simply retries it; then the timeout, parked as
-the session limit where an account quota is what stopped the run, since the
-timeout park would drop the quota, its reset, and the diagnostics the operator
-waits it out on; then whether the run left anything to publish; a run that
-left nothing read as the silent reply it is; and last the report recorded and
-the fix published, in that order.
+Three roads bring a finished developer fix here: the plain one (`_handle_dev_fix_result`), the requirements-drift
+resume (`drift_outcomes`), and the reviewer-requested round (`fix_reports`). The questions after the run are asked in
+one order (`FixRoad.disposes`): an interrupted run first; then the timeout, parked as the session limit where an
+account quota is what stopped the run (`parks._park_session_limit`); then whether there is anything to publish; a run
+with nothing to publish read for a report or an `ACK:` its road takes, and otherwise handed to the shared park that
+classifies it (`parks._on_question`); and last the report a run owes recorded and the fix published, in that order.
 
 What differs between the roads is the small frozen record each declares
-(`FixRoad`): the route its own parks name, whether the run answers an edit or a
-reviewer's request, and the clauses of the park a run that committed and did
-not finish is held under. An edit's resume is proved ahead of its report's
-handoff, withholds a commit an earlier run stranded until a report describes
-it, and reads an `ACK:` as the answer the drift prompt invites. A reviewer's
-request records the input its prompt delivered ahead of every park this road
-takes, proves the published head affirmatively before a report with no code
-in it is recorded, and takes the parks that hold its report through the report
-domain's guarded commit, retiring the request in the same write. The plain
-road is neither: its run has no report left to record here.
+(`FixRoad`).
 
-On a road whose caller holds the run to the report contract -- one naming
-what the run was `handed` -- the report is recorded on the comment before the
-gate reads the candidate (`FixRoad.records`, ahead of
-`dev_fix._publish_dev_fix`), because past that line the gate can hold it, the
-push can fail, and the process can die -- and the session that wrote it is
-already gone. Binding it to the publication the push left is the caller's,
-behind its own bookkeeping. What such a road publishes is work a report on the
-pull request describes, or nothing: a run that committed and wrote no report
-parks for the reply that resumes the session to write one, whether or not the
-run finished. The engine exempts an incomplete run from the contract because
-the roads it serves publish nothing either way; these publish, so a nonzero
-exit, a provider refusal and a launch nothing invoked are each parked here as
-the missing report they also are. The `fixing` stage's resume records its
-round's report through this same recorder (`stages/fixing/reporting.py`),
-under a road of its own.
+A run that owes a report of its own (`_owes_a_report_of_its_own`) publishes only behind the record of it on the
+comment (`FixRoad.records`, ahead of `dev_fix._publish_dev_fix`), because past that line the gate can hold the
+candidate, the push can fail, and the process can die -- and the run that wrote it has already ended. The stations of
+that report are in `docs/workflow.md#developer-report-contract-in-developer-prompts` ("The developer report
+lifecycle").
 """
 from __future__ import annotations
 
@@ -103,23 +77,20 @@ class FixRoad:
     """What one road a finished developer fix comes down differs in, and the disposition every road shares."""
 
     # The route this record's own parks name: the question park and a report
-    # alone's loose-tree park. No other park reads it: the timeout and
-    # failed-push parks name no route, the publication's tree check names
-    # `_guards._ROUTE_DEV_FIX` itself (`dev_fix._publish_dev_fix`), and the
-    # size gate owns its own park reasons.
+    # alone's loose-tree park.
     route: str
     # The road's clauses of `_UNFINISHED_PARK`: what the run left, and what
     # earns work its publication. Unread on a road that records no report.
     left: str = ""
     earned_by: str = ""
     # A requirements-drift resume. Its run is proved ahead of its report's
-    # handoff (`drift_reports._proved_ahead_of_the_handoff`), a commit an
-    # earlier run stranded is withheld until a report describes it
+    # handoff (`drift_reports._proved_ahead_of_the_handoff`), a commit
+    # stranded before it is withheld until a report describes it
     # (`drift_reports._withholds_the_stranded`), an `ACK:` reply answers the
     # edit, and a report alone stakes a tree proved clean.
     answers_an_edit: bool = False
-    # A reviewer-requested round. What its prompt delivered is recorded ahead
-    # of every park this road takes, a report alone stakes the head the
+    # A reviewer-requested round. What its prompt delivered is recorded no
+    # later than any park this road takes, a report alone stakes the head the
     # pull request carries proved affirmatively, and the parks that hold its
     # report go through the guarded commit decided on the handed road,
     # retiring what that road retires -- the caller's own guarded commit lands
@@ -134,7 +105,7 @@ class FixRoad:
 
         `pushed`, `reported`, `ack` (an edit's resume only), or `parked`. An
         interrupted run is `parked` with nothing posted, published, or staged
-        to write, so the next tick retries it.
+        to write, so a later tick may retry it.
         """
         if _guards._ignore_if_interrupted(issue, run.agent_result):
             return _state._OUTCOME_PARKED
@@ -162,16 +133,15 @@ class FixRoad:
 
         A report the run wrote is recorded -- by handing on the run's own
         capture where one stands pending (`implementing/captured_report`) --
-        and the gate reads the candidate behind it; a report this build cannot
-        record parks, as it does on every road. A run that wrote NO usable
-        report records the debt and the work no report describes
+        and the gate reads the candidate behind it. A run that finished with no report this
+        build can record parks as it does on every road, and a recording that does not
+        settle holds the tick. A run that did not FINISH, which that recorder exempts,
+        records the debt and the work no report describes
         (`drift_reports._owes_the_undescribed`), and is parked as the missing
         report it is, under this road's clauses.
 
-        A run an account quota stopped records the same debt but takes the
-        session limit the shared question park takes, as a question would:
-        the quota and its reset are what the operator waits out, and the
-        missing-report park would refuse the bare continue that retries it.
+        A run an account quota stopped records the same debt but parks as the
+        session limit, which a bare continue retries.
         """
         if _captured_report.recording_stops_the_tick(gh, issue, state, run.agent_result, run.handed):
             return True
@@ -198,16 +168,12 @@ class FixRoad:
         self, gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState,
         run: _models._DevFixRun,
     ) -> str:
-        """Read a run that left nothing to publish: a report, an `ACK:`, or a question.
+        """Route a run that pushes nothing: to its report, its `ACK:`, or the park `parks._on_question` classifies.
 
-        A report comes first where the road holds the run to the report
-        contract, because the prompt asks for one whenever the report has to
-        change and no repository change is due -- and a report needs no commit
-        to be delivered, so reading it as the question it is not would park an
-        issue whose developer finished. An `ACK:` is an answer only to an
-        edit, whose prompt invites it, and is required rather than inferred: a
-        generic non-empty reply with no commit is far more often a clarifying
-        question. Everything else is the question it has always been read as.
+        A report comes first where the road holds the run to the report contract, since it needs no commit to be
+        delivered. An `ACK:` is an answer only to an edit, whose prompt invites it, and is required rather than
+        inferred: a generic non-empty reply with no commit can be a clarifying question, which taken for an answer
+        would leave nobody waiting on it.
         """
         if run.handed is not None and _drift_reports._reports(run.agent_result):
             return self._records_a_report_alone(gh, spec, issue, state, run)
@@ -223,26 +189,22 @@ class FixRoad:
         self, gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState,
         run: _models._DevFixRun,
     ) -> str:
-        """Record the report of a run that committed nothing, and say how.
+        """Record the report of a run that pushes nothing, and say how.
 
-        `reported` once it is recorded, whether or not it settles later: the
-        reviewer is held until it does, so the caller routes the head exactly
-        as it routes a landed fix -- or, for an edit, an `ACK:`.
+        `reported` once it is recorded, whether or not it settles later.
 
-        The head the report goes onto is proved first, because this road
-        publishes onto one it does not push: a tree proved clean for an edit,
-        and for a reviewer's request the head the pull request carries proved
-        affirmatively (`fix_report_evidence._proves_the_published_head`).
+        The head the report goes onto is proved first (`fix_report_evidence`
+        says why): a tree proved clean for an edit, and for a reviewer's request
+        the head the pull request carries (`_proves_the_published_head`).
         Either refusal parks with the report recorded nowhere, so the run's
-        own capture of it is withdrawn first and the reply that answers the
-        park is captured afresh; a reading that did not return keeps that
-        capture instead, the tick held for the recovery to read it again.
+        own capture of it, where one stands, is withdrawn first -- nothing is parked where that is
+        refused or never confirmed -- and the reply that answers the park is captured afresh; a
+        reading that did not return keeps that capture instead, the tick held for the recovery to
+        read it again.
 
         Over loose work the debt outlives the tree park, which names the
         files rather than the report: this run DID report, and the reply that
-        answers the park is read as the answer to the report it asked for. An
-        unproved head behind a clean tree is the request's own park
-        (`fix_report_evidence._parks_the_unproved_head`).
+        answers the park is read as one that still owes that report.
         """
         tree = run.tree or _worktree_status._worktree_status(run.worktree)
         if self.answers_a_request:
@@ -280,7 +242,7 @@ class FixRoad:
         return _state._OUTCOME_PUSHED
 
     def _parks_the_question(self, gh: GitHubClient, issue: Issue, state: PinnedState, run: _models._DevFixRun) -> None:
-        """Park the run as the question, or the session limit, the shared developer park reads it as."""
+        """Park the run as whatever the shared developer park classifies it as (`parks._on_question`)."""
         _dev_parks._on_question(gh, issue, state, _guards._ParkedRun(
             run.agent_result, self.route, before_sha=run.before_sha,
         ))
@@ -289,14 +251,8 @@ class FixRoad:
         """Record a request's delivered input ahead of the park or the publication behind this call.
 
         Taken first because some of what follows writes the comment before the
-        caller does: the parks that hold a report go through the report
-        domain's guarded commit, and the size gate writes its own records and
-        owns its own park reasons. A process dying between such a write and the
-        caller's would leave an issue parked over feedback that still reads as
-        unread -- which the next tick resumes the developer over again. The
-        timeout, question, loose-tree, and failed-push parks only stage the
-        park in memory; on this road the caller's guarded write
-        (`requested_changes._answers`) lands them, with the input this records.
+        caller does: the parks that hold a report
+        (`report_delivery.parks_the_debt`), and the size gate.
         """
         if self.answers_a_request:
             _evidence._consumes_the_delivered(state, run)
@@ -305,15 +261,10 @@ class FixRoad:
 def _owes_a_report_of_its_own(run: _models._DevFixRun) -> bool:
     """Whether the report contract is THIS run's to answer before the gate.
 
-    A run handed no report contract owes none. One that COMMITTED owes the
-    report of what it committed, whatever else
-    the branch was already carrying. A run that committed nothing is
-    publishing a commit an EARLIER run left unpublished, whose report was
-    that run's to record: it owes one only where it wrote one, since a report
-    written over the branch as it stands describes the commit it sends. An
-    edit's resume never reaches the gate with a stranded commit and no report
-    -- it withholds that commit instead -- while a reviewer's round publishes
-    it, and the debt the earlier run left holds the reviewer off the head.
+    A run handed no report contract owes none. One whose head reads as another than `before_sha` owes one, whatever
+    else the branch was already carrying: it is taken to have committed, though a `before_sha` nobody could read is
+    empty and differs from any head. One whose head is still `before_sha` is publishing a commit left on the branch
+    before it, whose report was never its own to record: it owes one only where it wrote one.
     """
     if run.handed is None:
         return False
@@ -331,19 +282,9 @@ def _handle_dev_fix_result(
 ) -> bool:
     """Post-agent handling for a dev fix with no report left to record, on the plain road.
 
-    Returns True if a fix was committed, pushed, and the caller should
-    advance the label (validating routes the issue back to `validating`
-    on True so the reviewer re-runs against the new head; any stale
-    approval state must be reset by the caller before relabeling). A
-    no-new-commit run also returns True when it published a stranded fix
-    a prior parked run had committed (see `stranded._stranded_evidence`).
-    Returns False if the run produced no fix (timeout, no-new-commit, dirty
-    tree, or push failure); caller should write state and return.
-    A shutdown-killed (interrupted) run also returns False WITHOUT parking,
-    posting, or publishing, so the next tick re-runs the dev cleanly.
-
-    `run.after_sha`, when provided, is the post-agent HEAD the caller already
-    read (e.g. the fixing handler's ACK fast path); passing it avoids a
-    redundant `_head_sha` call. When None it is read here.
+    True only where a fix was pushed: a commit the head comparison (`dev_fix._publishable_dev_fix`)
+    attributes to this run, or one stranded on the branch before it. False is a timeout, a run with
+    nothing to publish, a dirty tree, or a push that failed, each parked, a candidate the publication
+    seam held, or an interrupted run, which is not parked at all.
     """
     return _PLAIN.disposes(gh, spec, issue, state, run) == _state._OUTCOME_PUSHED

@@ -1,6 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare a fresh developer launch after a stale or overflowed session."""
+"""Prepare a fresh developer launch after a stale or overflowed session.
+
+What the drop records for a launch owed exactly once is in
+`docs/state-machine.md#pinned-state` ("Pinned state").
+"""
 from __future__ import annotations
 
 import logging
@@ -34,7 +38,11 @@ _SESSION_PINS = frozenset((_state._DEV_SESSION_ID, _state._DEV_RESUME_COUNT, _st
 
 @dataclass
 class FreshRetry:
-    """The replacement after a failed resume, using the issue read by that attempt's pause guard."""
+    """The replacement after a failed resume, over the requirements the request froze.
+
+    A request that froze none is read off the issue that attempt's pause guard
+    fetched.
+    """
 
     request: _DevResumeRequest
     issue_after_run: Issue | None = None
@@ -59,12 +67,10 @@ class FreshRetry:
     def needed(self, plan: _models._DevResumePlan, agent_result: AgentResult) -> bool:
         """Whether a poisoned session earns this issue a second spawn.
 
-        Not while a poll has this issue latched closed. The retry exists so a
-        session GitHub's own transcript lost does not cost the issue a park,
-        and an issue somebody has closed is owed neither: it is a second
-        agent, on somebody's repository, against work nobody wants. The
-        reading costs no request. A close observed here leaves the session
-        pinned. A close during preparation leaves its removal checkpointed.
+        Not while a poll has this issue latched closed: a replacement would be
+        a second agent, on somebody's repository, against work nobody wants. A
+        close observed here leaves the session pinned; one during the
+        preparation finds its removal checkpointed.
         """
         return (
             plan.session.session_id is not None
@@ -76,7 +82,7 @@ class FreshRetry:
         )
 
     def issue_closed(self) -> bool:
-        """Check the poll's latch before dropping the pin and again after preparing the replacement."""
+        """Whether a poll has this issue latched closed, asked without a request."""
         slug, issue_number = self.request.spec.slug, self.request.issue.number
         if not _observations.close_observed(slug, issue_number):
             return False
@@ -117,7 +123,12 @@ class FreshRetry:
         return False
 
     def _drop_guard(self) -> _commit_models.PinnedCommit:
-        """Bind the session drop and any replacement to the same handoff that launched the failed resume."""
+        """The guard the session drop commits under.
+
+        It asks for the conversation, command, and retirement record the resume
+        ran on, and for a launch owed its start and any frozen fields of its
+        road as well.
+        """
         owned = _SESSION_PINS
         prerequisites = {_state._DEV_SESSION_ID, _state._DEV_AGENT, _state._DEV_SESSION_RETIREMENT}
         if self.request.owed is not None:

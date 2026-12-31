@@ -2,56 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The verification evidence a returned reviewer's declaration earns its verdict.
 
-A reviewer declares its verification in its own markers beside the verdict,
-and `review_verification` reads that declaration strictly, out of a run that
-completed, against what the reviewer was handed: the head under review and the
-revision of the current evidence its prompt quoted, if any. What the reading
-earns is decided here, and it is one of three things.
-
-Commands the reviewer ran become a reviewer-reported transaction, minted past
-every revision the issue has spent and bound to exactly what the reviewer was
-handed: the pull request, branch, and repository the settled report was
-published to, the reviewed head and the requirements it was handed, the review
-subject as the returned reviewer's record spells it (which is the record the
-proof holds reviewer-reported evidence to), the reviewed head as the tested
-commit with the full tree this repository reads for it, and the configured
-verification context. The commands are carried exactly as the reviewer stated
-them; one this format cannot publish verbatim -- quoted output behind a code
-fence, say, or more of it than the one comment an artifact is published as
-holds -- earns nothing, since evidence that cannot be shown as written is not
-evidence anybody can check.
-
-A reuse names the current evidence the reviewer was handed, and the reading has
-already held the named revision to that evidence's digest; what it earns is a
-claim on that record exactly, receipt, revision, and digest, and on nothing
-else -- a reviewer handed no evidence has nothing it may reuse, so a reuse it
-declares anyway is stale. Whoever relies on the claim later proves that
-evidence current again first.
-
-Either claim also says whether its commands cover the repository's own
-verification: every configured `VERIFY_COMMANDS` command, exactly as
-configured, exiting 0 (`covers_the_configuration`). An approval requires it --
-a reviewer that ran something else, however green, did not run what the
-repository requires. `claim_standing` says where a claim's evidence stands on
-the comment: settled as the current evidence, still owed to the pull request,
-or lost to a retirement, a later transaction, or a verification context that
-has moved since -- which the proof refuses whether the evidence settled or not.
-
-Anything else earns nothing, and says why in words written for a human:
-a run that did not complete cleanly, a missing or malformed declaration, one
-about another commit or another evidence revision, or a tree that would not
-read. A change request stands without evidence; an approval does not.
-
-Nothing is written here: the transaction is minted, not recorded, because its
-record has to be measured beside the verdict it is persisted with
-(`review_verdicts.records_the_verdict`). The disposition service asks for a
-claim where it persists the verdict a live reviewer round returned
-(`review_disposition`), out of the run's message as the reviewer wrote it and
-before the feedback beside the declaration is formatted, so what a human is
-shown of the findings never decides what they earn. Where a claim's evidence
-stands is asked by that service as it finishes a waiting verdict, by the
-change-request handoff behind it (`review_handoffs`), and by the recovery of a
-verdict an earlier tick left waiting (`review_resume`).
+Commands the reviewer ran earn a transaction where they can be bound, minted,
+and published. It is not recorded here: its record has to be measured beside
+the verdict it is persisted with (`review_verdicts.records_the_verdict`). A
+reuse earns a claim on exactly the current evidence the reviewer was handed.
+Anything else earns nothing, and says why in words written for a human. What a
+reviewer declares, and what an approval requires of it, is in
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 """
 from __future__ import annotations
 
@@ -130,12 +87,13 @@ class ClaimedEvidence:
     ) -> ClaimedEvidence:
         """The claim minted transaction `pending` earns, or the refusal where its artifact cannot be published.
 
-        The whole artifact is rendered, as the transaction's own writer renders
-        it, rather than each command alone: every transcript can be
+        Evidence that cannot be shown as written is not evidence anybody can
+        check. The whole artifact is rendered, as the transaction's own writer
+        renders it, rather than each command alone: every transcript can be
         publishable and the artifact carrying them still be more than one
         comment holds. The rendering digests the evidence too, which is where
         text UTF-8 cannot carry -- a lone surrogate a reviewer's JSON decodes
-        to -- raises rather than anywhere a later tick would meet it.
+        to -- raises, rather than where a later tick would meet it.
         """
         try:
             _artifacts.render_verification_artifact(pending.artifact)
@@ -157,7 +115,10 @@ class ClaimedEvidence:
 def claimed_evidence(
     issue: Issue, state: PinnedState, reviewer_run: _models._ReviewerRun,
 ) -> ClaimedEvidence:
-    """The evidence `reviewer_run`'s declaration earns, minted where it ran commands."""
+    """The evidence `reviewer_run`'s declaration earns, minted where it ran commands.
+
+    A reuse declared by a reviewer handed no evidence is refused as stale.
+    """
     outcome = _review_verification._verification_outcome_of_run(
         reviewer_run.agent_result, reviewer_run.verification_subject,
     )
@@ -215,15 +176,7 @@ def covers_the_configuration(commands: tuple[_evidence.VerifiedCommand, ...]) ->
 
 
 class ClaimStanding(StrEnum):
-    """Where the evidence a claim names stands on the pinned comment now.
-
-    SETTLED is the current evidence, exactly the one named, under the
-    configured context. OWED is the transaction still waiting to be published,
-    under the configured context. LOST is anything else: retired, superseded
-    -- a later revision spent, whether or not it has settled yet -- or
-    recorded under a verification context that has since moved, none of which
-    can settle or be relied on.
-    """
+    """Where the evidence a claim names stands on the pinned comment now (`claim_standing`)."""
 
     SETTLED = "settled"
     OWED = "owed"
@@ -231,17 +184,14 @@ class ClaimStanding(StrEnum):
 
 
 def claim_standing(state: PinnedState, claim: _verdicts.EvidenceClaim) -> ClaimStanding:
-    """Whether `claim`'s evidence settled, is still owed, or will never settle.
+    """Whether `claim`'s evidence is the settled current evidence, still owed, or lost.
 
     Either record has to name the claim whole -- receipt, revision, and digest
     -- since a record sharing only a receipt is not the evidence the verdict
     relied on, and has to be bound under the configured verification context:
     the proof refuses evidence recorded under one that has moved since,
     whether it settled or not. And the claim's revision has to be the latest
-    this issue has spent: a later transaction, recorded and not yet settled,
-    already supersedes the evidence still reading as current, as the proof and
-    the reconciliation both hold -- and so does a spent revision nobody can
-    read.
+    this issue has spent (`verification_current.outranked`).
     """
     if _current.outranked(state, claim.revision):
         return ClaimStanding.LOST

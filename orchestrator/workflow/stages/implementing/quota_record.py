@@ -3,45 +3,19 @@
 """The record this host keeps of the quota retirement one issue owes, beside its writer claim.
 
 `quota_retirement` decides when a conversation an exhausted account quota
-stopped is retired, and lands it on the pinned comment. Until it lands, and
-from before the launch that could owe it, the obligation is held here, so no
-write that fails once the failure is known can lose it. An Antigravity launch
-is armed first (`_OwedRetirement.armed`) under a token of its own, and a
-launch that cannot be armed is not made. Its return settles the record where
-no quota stopped it (`_OwedRetirement.cleared`), and a quota stop resolves it
-to the conversation that must be retired -- the one the failure names, or the
-launched one where it names none (`_OwedRetirement.owed`) -- which stands
-until a commit lands it and the record is settled (`_OwedRetirement.settle`).
+stopped is retired, and lands it on the pinned comment. Here an Antigravity
+launch is armed first (`_OwedRetirement.armed`) under a token of its own. Its
+return settles the record where no quota stopped it
+(`_OwedRetirement.cleared`), and a quota stop resolves it to the conversation
+that must be retired (`_OwedRetirement.owed`), which stands until a commit
+lands it and the record is settled (`_OwedRetirement.settle`). A resolution the
+host would not take is held in this process (`_unwritten`) and written again at
+each check, until the host takes it or has moved past it (`_superseded`).
 
-An arming nothing resolved -- its poller killed mid-run, an exception out of
-the runner, a clear or a resolution the host would not take before a restart
--- says a launch went out and nothing about which conversation, if any, a
-quota stopped: a fresh spawn's own id is unknown until it returns, and a
-resumed run can report another. So, like a record that will not read, it is
-never landed: every developer launch on the issue waits on it until the
-poller holding its resolution writes it, or an operator writes the retirement
-it owes or settles it.
-
-A resolution the host would not take is held in this process (`_unwritten`)
-with the token of the arming it resolves, and written again at each check --
-but only while the host still reads that arming, or nothing at all because
-something took the record away: a record another poller or an operator has
-since resolved or settled, or one a later launch armed, has moved past it,
-and the memory is dropped rather than land over a conversation pinned since.
-That is why settling never removes the record: what a settled one says has to
-be read by every poller, so it is written over in place.
-
-The record is `repo-<id>-issue-<n>.quota-retirement` beside the issue's claim
-file (`writer_claims.claim_path`), in the namespace every poller on this host
-claims in, and is written only under that claim. Every write is in place, so a
-directory that takes no new entry still takes it once it stands, and none
-counts as made until it is on the host's disk (`_persisted`): a host that
-crashes keeps the last state every launch since was allowed on, and one torn
-mid-write reads as a record that will not read. A write the disk will not
-flush is one the host would not take, which holds what it was made for. It
-spells `{"armed": <id or null>, "launch": <token>}` while armed,
-`{"session_id": <id or null>}` while a resolved retirement is owed, and `{}`
-once settled. Another host sees none of it.
+What the record spells, which launches it holds, and what an operator does with
+one nothing resolved are in
+`docs/configuration.md#workspace-and-agent-identity` ("Running more than one
+poller", under an owed quota retirement).
 """
 from __future__ import annotations
 
@@ -71,28 +45,22 @@ _SETTLED = "{}"
 _LAUNCH_BYTES = 8
 
 # The resolved retirements this host would not take a record of, by the path
-# that record belongs at, each with the arming it resolves: kept in this
-# process instead, so the launches behind one still wait across ticks, and
-# written again at each check until the host takes it. And the token of the
-# record this process armed for a launch that is still out. Each issue's entry
-# is touched only under that issue's writer claim.
+# that record belongs at, each with the arming it resolves. And the token of the
+# record this process armed and has tried neither to resolve nor to settle. Each
+# issue's entry is touched only under that issue's writer claim.
 _unwritten: dict[Path, _OwedRetirement] = {}
 _armed: dict[Path, str] = {}
 
 
 @dataclass(frozen=True)
 class _OwedRetirement:
-    """A retirement one issue is owed and no commit has confirmed, as this host keeps it.
+    """What this host records one issue as owing: a retirement not yet settled, or a launch armed for one.
 
     `session_id` is the conversation it retires, None where neither the
     failure nor the launch named one. `launch` is the token of the arming it
-    resolves, empty where it resolves none. One that does not say which
-    conversation it retires is not `legible`: a record that will not read --
-    torn by a crash or a full disk, bytes that are no UTF-8 JSON, something
-    else standing at its name -- or an arming nothing here resolved. Neither
-    is ever landed or settled by a poller that cannot say; every developer
-    launch on the issue waits on it until an operator writes it again or
-    settles it.
+    resolves, or is, and empty where it has none. One naming no retirement at
+    all is not `legible`: a record that will not read, or an arming nothing here
+    resolved.
     """
 
     path: Path
@@ -126,12 +94,10 @@ class _OwedRetirement:
     def armed(cls, gh: GitHubClient, issue: Issue, launched: str | None) -> bool:
         """Arm the record for a launch of `launched`, None for a fresh spawn, before it runs; whether it took.
 
-        Asked where nothing is owed. False holds the launch: a quota stop it
-        met would be kept in this process alone, which a restart drops. An
-        arming the disk would not confirm may still be what the record reads,
-        and it would hold every later launch on an operator for one that was
-        never made, so the record is settled again -- as it stood -- before
-        the launch is refused.
+        Written over whatever the record held, so only for an issue owing
+        nothing. An arming the disk would not confirm may still be what the
+        record reads, and it would hold every later launch on an operator for
+        one that was never made, so writing it back as settled is tried.
         """
         path = _located(gh, issue)
         launch = secrets.token_hex(_LAUNCH_BYTES)
@@ -153,10 +119,7 @@ class _OwedRetirement:
 
         Only a record armed here is settled: a result handed in from
         elsewhere was launched past no arming, and the record may still owe
-        another attempt's retirement. One that will not settle stays armed
-        with nothing to resolve it: the attempt that came back still goes on
-        to its disposition, and every later developer launch waits on an
-        operator.
+        another attempt's retirement.
         """
         path = _located(gh, issue)
         if path in _armed:
@@ -167,7 +130,7 @@ class _OwedRetirement:
 
         Never removed: a settled record is what tells every other poller,
         and the memory of any resolution of it, that it is over. False is a
-        record that still owes, which every developer launch waits on.
+        write the disk did not confirm.
         """
         _unwritten.pop(self.path, None)
         _armed.pop(self.path, None)
@@ -184,11 +147,10 @@ class _OwedRetirement:
 
     @classmethod
     def _read(cls, path: Path, encoded: bytes) -> _OwedRetirement | None:
-        """The record `encoded` spells at `path`: None where it is settled, an illegible one where it names nothing.
+        """The record `encoded` spells at `path`: None where settled, illegible where it names no retirement.
 
-        Bytes that are not UTF-8 JSON fail to decode as a `ValueError` like
-        any other text that is no record. No write of an armed or a resolved
-        record leaves a settled one, however it is cut short.
+        Bytes that do not decode as JSON name none, so an armed or resolved
+        record cut short reads as illegible rather than settled.
         """
         try:
             recorded = json.loads(encoded)
@@ -217,7 +179,8 @@ def _superseded(held: _OwedRetirement, encoded: bytes | None, found: _OwedRetire
 
     `encoded` is what the record read as, None where it is gone. The memory
     stands over a record that is gone or will not read -- the very write it
-    could not make may be what blocked it -- and over the arming it resolves.
+    could not make may have torn it -- and over the arming it resolves. Past
+    that, landing it could retire a conversation pinned since.
     """
     if encoded is None:
         return False
@@ -225,7 +188,7 @@ def _superseded(held: _OwedRetirement, encoded: bytes | None, found: _OwedRetire
 
 
 def _written(path: Path, spelled: str) -> bool:
-    """Whether `spelled` is on the host's disk over the record at `path`, the namespace made where it is missing."""
+    """Whether the disk confirmed `spelled` over the record at `path`, the namespace made where it is missing."""
     try:
         _persisted(path, spelled.encode())
     except OSError:

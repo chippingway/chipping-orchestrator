@@ -1,32 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The rebase a parked fix will never get from anyone else.
+"""Hand a parked fix whose branch has drifted to the stage that rebases and publishes it.
 
-The per-tick base sync deliberately stands down on every `awaiting_human`
-park, so a validating-route transient park whose recovery keeps failing can sit
-forever while the base moves out from under its worktree -- and the underlying
-cause is often that very base advance. This owner is the one exit from that:
-classify the drift, say so on the PR, and hand the branch to
-`resolving_conflict`, which owns reconciling it before the next reviewer round.
-
-Two drift shapes reconcile through the same label, and telling them apart is
-the whole classification: a worktree behind base needs a rebase, while one
-already rebased locally but never pushed needs a force-publish over a stale
-remote head. Everything else -- a missing worktree, a dirty one an operator may
-be inspecting, or a branch genuinely in sync with the PR -- reports no drift,
-because there the transient condition really is the blocker and the HITL
-contract says a human answers it.
-
-Which parks arrive here is the other half of that, and it is the recovery's to
-decide: only a condition that has not resolved does, because only there can a
-base advance be the cause. A park the branch reading itself withheld the clear
-from never reaches this owner at all -- what is missing there is evidence about
-the checkout, and the reconciliation this one hands off to publishes that
-checkout with no report debt staged for whatever it turns out to carry.
-
-The `pending_fix_*` bookmarks and in_review watermarks are left untouched on
-the way out, so the eventual in_review re-entry still re-discovers the feedback
-that started the loop.
+Which parks arrive here, why nobody else rebases their worktree, and what the two shapes of drift are read from
+are in `docs/state-machine.md#_handle_fixing-label-workflowfixing` (its worktree-drift dead-lock breaker).
 """
 from __future__ import annotations
 
@@ -45,7 +22,11 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 def _stale_pr_head_reason(base_ref: str, pr_head: str, local_head: str) -> str:
-    """Explain a live PR head that lags an unpushed local rebase onto base."""
+    """Word a checkout level with base whose head is not the live PR head.
+
+    It is worded as a stale PR head, though only the two SHAs were compared: an
+    unpushed fix or a moved remote differs the same way.
+    """
     pr_short = pr_head[:8]
     local_short = local_head[:8]
     return (
@@ -57,26 +38,16 @@ def _stale_pr_head_reason(base_ref: str, pr_head: str, local_head: str) -> str:
 def _fixing_drift_reason(
     ctx: _models._FixingContext, wt: Path, base_ref: str,
 ) -> str | None:
-    """Classify how a clean parked `fixing` worktree has drifted from its PR,
-    or return ``None`` when it is in sync (the transient park is the real
-    blocker, not drift).
+    """Word which shape of drift a parked `fixing` worktree shows, or return ``None`` when nothing read shows either,
+    a count or a head nobody could read included.
 
-    Two drift shapes both reconcile via `resolving_conflict`:
+    Behind `<remote>/<base>` is one shape. On base with a local HEAD other than
+    the live PR head is the other, and whether anything may be published over
+    that head is `conflicts/divergence`'s to decide.
 
-      * worktree BEHIND `<remote>/<base>` -> needs a rebase.
-      * worktree already rebased locally but the rewrite was never pushed, so
-        local HEAD differs from the (stale) remote PR head -> needs a
-        force-publish (`_handle_resolving_conflict` recognizes an already-
-        rebased worktree and publishes it instead of parking).
-
-    Trusts the once-per-tick base fetch `_refresh_base_and_worktrees` ran
-    before dispatch (mirrors `_sync_worktree_with_base`, which also measures
-    behind without re-fetching). A stale ref can only undercount (stay parked)
-    or, on the rare case the per-tick fetch failed, overcount -- and
-    `_handle_resolving_conflict` re-fetches before it acts, so an overcount
-    self-corrects. The routing decision is cheap: base drift is a local
-    `rev-list HEAD..<remote>/<base>`, and the unpushed-rebase check compares
-    local HEAD to `pr.head.sha` (the live remote head fetched this tick).
+    Counts over the base the tick's one fetch left (`_refresh_base_and_worktrees`)
+    and fetches nothing: a stale ref can miss an advance, which goes unseen for
+    this tick. What a rerouted branch then needs is `conflicts/routing`'s to read.
     """
     behind = _commit_counts._commit_count(wt, f"HEAD..{base_ref}")
     if behind is None:
@@ -85,23 +56,17 @@ def _fixing_drift_reason(
     if behind > 0:
         return f"{behind} commit(s) behind `{base_ref}`"
 
-    # On top of base: is the local branch out of sync with the PR head? `pr`
-    # was fetched fresh this tick, so `pr.head.sha` is the live remote head. A
-    # mismatch means the worktree carries a rebase that was never pushed --
-    # `_handle_resolving_conflict` republishes it (over a stale,
-    # orchestrator-produced PR head).
     local_head = _verification_probes._head_sha(wt) or ""
     pr_head = getattr(getattr(ctx.pr, "head", None), "sha", None) or ""
     if local_head and pr_head and local_head != pr_head:
         return _stale_pr_head_reason(base_ref, pr_head, local_head)
-    return None  # in sync with the PR -> genuine dev question
+    return None
 
 
 def _post_fixing_conflict_notice(
     ctx: _models._FixingContext, pr_number: int, drift_reason: str,
 ) -> None:
-    """Post the worktree-drift reroute notice to the PR, swallowing a transient
-    comment failure (the relabel still proceeds; the next tick re-fetches)."""
+    """Post the worktree-drift reroute notice to the PR; a failed post is logged and swallowed."""
     try:
         _comments._post_pr_comment(
             ctx.gh, pr_number, ctx.state,
@@ -122,16 +87,9 @@ def _post_fixing_conflict_notice(
 def _route_parked_fixing_to_conflict(
     ctx: _models._FixingContext, drift_reason: str,
 ) -> None:
-    """Relabel a drifted parked `fixing` worktree to `resolving_conflict` so
-    its handler reconciles the branch before the next reviewer round.
-
-    The `pending_fix_*` bookmarks and in_review watermarks are left untouched
-    so the eventual `in_review` re-entry still re-discovers the feedback
-    (mirrors the refresh-time conflict detour).
-    """
+    """Clear the park and relabel a drifted `fixing` worktree to `resolving_conflict`."""
     pr_number = int(ctx.state.get(_pinned_keys.PR_NUMBER))
-    # Seed `conflict_round` only when absent so a re-entry preserves the cap
-    # counter (mirrors `_route_pr_worktree_to_resolving_conflict`).
+    # Seeded only when absent, so a re-entry preserves the cap counter.
     if ctx.state.get(_pinned_keys.CONFLICT_ROUND) is None:
         ctx.state.set(_pinned_keys.CONFLICT_ROUND, 0)
     ctx.state.clear_park()
@@ -157,25 +115,12 @@ def _route_parked_fixing_to_conflict(
 
 
 def _reconcile_parked_fixing(ctx: _models._FixingContext) -> bool:
-    """Hand a stuck validating-route transient `fixing` park to
+    """Hand a stuck transient `fixing` park to
     `resolving_conflict` on worktree drift.
 
-    Called from the `recovery == "stuck"` branch of
-    `_dispatch_validating_recovery` and from nowhere else: that word says
-    `_try_recover_validating_transient_park` could not clear the transient
-    condition (e.g. `push_failed` keeps failing), while the underlying cause
-    may be a base advance that landed under the park. An `"unsettled"` answer
-    stops in the dispatch above instead, since there it is the reading of the
-    branch that is missing and a reroute would publish the checkout regardless.
-
-    The per-tick base sync (`_sync_pr_worktree_to_base`) deliberately stands
-    down on every `awaiting_human` park, so the integration work nobody else
-    will do is stranded and the issue sits parked forever.
-
-    Returns False (issue stays parked) when the worktree is missing, dirty (an
-    operator may be inspecting a dirty-tree park), or the worktree is already
-    in sync with the PR head (the transient condition is the real blocker, not
-    drift). Returns True after routing the drift to `resolving_conflict`.
+    Returns False (issue stays parked) when the worktree is missing, reads
+    dirty (an operator may be inspecting the loose files), or shows no drift,
+    and True after routing the drift to `resolving_conflict`.
 
     The branch is resolved first: the reroute hands the issue to a stage that
     rebases and publishes it, so a record naming no branch live work may use

@@ -195,7 +195,8 @@ than a second source of truth: where the two disagree, the handler pages are aut
          ──► a crash past the report's write ─► the next fixing tick finishes that round ──► workflow:validating
          ──► timeout / no commit / dirty / push fail ─► park on workflow:fixing, which owns the awaiting-human cycle
      awaiting-human resume, drift, or         ─► stay (++review_round; no round where an in_review hand-back already
-       transient-recovery push                   reset the budget, or for a drift report with no commit)
+       transient-recovery push                   reset the budget, for a drift report with no commit, or where a
+                                                 recovered push's is already counted or on its report's record)
      a developer report still owed            ─► hold review until the report settles. Bind it when the receipt
                                                  and checkout prove publication. Retry temporary failures silently
                                                  on a later tick. Park (report_undeliverable) only when no retry
@@ -265,7 +266,7 @@ than a second source of truth: where the two disagree, the handler pages are aut
        IN_REVIEW_DEBOUNCE_SECONDS                route, +1 on the validating route; no docs pass); a non-actionable ACK
                                                  on the in_review route ──► in_review; a launch nothing invoked, a
                                                  shutdown kill, or a live pause ─► hold, the same batch re-fed
-     nothing left to act on                   ─► any commit stranded in the worktree published and its report bound,
+     nothing left to act on                   ─► any commit stranded on disk pushed, its report bound if it lands,
                                                  then ──► workflow:validating; a report still owed ─► hold, then park
                                                  (report_undeliverable) once nothing left can end the wait; a branch the
                                                  probe could not place ─► park (stranded_unproved), asked again each
@@ -274,10 +275,9 @@ than a second source of truth: where the two disagree, the handler pages are aut
        stops                                     workflow:decomposing; any other answer of that gate (a park or a
                                                  hold, as under the late size gate above) stops the bounce and
                                                  relabels nothing: the issue stays on workflow:fixing
-     a stuck validating-route transient park  ─► workflow:resolving_conflict; a retry that answered unsettled ─► the
-       over a clean worktree out of sync with    park stands
-       the PR (behind base, or an unpushed
-       local rebase)
+     a transient park whose retry answered    ─► workflow:resolving_conflict; a retry that answered unsettled ─► the
+       stuck, over a worktree listing no loose   park stands
+       path and behind base, or level with it on another head than the PR's
      any other awaiting-human park with no    ─► stay parked; a push_failed park with a report still owed is retried
        new feedback                              silently
 
@@ -287,8 +287,9 @@ than a second source of truth: where the two disagree, the handler pages are aut
        awaiting-human resume, or a drift fix
                                               ─► push ──► workflow:validating (++conflict_round)
      base up-to-date no-op                    ─► workflow:validating (++conflict_round, no push)
-     already rebased, behind a stale head     ─► orchestrator-produced ─► force-publish ──► workflow:validating
-                                                 (++conflict_round); else park (diverged_branch)
+     already on base, ahead of and behind     ─► the recorded head ─► force-publish ──► workflow:validating
+       the PR branch                             (++conflict_round)
+     any other branch behind the PR branch    ─► park (diverged_branch), save one a record this stage left accounts for
      any pushed content update above, past    ─► nothing pushed, no round counted ──► workflow:decomposing; the
        MAX_ADDED_LINES                           settlement handed back ──► workflow:validating for the recorded round
                                                  (++conflict_round)

@@ -2,41 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finish a captured requirements-drift resume the dispatcher's recovery admitted, with no developer run.
 
-The recovery hands an applicable capture on the drift road
-(`completion_recovery.DRIFT_OWNERS`) to the owner of the stage it reported
-under: this one for `implementing`, and `validating/captured_drift`,
-`in_review/captured_drift`, and `conflicts/captured_drift` for the others.
-Every one of them first stages what the resume's own tick settled around its
-run (`settled_resume`), from the capture alone and never from a second reading
-of the thread: the command that ran pinned and the conversation settled as
-that run's would be (`captured_completion`), so a resumed one is charged one
-resume and a retired one never restored; the park the resume answered taken
-down, as every resume takes its flag down; the watermarks its road froze
-advanced forward only -- the frozen reading's own settlement, which records
-the requirements the run was handed as the baseline, and the commands a retry
-consumed -- so nothing later on the thread reads as delivered; and the agent
-action stamped. Each then answers the run on the stage's existing drift
-disposition, handed a result rebuilt from the capture -- its outcome, the
-session it returned, the invocation it came from, no usage of its own -- and
-the frozen reading reduced to the revision the run was handed
-(`frozen_reading`), whose settlement moves nothing those watermarks have not
-already. The report goes through the existing drift outcome, report delivery,
-size gate, and exact-revision, leased publication, its capture handed off in
-the commit that records it with everything staged here riding that commit;
-each stage keeps its own accounting. Every owner runs that disposition inside
-`captured_rereads.rereads`, so the capture is handed on or withdrawn only once
-its admission reads again behind every request the disposition took first --
-a fetch of the pull request, a watermark carry, a remote fetch -- a control,
-relabel, edit, or push landing during them holding it with nothing written.
-
-Here that is implementing's: the branch stamped, a commit the run made or the
-branch already carried for an owed report published and handed to review
-through the stage's own publication, and a report with no commit to carry it
-parked as the question it reads as on this road, its capture withdrawn first.
-A report this road would publish under no commit -- one the issue already
-owes -- goes out under the commits the branch carries, as its own tick's
-would. No developer is launched, no run charged, and no review, verification,
-approval, or documentation pass inferred.
+`recovers` is `implementing`'s owner; every stage's drift owner stages its run
+through `settled_resume`, and `frozen_reading` is what a disposition that
+settles a reading is handed. What each hands on, withdraws, or holds is
+`docs/state-machine.md#pinned-state` ("The captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -92,7 +61,7 @@ def settled_resume(admitted: _recovery_models.AdmittedCompletion) -> AgentResult
 
 
 def frozen_reading(admitted: _recovery_models.AdmittedCompletion) -> _delivery_records.PromptDeliverySnapshot:
-    """The frozen reading the run was handed, reduced to its requirements revision, as each disposition reads it.
+    """The frozen reading the run was handed, reduced to its requirements revision, as a disposition settles it.
 
     It names no comment, so its settlement records that revision as the
     baseline and moves no watermark, and the carry a disposition takes over

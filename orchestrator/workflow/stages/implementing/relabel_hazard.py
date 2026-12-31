@@ -2,27 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a relabeled issue is carrying that no conversation stage vouched for.
 
-Which way a relabel out of `question` or `discussion` goes is decided by the
-worktree and the branch, never by the park reason alone. A misbehaving run can
-park having committed or dirtied the per-issue branch, and dropping the park
-would let the fresh-spawn path's recovered-worktree shortcut push that work as
-a dev implementation. The branch is checked even when the worktree is gone,
-because a safe teardown (or an operator) can remove the directory while the
+The branch is checked even when the worktree is gone, because a safe teardown
+(or an operator) can remove the directory while the
 local branch survives carrying those commits -- `_ensure_worktree` would
-restore it and the shortcut would ship them.
+restore it and the recovered-worktree shortcut would take them for a dev run's.
 
-The checkout is read for its own HEAD for the mirror-image reason. A commit does
-not have to be on a branch anybody here names: an agent that committed while
-detached leaves every ref where it was and the plan sitting in the tree, which
-is exactly what the creators keep and the shortcut pushes. So the branch reads
-answer for the refs and the HEAD read answers for the checkout, and an
-unreadable HEAD counts against it -- proving a tree carries nothing cannot rest
-on a probe that did not run.
+The checkout is read for its own HEAD as well, and an unreadable one counts
+against it. A tree detached or on another branch never reaches that read:
+`_read_only_relabel_hazard` has it refused first.
 
 Whether a tip either read finds is one anybody here vouched for is
-`relabel_evidence`'s question. What is assembled here is the finding: every
-reading that convicts, reported together, because an operator fixing what the
-refusal names wants all of it the first time.
+`relabel_evidence`'s question. What is assembled here is the finding: the
+unfinished publication, the checkout, and at most one branch, reported together,
+because an operator fixing what the refusal names wants all of it the first time.
+
+The screen is described in `docs/state-machine.md#_handle_discussion-label-discussion`.
 """
 from __future__ import annotations
 
@@ -62,27 +56,15 @@ def _uncertified_commits(
     state: PinnedState,
     reviewed: _ReviewedPlan,
 ) -> str | None:
-    """The per-issue branch carrying commits the conversation stage did not vouch for.
+    """The branch sitting where nothing the conversation stage recorded vouches for it, or None.
 
     Ahead-of-base is the question wherever the discussion stage recorded no
-    anchor, because for those parks a branch ahead of base is exactly the
-    violation.
+    anchor. Where one exists, the branch it names is the one returned if
+    `relabel_evidence` does not vouch for its tip, over any other found ahead of base.
 
-    Where an anchor exists it is asked FIRST and on its own terms, because
-    ahead-of-base cannot stand in for it in either direction. A branch reset
-    all the way to base is no longer ahead of base, yet on a PR-backed issue
-    that reset threw away the commits the round was certified against -- so
-    the cheap answer would clear a `discussion_commits` park whose violation
-    nobody resolved. The recorded ref is therefore compared to what
-    `relabel_evidence` vouches for whatever its relation to base is.
-
-    A recorded ref that no longer exists is not a mismatch: there is nothing
-    local left to attribute, and a PR-backed checkout is rebuilt from the PR
-    head, which never carried this stage's work. That is the same reading
-    `_branch_tip_sha` gives its other caller. Commits on the issue's own
-    current-layout branch still convict where the anchor names some other
-    ref, so an anchor recorded for a branch this issue does not work on lets
-    nothing through.
+    A recorded ref no tip was read for, missing or not, is not a mismatch.
+    Commits on the issue's own current-layout branch still convict where the
+    anchor names some other ref.
     """
     unpushed = _worktree_recovery._branch_has_unpushed_commits(spec, issue.number)
     round_branch = state.get(_ROUND_BRANCH)
@@ -110,8 +92,7 @@ def _read_only_relabel_hazard(
 
     The branch is resolved first because the relabel hands the issue to live
     work: a record naming no branch that work may use is refused before a
-    park is taken or cleared over it, rather than having its park dropped
-    here and the refusal met only at the spawn behind it. The tree standing
+    park is taken or cleared over it. The tree standing
     at the issue's path is held to the same branch next, reading only
     (`creation._retained_checkout`): the readings below compare tips, and a
     tree switched onto the flat branch at the very commit the round vouched
@@ -135,28 +116,10 @@ def _read_only_relabel_hazard(
 
 
 def _unfinished_publication_triggers(state: PinnedState) -> tuple[str, ...]:
-    """The publication this stage began and never finished, if there is one.
+    """The publication the discussion stage began and never finished, if there is one.
 
     Refused on the record alone, because the record is the only thing that
-    survives every way this can look locally. The marker is written before the
-    push, so by the time a tick dies past it the branch may be on the remote
-    with a pull request open against it -- and nothing here can say whether it
-    is. A checkout that is gone reads as clean, a local ref that never existed
-    reads as nothing to attribute, and a branch an operator reset reads as
-    certified: on a fresh clone all three are true at once, and the guard would
-    hand the whole thing over having proved nothing.
-
-    What follows such a handover is the sharpest version of what this guard
-    exists to stop. The developer builds from base, the publication that opens
-    the PR is gone, and the push takes a lease read live off the remote -- so it
-    force-pushes over the published plan, adopts the pull request already open
-    on that branch, and rewrites its body to close the issue on merge.
-
-    The way out is not a reset: it is the label that owns the unfinished half.
-    The `discussion` stage's own recovery restores the checkout from the PR
-    head, adopts the PR that is already open, and records it -- and only once
-    that has happened (or the operator has reset the marker away there) is
-    there anything here to hand over.
+    survives every way this can look locally.
     """
     in_flight = state.get(_PUBLISHING_SHA)
     if not in_flight:
@@ -176,25 +139,8 @@ def _checkout_triggers(
 ) -> tuple[str, ...]:
     """What the retained checkout itself is carrying, if anything.
 
-    The branch reads answer for named refs, and a checkout does not have to be
-    on one. An agent that committed while detached -- or onto a ref nothing
-    here looks at -- leaves `refs/heads/<branch>` sitting exactly where the
-    round opened it while the tree in front of the developer is its commit. The
-    creators keep such a checkout as it stands, and the recovered-work shortcut
-    pushes whatever `HEAD` is, so the tip this guard has to prove is the
-    checkout's own and not just its branch's.
-
     An unreadable HEAD is a finding of the same kind, and so is a tree `git
-    status` could not report on -- the list form of that read maps its own
-    failure to "no paths", which is the answer a clean tree gives. Neither is a
-    clean checkout; both are probes that never answered, and a guard whose whole
-    job is to PROVE the tree carries nothing this stage wrote may not rest on
-    one. What follows an unproven clean reading is the destructive half: the
-    creators force-remove a checkout with nothing unpushed on it, so the tree an
-    operator was parked to look at would be gone before anyone read it.
-
-    Both readings are reported, and so is a dirty tree beside them, because an
-    operator fixing what the refusal names wants all of it the first time.
+    status` could not report on: naming no paths does not make it clean.
     """
     worktree = _worktree_paths._worktree_path(spec, issue_number)
     if not worktree.exists():

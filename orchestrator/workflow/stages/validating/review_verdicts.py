@@ -2,71 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """A returned reviewer's verdict, as it is persisted before anything is done with it.
 
-A reviewer's verdict is acted on in steps that each ask GitHub for something:
-its verification evidence is published, or the evidence it reused is proved
-still current, and only then is the approval or the change request carried
-out. Any of those can be refused or interrupted, and the next tick has to
-finish them from what the reviewer said rather than from a second reviewer --
-which would spend another run, count another exit, and could say something
-else about the same subject. So the verdict is to be written onto the pinned
-comment in the write that records the returned reviewer's run, before the
-evidence is published or the verdict disposed of, and dropped by whichever
-write disposes of it. Only the disposition service writes it
-(`review_disposition`), which every live reviewer round hands its verdict to,
-with the change-request handoff it hands a ready request to
-(`review_handoffs`), the park a handed request's launch takes
-(`review_launch_park`), and the recovery that finishes or drops a verdict an
-earlier tick left waiting (`review_resume`) -- each through the guarded commit
-of the pinned state; this owner is the record alone -- its shape, its reader,
-its measurement, and its writers.
-
-`review_returned_verdict` holds the round the reviewer ran as, its verdict,
-the subject it was handed exactly as `review_subjects` records one, the
-feedback a change request hands the developer, and the evidence the verdict
-relies on (`review_claims`): the receipt, revision, and evidence digest of the
-transaction the reviewer's own commands were minted as (`published`), or of
-the current evidence it named instead of running anything (`reused`), with
-whether every command it lists exited 0 and whether those commands cover every
-configured verification command. A declaration that earned no evidence leaves
-`evidence` `null`. `handed` is `null` until a change request is handed to
-`workflow:fixing`, and then the lifetime agent-run count as that handoff was
-written: the handoff goes down before the relabel and the developer launch,
-and that launch's start records this very count in the run ledger
-(`run_ledger_values.AGENT_RUN_OWED_STARTED`), which is the only thing that can
-say the developer it owes was launched -- the count itself moves past it with
-any other run charged meanwhile, a reviewer's say, and proves nothing.
-`anchor` is the id of the feedback comment the request was handed over with,
-written by that same write: the pinned feedback anchor a failed run's
-`/orchestrator continue` replays has to name that comment for the launch the
-handoff owes to be made, since another comment there would be replayed to the
-developer as this reviewer's feedback. A record carries `anchor` only while
-it is handed, so a verdict waiting to be handed is spelled in the six members
-every writer of the record has spelled, and reads the same to each. A handed
-record without one is the shape a handoff wrote before it anchored its post,
-and still reads -- handed, beside no post anything can vouch for, so the
-launch it owes is held rather than made (`review_handoffs`). An approval is
-never handed and hands nobody words, so a record saying it was, or carrying
-feedback, does not read. A change request's feedback is the reviewer's
-findings with its verification declaration set aside, as `review_disposition`
-formats them, which its post and its developer are handed alike.
+This owner is the record alone -- its shape, its reader, its measurement, and its writers. A verdict is finished
+from it rather than from a second reviewer, which could say something else about the same subject. Its members,
+and which write puts it down, are in `docs/state-machine.md#pinned-state` ("Pinned state").
 
 The record is additive and fail-closed: an issue without it has no verdict
 waiting, and one in any shape this reader refuses is no verdict anybody may
 act on, so a fresh reviewer is handed the subject as it stands -- which is why
-nothing the reader would refuse is staged in the first place. It is measured
+`records_the_verdict` stages nothing the reader would refuse. It is measured
 before it is staged -- a change request's feedback is the reviewer's own words
 and has no bound -- and a comment with no room for it goes without the record
-rather than past what GitHub accepts. It is measured at the widest write it is
-ever part of: a change request is written again as handed, beside the anchor
-of the feedback it posted and that comment's ledger entry, and stays pinned
-through the developer launch's own charge of the run ledger and its start, so
-the handoff, that charge, and the start are reserved here, and the transaction
-the verdict claims is measured beside the reservation rather than beside the
-narrower record. The handoff's own commit is measured the same way, its post's
-ledger entry the one the comment already stages rather than one more reserved
-beside it. It is staged only with exactly that transaction, and a
-verdict claiming none only without one: a published claim persisted apart from
-the transaction it names relies on evidence nothing will ever settle.
+rather than past what GitHub accepts.
 """
 from __future__ import annotations
 
@@ -137,9 +83,10 @@ _CLAIM_MEMBERS = frozenset((_USE, _RECEIPT, _REVISION, _DIGEST, _PASSED, _COVERS
 class EvidenceUse(StrEnum):
     """How a verdict relies on verification evidence.
 
-    PUBLISHED is a transaction recording the commands the reviewer ran, owed
-    to the pull request until it settles. REUSED is the current evidence the
-    reviewer was handed and named instead of running anything.
+    PUBLISHED is a transaction owed to the pull request until it settles: the
+    commands the reviewer ran, or what an approval's squash carried
+    (`squash_evidence`). REUSED is the current evidence the reviewer was handed
+    and named in place of commands of its own.
     """
 
     PUBLISHED = "published"
@@ -153,7 +100,7 @@ class EvidenceClaim:
     `digest` is the evidence digest a reviewer names, `passed` whether at
     least one command ran and every one exited 0, and `covers` whether every
     configured `VERIFY_COMMANDS` command is among them, exactly as configured,
-    exiting 0 -- which an approval requires, and nothing else asks.
+    exiting 0 -- which an approval requires.
     """
 
     use: EvidenceUse
@@ -264,8 +211,8 @@ class ReturnedVerdict:
             returned.verdict == CHANGES_REQUESTED or returned.feedback == "",
             returned.verdict in (APPROVED, CHANGES_REQUESTED),
             _review_subjects.ReviewSubject.identity_recorded_in(returned.subject) is not None,
-            # The feedback is posted as a comment and hashed nowhere else, so
-            # words UTF-8 cannot carry would raise on the post it is kept for.
+            # The feedback is posted as a comment, so words UTF-8 cannot
+            # carry would raise on the post it is kept for.
             isinstance(returned.feedback, str) and _pinned_text.carries_utf8(returned.feedback),
             evidence is not None or claimed is None,
         )
@@ -288,9 +235,8 @@ class ReturnedVerdict:
     def claims_exactly(self, pending: _records.PendingEvidence | None) -> bool:
         """Whether `pending` is exactly the transaction this verdict relies on, or None where it relies on none.
 
-        A published claim names one transaction by every member that
-        transaction carries -- receipt, revision, evidence digest, and pass
-        flag -- and only that transaction can settle it: persisted without it,
+        A published claim names one transaction by its receipt, revision, evidence digest, and pass
+        flag, and only that transaction can settle it: persisted without it,
         or beside another, the verdict would rely on evidence nothing will ever
         publish. No claim, and a reuse, claim no transaction, so one staged
         beside them is evidence no verdict relies on.
@@ -329,9 +275,8 @@ class ReturnedVerdict:
         the run ledger and then starts, composed over that very comment, the
         start recording the count the launch is owed at. So each is reserved at
         the widest a recorded number or fingerprint is spelled, the charge and
-        its start through the ledger's own writers, the very ones the run
-        circuit writes them with; the started write, carrying that count, is
-        wider than the reserved one it replaces. A request already handed
+        its start through the ledger's own writers, measured as the start
+        leaves them. A request already handed
         names its post -- measured as the handoff's own commit, staged behind
         that post -- so the ledger records that very id rather than reserving
         one more: the entry the commit lands, once, and no wider, so the
@@ -375,8 +320,8 @@ def records_the_verdict(
     post, which reads only as a handoff wrote it before it anchored its post
     and whose launch is held for good. Measured at the verdict's handoff,
     and the transaction over that -- its own record and the write that
-    settles it (`ReturnedVerdict.fits_beside`) -- so neither the settlement
-    nor the handoff is the write GitHub refuses. The caller writes.
+    settles it (`ReturnedVerdict.fits_beside`) -- since GitHub would refuse a
+    settlement or a handoff past what one comment holds. The caller writes.
     """
     staged = returned.reads_back() and returned.claims_exactly(pending)
     staged = staged and (returned.handed is None or returned.anchor is not None)
@@ -391,10 +336,8 @@ def records_the_verdict(
 def hands_off(state: PinnedState, runs_used: int, anchor: int) -> None:
     """Stage the waiting verdict as handed to `workflow:fixing` at `runs_used`, behind the feedback posted as `anchor`.
 
-    Written by the handoff's own write, ahead of the relabel, and kept past
-    both, so the developer launch that write precedes is the only thing that
-    can retire it. The pinned replay anchor is staged naming that same post,
-    in that same write and nowhere before it. The caller writes.
+    The pinned replay anchor is staged with it, naming that same post. Where no
+    verdict reads as waiting nothing is staged. The caller writes.
     """
     waiting = read_returned_verdict(state)
     if waiting is not None:
@@ -404,7 +347,7 @@ def hands_off(state: PinnedState, runs_used: int, anchor: int) -> None:
 
 
 def drops_the_verdict(state: PinnedState, *, only: object = _WHICHEVER) -> bool:
-    """Stage the end of the verdict this issue had waiting, where it has one; whether it did.
+    """Stage the end of the verdict this issue had waiting; whether anything was staged.
 
     Only where the key is present, so an issue that never carried one is not
     given it. `only`, where given, is the verdict the caller holds, and the

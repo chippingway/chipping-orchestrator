@@ -2,50 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one fresh reading of the pull request a fixing report is about.
 
-Two roads in `reporting` need it and neither may carry a copy: the round that
-would publish with no commit at all, which has to prove the pull request is
-still standing where its run found it, and the binding, which has to prove the
-same pull request is the publication the record is about before it posts onto
-it. Answered twice, the two would come to disagree, and the disagreement they
-would reach is a report on a thread nobody meant.
-
 Read AFRESH rather than off the copy the preflight fetched, because that copy
-was taken before the developer ran: a push, a merge, a close and a description
+can predate a developer's whole run: a push, a merge, a close and a description
 edit in those minutes are each invisible in it.
 
-What the reading establishes is the whole IDENTITY of the publication, the way
-`engine/report_publication_evidence.py` establishes it for a transaction the
-reconciliation is finishing. The thread has to be OPEN, since one somebody
-merged or closed mid-run keeps the head it had and every other comparison
-passes on a publication that is over. Its head ref has to be this issue's
-branch and its head repository has to be ours, because a pull request's number
-is the only thing that brought this object back: a second thread on another
-branch, or a fork's -- which carries this repository's ref names over somebody
-else's commits -- can stand on the very commit a caller proved, and a report
-bound to one of those is published onto a thread the record was never about,
-with the branch and repository of the one it was. And the head has to BE that
-commit rather than merely carry it, since a push landing between the proof and
-this reading leaves the commit in the thread's history while the work under
-review is no longer the work the report describes.
-
-EVERY read is inside one boundary, the fetch included and nothing only around
-it. A fetched pull request asks GitHub nothing; what can fail is the attribute
-read behind it -- the state, the head ref, the head repository, the head sha,
-the body -- and the client resolves its own repository lazily too. Wrapped
-around the lookup alone, any one of those leaves this reading by an exception
-rather than by an answer, through the dispatcher and out of the tick, which is
-the one thing a reading here may never do. Assembled from parts that each fell
-back to an answer of their own it would be no better: a publication proved
-against a world nobody saw whole.
-
-The DESCRIPTION rides the same boundary for that reason, and because a caller
-that has to ask it has to ask it of this object: one report this workflow
-cannot both keep and manage is a `REPORT: VERIFIED` naming that very body, and
-the binding refuses that one only if it is told -- the reading it assumes
-otherwise is that the description is safe.
-
-Both roads in `reporting` that ask it are live, and so is the binding the
-recovery beside them takes: one reading, taken afresh, shared.
+What says the publication is the one a report is about is in
+`docs/state-machine.md#pinned-state` ("The developer-report transaction").
 """
 from __future__ import annotations
 
@@ -80,15 +42,12 @@ class _Standing:
 
     `describes_the_issue` rides with it because it is a reading of the same
     object under the same boundary: whether the description still closes this
-    issue and names the session that wrote the branch.
+    issue and carries the attribution line (`dev_pr._dev_pr_attribution`).
 
     `unread` is the one refusal a caller may not act on. Every other answer
     here is a reading this call TOOK -- a thread that ended, a branch that
-    disagrees, a fork, a head that moved -- and the tick carries on to
-    whatever answers it. A request that failed says nothing about the branch,
-    the description or the head, so a caller that spent it on a park would
-    tell a human this issue is stuck on the strength of a read that did not
-    happen.
+    disagrees, a fork, a head that moved. A request that failed says nothing
+    about the branch, the description or the head.
     """
 
     pull_request: Any = None
@@ -99,13 +58,11 @@ class _Standing:
 def _stands_on(ctx: _models._FixingContext, commit: str) -> _Standing:
     """Read this issue's pull request afresh and hold it to `commit`.
 
-    One boundary around the whole reading, which is what the split below is
-    for: the fetch, every lazy member behind it, and the repository the client
-    resolves to answer whose fork a head is in are all requests, and a caller
-    is owed the same answer on any of them failing. The branch the head is
-    held to is resolved ahead of that boundary, because a record naming no
-    branch live work may use is no failed read: its `naming.BranchRefused`
-    goes to the dispatcher rather than holding here as an unread request.
+    One boundary around the whole reading: a caller is owed the same answer on
+    any of it failing. The branch the head is held to is resolved ahead of that
+    boundary, because a record naming no branch live work may use is no failed
+    read: its `naming.BranchRefused` goes to the dispatcher rather than holding
+    here as an unread request.
     """
     branch = _naming._resolve_branch_name(ctx.state, ctx.spec, ctx.issue.number)
     try:
@@ -125,19 +82,7 @@ def _identified(
 ) -> _Standing:
     """Prove the object that came back is the publication in hand.
 
-    Spelled apart from the boundary above so that every read it makes is under
-    that one boundary rather than each being wrapped where it stands, and
-    taken up front rather than one comparison at a time for the same reason:
-    a reading assembled as it goes is one whose later members are only asked
-    where its earlier ones agreed, and what a caller is owed on any of them
-    failing is the same answer.
-
-    Four facts, and a publication this report may go onto has all four. The
-    thread is OPEN, since one somebody merged or closed keeps the head it had.
-    Its head ref is this issue's branch and its head repository is ours, which
-    is what says this is the publication the record is about rather than one
-    wearing its number. And its head IS the commit the caller proved, which is
-    what says the work under review is the work the report describes.
+    Refuses where any one fact `_Standing.pull_request` stands for is missing.
     """
     state = _pr_reads.pr_state(published)
     head = getattr(published, "head", None)

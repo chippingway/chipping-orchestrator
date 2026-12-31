@@ -4,12 +4,14 @@
 
 Live evidence freezes the original head and its fork point. Recovery uses
 the pinned replay record and requires its lease, publication, and output
-commit to match before the gate may consider moving an exemption.
+commit to match before it hands the gate any evidence.
 
 A body edit's resume can diverge the branch as a replay does, so its own
-record (`resume_records`) proves the same thing about a diverged checkout --
-whose commits a force-push would drop -- and nothing else: it is no rewrite
+record (`resume_records`) is matched against a diverged checkout the same way,
+for whose commits a force-push would drop and nothing else: it is no rewrite
 evidence, and the gate is handed none for it.
+What a transfer is granted on is in `docs/state-machine.md#pinned-state`
+("Exemption identity and rotation").
 """
 from __future__ import annotations
 
@@ -37,16 +39,7 @@ def _replayed(
 ) -> _models._Replayed:
     """Read the contribution a rebase replaces, while the branch still has it.
 
-    Taken BEFORE the replay, by the caller that is about to run one and over
-    the head that caller read for itself -- which is the commit the remote is
-    standing on and the commit the force-push is leased against, since a
-    rebase runs only over a checkout proved in sync with its remote. Read
-    afterwards it would name whatever the replay produced, and the fork point
-    behind it would be the base the branch has just moved ONTO.
-
-    A head nothing could name is answered without asking git anything: the
-    fork point of nothing is not a base, and a probe run for it would spend a
-    process to say so.
+    A head nothing could name is answered empty, without asking git anything.
     """
     if not head:
         return _models._Replayed()
@@ -68,25 +61,16 @@ def _rewritten(
     Both pairs, the publication the rewrite was made against, and the head the
     push is pinned to. The fork point of the REBASED commit is read here
     rather than by the caller because it is the one end a reading taken now
-    still answers for -- the branch is standing on it, having just been
+    still answers for -- the branch is standing on it, having been
     replayed onto it.
 
-    The pull request is the one this tick read off the pinned comment, which
-    is the field the gate checks the claim against: an entry is frozen for the
-    number this issue RECORDS, and a claim naming a different one is a rewrite
-    made against a publication this issue no longer has. Held to the shape an
-    identity takes, since a value nothing can name a pull request by is no
-    publication to scope an authorization to.
-
     The stage is this owner's own, spelled rather than read back off the
-    issue. The label in hand was fetched when the tick began, and what makes
-    naming it worth anything is precisely that the permit re-reads the issue
-    and refuses where a human has moved it since.
+    issue; the permit holds the issue to it
+    (`late_transfer_checkout._unconfirmed_owner`).
 
     None wherever any one end is missing. A permit is granted on the whole of
-    this record and refused the moment one field cannot be checked, so handing
-    in a partial one would spend two fingerprints to reach the answer already
-    known here -- and would hide the record a crashed grant left, which is
+    this record and refused the moment one field cannot be checked, so a
+    partial one would only hide the record a crashed grant left, which is
     what a caller with no evidence of its own is answered from instead.
     """
     number = _pinned_values.as_identity(pr_number)
@@ -114,30 +98,10 @@ def _recovered(
     recovered: str,
     pr_number,
 ) -> _rewrite_values.LateRewrite | None:
-    """The replay a recovery is finishing, from the record that replay left.
+    """The replay a recovery is finishing, or None where its record is about another push or an end will not read.
 
-    A tick that finds a commit ahead of the pull request has no reading of its
-    own that could say what that commit is, so it is answered from the account
-    the replay wrote before it ran -- and only where that account is about the
-    commit in hand: the head it says it replaced has to be the head this push
-    is LEASED against, which is the tip the pull request is standing on, and
-    the commit it says it produced has to be the one the checkout is on.
-
-    The PUBLICATION comes off the record too, never off the comment this tick
-    is reading. `pr_number` can be repointed between the rebase and here, and
-    a rewrite is evidence about the one publication it was made against: read
-    live, this replay would be offered as a rewrite of whatever pull request
-    the issue records now, and another open one standing on the same head
-    would pass the permit's every check and take the exemption. So the
-    recorded number is what the evidence carries, and it has to be the one the
-    issue still records -- where the two disagree the replay is about a
-    publication this issue has moved off, and the answer is no evidence at
-    all.
-
-    Anything else is answered with nothing. A resolution an agent authored, a
-    fix commit the `fixing` reroute sent over, a commit made on top of a
-    replay, and a record left over from a round that ended some other way each
-    fail one of these, and each is measured like any other candidate.
+    The record has to name `recovered` as the commit it produced, `lease` as the head
+    it replaced, and `pr_number`, the one the issue pins, as its pull request.
     """
     recorded = _replay_records._read_replay(ctx.state)
     if recorded is None or recorded.to_sha != recovered:
@@ -156,30 +120,12 @@ def _recovered(
 def _replays_the_publication(
     ctx: _models._ConflictContext, worktree: Path, pr,
 ) -> bool:
-    """Whether the record proves this diverged branch is a replay of that head.
+    """Whether the replay record matches this diverged branch and that head.
 
-    What lets a rebase past the refuse-and-park default. A replay DIVERGES the
-    branch from the head it replaced -- that head stops being an ancestor, so
-    the checkout comes back both ahead of the pull request and behind it --
-    and that shape is the same one a stale checkout carrying somebody else's
-    commit has. Nothing about the counts tells the two apart.
-
-    The record does, and it is a stronger proof than the head-recognition one
-    beside it: it names the head the replay was ABOUT to replace, the commit it
-    produced, and the pull request it was made against, and all three went
-    down before the rebase ran. A remote still standing on the head it names
-    is a remote nobody has pushed to since, so the commits the force-push
-    drops are exactly the ones this workflow replayed -- which is what a
-    rebase is.
-
-    All three are asked, and the checkout is read here rather than left to the
-    push behind it: what this decides is whether a branch may be force-pushed
-    over a publication it does not contain, so a record that describes some
-    other replay, or a checkout standing on something else, may not buy that.
-
-    Silent for every branch with no record, which is every branch this stage
-    did not rebase for an adjudicated commit -- so the park stays exactly
-    where it was for the stale and diverged checkouts it was written for.
+    Compared are the head replaced and the number with those of `pr` as
+    fetched, and the commit produced with the head read off the checkout. The
+    last two are both "" where the record is unfinished and that head would not
+    read, so a match alone does not name a commit.
     """
     recorded = _replay_records._read_replay(ctx.state)
     if recorded is None:
@@ -195,21 +141,13 @@ def _replays_the_publication(
 def _resumes_the_publication(
     ctx: _models._ConflictContext, worktree: Path, pr,
 ) -> bool:
-    """Whether the record proves this diverged branch is the publication a resume still owes.
+    """Whether the record matches this diverged branch as the publication a resume still owes.
 
-    The body-edit resume's counterpart of the replay proof above, for a
-    rebase the developer ran rather than this stage. The record names the head
-    the resume's push was leased against, the commit it sends, and the pull
-    request -- all written with the report that resume returned, before any
-    push -- so a remote still standing on that head is one nobody has pushed
-    to since, and the commits the force-push drops are the ones the developer's
-    rebase replaced.
+    Compares what `_replays_the_publication` compares, over the record that
+    resume left, whose every end has to name a commit.
 
-    Only while the issue still owes the report that publication goes out
-    under: a delivery recorded ahead of a push that never happened, or a park
-    asking for the report a run left out. A record whose report has settled,
-    or whose run parked on a question, licenses nothing, and the divergence is
-    parked as it always was.
+    Only while the issue owes a report (`report_delivery.owes_a_report`): where
+    it owes none, the record licenses nothing.
     """
     recorded = _resume_records._read_candidate(ctx.state)
     if recorded is None or not _report_delivery.owes_a_report(ctx.state):

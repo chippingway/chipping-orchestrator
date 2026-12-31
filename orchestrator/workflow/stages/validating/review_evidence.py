@@ -2,35 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The workflow verification evidence a reviewer is handed beside its subject.
 
-A reviewer is handed the evidence this issue records as CURRENT, and only
-where that evidence answers for the very subject the reviewer is about to be
-handed -- the pull request, head, requirements, and developer report, compared
-whole as `review_subjects` records them, the report by its revision and the
-digest of its complete text. Evidence bound to an earlier report on the same
-head, or to requirements the issue has moved past, is evidence about a review
-nobody is asking for now; handed over, a reviewer could reuse it for a subject
-it never covered.
-
-The record alone is not enough either, since a head, a context, a report, or
-the artifact itself can move after a settlement and the record sees none of
-it. So the evidence is proved current again first
-(`verification_proof.current_evidence_verdict`) -- still the latest revision
-this issue spent, its handoff describing it, its artifact on the pull request
-exactly as it settled, and the whole binding proved against the world -- and
-the artifact is then re-read at the comment it settled as, which is what the
-prompt quotes (`review_evidence_prompts`) -- held again to the record exactly
-as the proof held its own reading, since an edit landing between the two reads
-could otherwise put words the evidence never carried under the revision the
-reviewer is told to reuse.
-
-The reviewer round asks it once the launch has recorded the round's subject
-(`reviewer`), so evidence this orchestrator executed is held to the subject
-this reviewer is handed, and a reviewer's evidence to the subject the last
-returned reviewer read, which is this one's only where nothing moved since.
-
-Anything short of that hands no evidence, logged with why, and the reviewer is
-told to run the verification itself. A reading nobody could take is no reason to hold the
-round: a reviewer handed nothing to reuse still produces fresh evidence.
+Only evidence recorded as current, answering for exactly that subject, and proved
+current again is handed over: a reviewer could otherwise reuse it for a subject it
+never covered. Anything short of that hands no evidence. A reading nobody could take
+is no reason to hold the round: a reviewer handed nothing to reuse can still run the
+verification itself. What the prompt quotes and teaches is in
+`docs/workflow.md#reviewer-verification-contract-in-reviewer-prompts`.
 """
 from __future__ import annotations
 
@@ -95,7 +72,9 @@ def _prompt_read_refusal(
 ) -> str:
     """Why the artifact read for the prompt cannot be quoted, or "".
 
-    A thread nobody could read is told apart from an artifact deleted or
+    An edit landing since the proof read it could otherwise put words the
+    evidence never carried under the revision the reviewer is told to reuse. A
+    thread nobody could read is told apart from an artifact deleted or
     edited since the proof read it, as the proof's own reading tells them.
     """
     if presence is ReportPresence.UNCONFIRMED:

@@ -6,26 +6,11 @@
 itself. `worktree` is the checkout the resume actually ran in, which
 need not be the one the route located before the spawn. `agent_result` is the
 run the outcome is read from. `before_sha` is the HEAD taken ahead of the
-agent, the only thing that tells a commit this run produced from one an
-earlier tick stranded on the branch. `paused` says a live pause stopped the
-resume before it persisted the session id, which is what makes the caller
-return without posting, pushing, or spending a round. `delivery` is the record
-of what that resume's prompt quoted of the issue thread -- re-read afterwards
-it would be a different thread, since an agent is out for minutes and a human
-may write in them -- and it carries the requirements revision that read
-fingerprints to: the settlement records it as the baseline and the report the
-session wrote is stamped with the same value, so no reader is left holding a
-report against requirements its own prompt already contained. `spends` is the
-round a publication lands on where the caller decided it rather than the body
-edit's own next round: the recovery of a captured reply to a drift park, which
-spends what that park owes (`captured_drift`).
-
-The boundary against `models.py` is who reads the record. That owner answers
-for the records several owners in this stage hand each other, so every
-importer of it pays for all of them. This one is built and read inside the
-body-edit route alone, so it stays beside that route and brings the dataclass,
-path, and agent-result imports it needs along with it -- which leaves the
-route's own owner importing its collaborators and nothing else.
+agent (`implementing/models` says what for). `paused` is the resume's own answer
+that it came back held (`implementing/resume._resume_dev_with_text`). `delivery` is
+the record of what that resume's prompt quoted of the issue thread. What the
+settlement takes from it, and why the thread is not read again for it, are in
+`docs/state-machine.md#user-content-drift-detection`.
 """
 from __future__ import annotations
 
@@ -45,7 +30,7 @@ class _ValidatingDriftRun:
     paused: bool
     delivery: PromptDeliverySnapshot
     # The round a publication this run makes lands on, where its caller
-    # froze one: the recovery of a reply that answered a drift park, whose
-    # publication spends what that park owes. None is the body edit's own
+    # froze one: the recovery of a reply read as the rest of a drift resume,
+    # whose publication spends what its park owes. None is the body edit's own
     # next round, read as the run is finished.
     spends: _Spends | None = None

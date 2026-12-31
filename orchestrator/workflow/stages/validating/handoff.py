@@ -2,65 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """What an approved review posts on its pull request, what it seeds after, and what its writes are held to.
 
-The three writes an approval puts on the thread are here -- the reviewer's
-verdict, the squash notice, and the watermarks that follow that notice. The
-watermarks are what keep the other two from being read back as human
-feedback: in_review wakes on "PR feedback newer than the watermark", so an
-approval that posted and seeded nothing would hand the next stage the
-orchestrator's own announcements as fresh review and wake the dev on them.
-
-The seed is two owners because it answers two different questions. The
-snapshot half is about reads that can fail: taken behind the notice so the
-walk steps past the notice's own id, and abandoned outright where the pull
-request or either thread will not answer, since an approved branch may not be
-stranded on a read -- every watermark is left as persisted, and in_review
-initializes one it finds unset from the same walk, holding instead while the
-reads still fail. The ratchet half is reached only past that, and answers what
-each of the three watermarks becomes against what is already persisted.
-
 The approval comment is the one post nothing is owed for. It carries no count,
-nothing later reads it back, and a thread that would not take it is no reason
+no later step depends on it, and a thread that would not take it is no reason
 to hold a verified branch out of `documenting` -- so its failure is logged and
 the road carries on.
 
-Every write an approval's tail makes -- the squash, the handoff behind it, the
-park a failed squash takes -- follows requests of its own, and each is held
-first to the report, pull-request, returned-verdict, and verification-evidence
-records the state in hand carries, and to the review subjects, the
-approval's evidence claim, the report debt a review subject stands only
-without, the park, and the collapse record and its handoff as the comment
-carried them when the tail last read or wrote it (`_holds_its_records`) --
-what every proof since, the evidence's included, was taken over, what a carry
-answers on, and what the tail itself clears or ends. Where they stand,
-the state is laid over the comment as read then, measured from the comment as
-the tail last read or wrote it (`_Held`): a field another road wrote meanwhile
--- a round spent by a reply -- is carried rather than written back over. The
-write then lands as a guarded commit over the comment read afresh
-(`_Held.lands`, `squash_writes.lands`), decided on every record the tail holds
--- those, with every record a report debt is read from -- exactly as that
-reading spells them (`HELD_ON`), and owning what each write declares
-(`RETIRES`, `HANDOFF`, `CARRIED`, `SQUASH_PARK`) beside what the tick staged:
-a record another road moves after that reading refuses it as surely as one
-moved before it, and every other field is the fresh reading's. A carry of the
-evidence the approval rests on is held to that very candidate as well
-(`_Held.settles`): where the fresh comment has no room to record or settle it, it is
-invalidated in its place rather than recorded owed for good. The squash
-writes the state in hand wherever it writes, which its own reply does not
-say, so it is handed a client that holds each of those writes to the same
-records, lays it over the comment first, and lands it through the same
-commit, refusing one whose records moved or whose commit did not land, and
-follows them (`squash_writes`): the reading behind it is measured from the
-last of them -- from the reading before it, where it wrote none. Where the
-records moved -- caught by that reading or refused by the commit -- nothing
-the approval holds is written, and the tick's state is withheld from every
-whole-state write behind it, but what every post leaves on the ledger is owed
-all the same: the post is the orchestrator's, and a prompt keeps an
-orchestrator comment only where that ledger vouches for it. So is the end of
-the verdict the approval finishes where what moved is a record that approval
-was proved over, a report owed among them -- retired over the comment as
-read, in a guarded commit of its own, and only that verdict: one another road
-put in its place stays. A park or a collapse record another road put down
-keeps the verdict waiting, for the human or the recovery that answers it.
+What an approval's tail writes, save the record of what it posted (`_POSTED`), is
+held to the records it rests on twice: by a reading of the comment ahead of the
+write, `_holds_its_records` for most, and by the guarded commit it lands as
+(`_Held.lands`), decided on `HELD_ON` and owning what the write declares beside what
+the tick staged. Which records those are, and what a move of each leaves, is in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -98,8 +50,8 @@ from orchestrator.workflow.stages.validating import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-# What every write the tail makes is held to: the report, pull-request, and
-# returned-verdict records, and the verification evidence the approval rests on.
+# The records the tail's writes are held to as the state in hand spells them: the
+# report, pull-request, returned-verdict, and verification-evidence records.
 _HELD_RECORDS = (*_review_comment._VERDICT_RECORDS, *_evidence_records.EVIDENCE_RECORDS)
 
 # What a write the squash makes is about to do, for the log where the records
@@ -126,20 +78,16 @@ _APPROVED_OVER = (*_review_comment._APPROVAL_RECORDS, _report_delivery.OWED_REPO
 # holds and retires the verdict it finishes (`_holds_its_records`).
 _PROVED_OVER = frozenset((*_HELD_RECORDS, *_APPROVED_OVER))
 
-# What another road moving holds the tail with its verdict kept: a park, which
-# a human answers, and a collapse record or its handoff, which only the squash
+# What another road moving on its own holds the tail with its verdict kept: a park,
+# which a human answers, and a collapse record or its handoff, which the squash
 # recovery answers. Measured, as `_APPROVED_OVER` is, from the comment as the
 # tail last read or wrote it, since the tail clears a park and ends a collapse
-# itself -- and a park or a record laid over the state in hand from another
-# road's write would be cleared or ended by the tail's next write unseen.
+# itself.
 _HELD_APART = frozenset((*_PARK_FLAGS, *_squash_writes.COLLAPSE_RECORDS))
 
-# What every guarded write of the tail is decided on, exactly as the reading it
-# was decided over spells it: the records `_holds_its_records` holds the tail
-# to -- the report's, the pull request, the returned verdict, the evidence, the
-# review subjects, the approval's claim, the park, and the collapse record and
-# handoff it reads and ends -- with every record a report debt is read from,
-# as the evidence proofs bind them (`report_delivery.REPORT_DEBT`). A write
+# What each guarded write of the tail but `_POSTED` is decided on, exactly as the
+# reading it was decided over spells it: the records `_holds_its_records` holds the tail
+# to, with every record a report debt is read from. A write
 # staging one of them unchanged -- a park over a reading already parked, a drop
 # of a verdict another road replaced -- would otherwise land beside another
 # road's move of it unseen.
@@ -150,14 +98,10 @@ HELD_ON = frozenset((*_PROVED_OVER, *_HELD_APART, *_report_delivery.REPORT_DEBT)
 # it as what the tick staged.
 _THROUGH = _commits.ReportWrite(owned=_squash_writes.COLLAPSE_RECORDS, decided_on=HELD_ON)
 
-# The end of the verdict the approval holds, beside whatever the tick staged:
-# the run's records, a squash the gate held, a notice that went unposted.
+# The end of the verdict the approval holds, beside whatever the tick staged.
 RETIRES = _commits.ReportWrite(owned=frozenset((_pinned_keys.REVIEW_RETURNED_VERDICT,)), decided_on=HELD_ON)
 
-# The handoff behind a published squash: the verdict retired, the approval it
-# finishes recorded with its evidence claim, a park ended, and the collapse
-# record ended into the commit the relabel is owed over. A carry the squash's
-# evidence earns rides it as well (`squash_evidence.SquashEvidence.writes`).
+# The handoff ahead of the label move, which `_Held.settles` widens by what the evidence owes.
 HANDOFF = _commits.ReportWrite(
     owned=frozenset((
         _pinned_keys.REVIEW_RETURNED_VERDICT,
@@ -182,7 +126,7 @@ _POSTED = _commits.ReportWrite(
 )
 
 # The park a failed squash takes: its flags, the verdict it retires, and the
-# ledger entry and the thread read through that posting its notice adds.
+# ledger entry and the issue-thread mark that posting its notice moves.
 SQUASH_PARK = _commits.ReportWrite(
     owned=frozenset((
         _pinned_keys.REVIEW_RETURNED_VERDICT,
@@ -200,16 +144,12 @@ class _Held:
 
     `verdict` is the returned verdict the approval behind the tail finishes --
     the approval its own run returned, of that round and subject -- and the
-    only one any of its writes retires: None where none waits, and on the
-    recovery of a squash an earlier tick did not finish, which holds none.
-    `subject` is the review subject that approval was of, as recorded, which a
-    park the tail takes is held to behind its notice -- None on that recovery,
-    which holds no subject either. `comment` is the pinned comment as the tail
+    only one any of its writes retires: None where none waits. `subject` is the
+    review subject that approval was of, as recorded, and `gate_run` the run its
+    verify gate made this tick; the recovery of a squash an earlier tick did not
+    finish holds none of the three. `comment` is the pinned comment as the tail
     last read or wrote it, which the next reading is measured from; None where
     that reading takes the state in hand whole over the comment instead.
-    `gate_run` is the run the approval's verify gate made this tick, which
-    its squash carries as orchestrator-executed evidence where it binds
-    (`squash_evidence`) -- None on that recovery, which ran no gate.
     """
 
     verdict: _verdicts.ReturnedVerdict | None
@@ -239,20 +179,18 @@ class _Held:
     ) -> bool | None:
         """Commit what `state` staged as `write` over `issue`'s pinned comment, guarded; whether it landed.
 
-        Through the guarded commit every write of the tail lands through
-        (`squash_writes.lands`), decided on `HELD_ON` as the tick last synced
-        with the comment. What landed is the comment the tail last wrote: a
+        What landed is the comment the tail last wrote: a
         copy to its depth, since the state in hand goes on being staged on
         after the write, and a record it changes in place would otherwise read
-        as the comment having changed it. What did not land wrote nothing, and
-        the caller makes nothing that depends on it: None where the comment
+        as the comment having changed it. None where the comment
         has no room for the candidate it would send -- past what one comment
         holds, or refused by the write's own check of its room
-        (`write.admits`) -- False otherwise. A refusal naming a record the
+        (`write.admits`) -- and False where the commit was refused otherwise, or
+        never confirmed. A refusal naming a record the
         tail holds that moved under the commit itself is answered as a move
         `_holds_its_records` catches: what the tail posted is recorded over
-        the comment as it stands then, and the verdict it holds retired where
-        that record is one the approval was proved over.
+        the comment read again, where it reads, and the verdict it holds retired
+        where that record is one the approval was proved over.
         """
         landed = _squash_writes.lands(gh, issue, state, write)
         if landed.status is _commit_models.CommitStatus.COMMITTED:
@@ -276,15 +214,12 @@ class _Held:
 
         `carried` is the decision on the evidence the approval rests on
         (`squash_evidence.SquashEvidence`), staged onto `state` and owned by
-        the write that carries it. A carry is held to the complete candidate
-        that write sends (`SquashEvidence.admits`): where the fresh comment --
-        every write another road made since included -- has no room to record
-        it, or to settle it, it is not recorded owed and unpublishable, but
+        the write that carries it. A carry the complete candidate has no room to
+        record or settle (`SquashEvidence.admits`) is
         invalidated in its place, in a commit of its own over `state` as it
         stood before the carry was staged (`SquashEvidence.without_room`),
         which carries no transaction and so may fit where the carry did not.
-        A decision that staged no carry is not retried: what it writes is
-        already the least the write can carry.
+        A decision with no carry is not retried.
         """
         unstaged = copy.deepcopy(state.state_data)
         carried.stages(state, issue.number)
@@ -301,14 +236,10 @@ class _Held:
     def follows(self, gate):
         """`gate`, its client holding each write of its issue's pinned comment to the records in hand, and following it.
 
-        Handed to the squash, which writes the state in hand whole and whose
-        reply does not say whether it wrote (`squash_writes`): each write is
-        asked first whether the comment still carries the report,
-        pull-request, verdict, and evidence records in hand, laid over it
-        (`_holds_its_records`), and landed as a guarded commit of the squash's
-        own records beside what the tick staged; once it lands, it is the
-        comment the tail last wrote, and where it does not, that reading and
-        the state are left as the write found them.
+        Each write is held first to the comment still carrying those records
+        (`_holds_its_records`), then landed as a guarded commit owning the squash's
+        own records beside what the tick staged (`_THROUGH`). Why a squash is
+        handed such a client is `squash_writes`'s.
         """
         holds = partial(_holds_its_records, gate.gh, gate.issue, purpose=_SQUASH_WRITE, held=self)
         lands = partial(self.lands, gate.gh, gate.issue, write=_THROUGH)
@@ -317,16 +248,7 @@ class _Held:
     def checkout_stands(self, gate) -> bool | None:
         """Whether the gate's checkout still stands on the head the approval was of, clean; None where unread.
 
-        Asked behind each request of the arc the checkout can move in -- the
-        verify gate, which proves the tree only while its own commands run and
-        reads nothing where none are configured, and the approval notice --
-        because the squash, and the handoff where no squash rewrites anything,
-        take the branch from this checkout: a commit made there since, or a
-        change left in it, is work no reviewer read, and a checkout standing
-        ahead of the pull request is one the documenting stage publishes as
-        its own recovered work. True where the tail holds no subject: the
-        recovery of a squash an earlier tick began, whose checkout the squash
-        owner proves itself.
+        True where the tail holds no subject.
         """
         reviewed = _review_subjects.ReviewSubject.commit_recorded_in(self.subject)
         if reviewed is None:
@@ -347,11 +269,7 @@ class _Held:
     def evidence_stands(self, gate) -> bool | None:
         """Whether the evidence the verdict held here was proved over still proves; None where it could not be read.
 
-        Asked behind each request of the arc the artifact can move in, over
-        the gate's pull request and checkout (`approved_evidence.refusal`).
-        True where the tail holds no claim: the recovery of a squash an earlier
-        tick did not finish, which holds no verdict. Every approval the
-        disposition hands the arc was proved over the claim its verdict names.
+        Proved as `approved_evidence.refusal` proves it. True where the tail holds no claim.
         """
         claim = None if self.verdict is None else self.verdict.evidence
         if claim is None:
@@ -365,12 +283,7 @@ class _Held:
         return None if refusal is None else not refusal
 
     def records_the_approval(self, state: PinnedState, subject) -> None:
-        """Stage the approval this tail finishes: the subject it covers, and the evidence its verdict was proved over.
-
-        Recorded together, so every later road that would move the approval
-        on holds it to both (`approved_evidence.stands`). The caller's
-        write carries them.
-        """
+        """Stage the approval this tail finishes: its subject, and the evidence its verdict was proved over."""
         _review_subjects.record_approved(state, subject)
         _approved_evidence.records(state, None if self.verdict is None else self.verdict.evidence)
 
@@ -405,19 +318,11 @@ def _squash_notice_posted(
     pr_number,
     squashed_count: int,
 ) -> bool:
-    """Tell the pull request how much history the force-push replaced.
+    """Tell the pull request how much history the force-push replaced; False where posting a notice it owed raised.
 
-    Nothing is owed where no history was replaced by less of it, which is
-    every branch that reached approval with one commit on it -- whether that
-    commit was left alone or rewritten to reference the pull request, since
-    either way the branch carried one commit before and carries one now -- and
-    every tick that finished a collapse an earlier one already announced. An
+    Nothing is owed where no history was replaced by less of it -- a count of 1
+    is a commit rewritten for its subject alone -- and an
     issue with no pull request has nowhere to say it.
-
-    A post that fails answers False rather than being swallowed, because the
-    count behind it is recoverable state: it is on the pinned record of the
-    collapse, and the caller keeps that record rather than dropping it over an
-    announcement that never went out.
     """
     if pr_number is None or squashed_count <= 1:
         return True
@@ -439,22 +344,14 @@ def _squash_notice_posted(
 def _holds_its_records(
     gh: _client.GitHubClient, issue: Issue, state: PinnedState, purpose: str, held: _Held,
 ) -> bool:
-    """Whether the comment still carries the report, pull-request, verdict, evidence, and approval records `state` does.
+    """Whether the comment still carries the records the tail holds, as `state` or its last reading spells them.
 
-    Asked ahead of each write an approval's tail makes behind requests of its
-    own, `purpose` naming the write. The review subjects and the approval's
-    evidence claim (`review_comment._APPROVAL_RECORDS`) -- which the tail
-    stages the last two of itself -- and the report debt a review subject
-    stands only without are measured from `held.comment`, the comment as the
-    tail last read or wrote it, the reading every proof since was taken over:
-    a subject another road replaced or removed meanwhile is one the evidence
-    carried or proved for the move may no longer answer for, a claim removed
-    or replaced leaves a carry answering on nobody's word, and a report owed is
-    one the pull request does not carry as the approval read it, whatever
-    `state` still spells. So are the park and the collapse record and its
-    handoff (`_HELD_APART`), which the tail clears and ends itself: laid over
-    `state` from another road's write, the tail's next write would clear a park
-    a human is to answer, or end a collapse the recovery is to finish, unseen.
+    `purpose` names the write this is asked ahead of. The records of
+    `_HELD_RECORDS` are read against `state`; those of `_APPROVED_OVER` and
+    `_HELD_APART`, some of which the tail stages, clears, or ends itself, against
+    `held.comment`, the comment as the tail last read or wrote it -- while that
+    is None, the first of the two against `state` and the second not at all.
+
     Where the records stand, `state` is laid over the comment as read,
     measured from `held.comment` -- or, where that is None, taken whole over
     it, only the ledger of the orchestrator's own comments merged
@@ -503,15 +400,11 @@ def _records_what_it_posted(
 ) -> None:
     """Write over `durable` only the comments `state` records as posted, and the end of the verdict `held` holds.
 
-    The records the approval was proved over moved, so a fresh reviewer
-    answers the subject as it stands, while a verdict another road put in the
-    place of the one held stays for that road. Each id is merged once among
-    the newest the ledger's bound holds, and an entry naming no comment is
-    nobody's post. Committed guarded by `durable` (`_POSTED`), decided on the
-    verdict as it reads there and owning only the ledger and that verdict, so
-    every other field is the fresh reading's. Nothing is written where neither
-    changes the comment, or where the comment has no room for what does or
-    moved the verdict under the commit.
+    A post is owed its entry whatever moved, since that ledger is how a later
+    prompt tells an orchestrator comment, while a verdict another road put in the
+    place of the one held stays for that road. An entry naming no comment is
+    nobody's post. Committed guarded by `durable` (`_POSTED`), and not attempted
+    where neither changes the comment.
     """
     ledger = durable.get(_comments._ORCH_COMMENT_IDS)
     posted = state.get(_comments._ORCH_COMMENT_IDS)
@@ -527,20 +420,13 @@ def _records_what_it_posted(
 def _seed_in_review_handoff_watermarks(
     gh: _client.GitHubClient, issue: Issue, state: PinnedState, pr_number,
 ) -> None:
-    """Take the snapshot the seed below is read off, or leave it unseeded.
-
-    The caller runs this BEHIND the squash notice, so the snapshot carries
-    that notice's own id and the walk steps past it. Taken ahead of the post,
-    the notice would land above every watermark seeded here and reach
-    in_review as fresh human PR feedback, waking the dev on an informational
-    orchestrator post.
+    """Seed the in_review watermarks off a snapshot of both threads, or leave every one as persisted.
 
     A pull request or a thread that will not answer is not fatal. The
     snapshot is abandoned and nothing is seeded rather than an approved
     branch being stranded on a read: each watermark stays exactly as
-    persisted, an unset one included, and in_review initializes an unset one
-    on its first tick from the same walk (`in_review/watermarks.py`) -- or
-    holds there while the reads still fail. Nothing is written in its place,
+    persisted, an unset one included, and one still unset when in_review runs is its
+    to initialize (`in_review/watermarks.py`). Nothing is written in its place,
     since a value nobody walked to would claim feedback read that no run
     received, or hide the unset field the initialization is keyed on.
     """
@@ -561,29 +447,10 @@ def _seed_in_review_handoff_watermarks(
 def _seed_in_review_pr_watermarks(
     state: PinnedState, issue_wm: int | None, review_wm: int | None,
 ) -> None:
-    """Ratchet the three in_review watermarks to what the snapshot's walk
-    reached past the orchestrator's own comments and recorded delivery.
+    """Ratchet the three in_review watermarks to what the snapshot's walk reached.
 
-    The seed keeps `_handle_in_review` from replaying the orchestrator's own
-    automated comments ("picking this up", "PR opened", the approval just
-    posted, the squash notice) as fresh PR feedback once the debounce expires.
-    Concurrent human feedback posted during the prior stage is preserved:
-    `_latest_pr_comment_ids` stops the seed walk at the first unread
-    non-orchestrator comment on either surface, and `_ratchet_watermark` never
-    regresses a watermark a prior in_review tick already advanced. Stopping
-    that early on an unread PR comment is deliberately allowed to leave the
-    value below a reply the dev already answered: in_review reads the issue
-    thread against the stretch of it developer prompts were handed too
-    (`engine/thread_delivery`), so the reply stays consumed without this seed
-    having to cross the PR comment to say so. The reply boundary
-    `last_action_comment_id` is no part of that: it says where a park's wait
-    starts, not what anybody was handed.
-
-    Inline review comments and review summaries live in namespaces the
-    orchestrator never posts on, so the inline surface answers None and there
-    is no seeded summary value; `_ratchet_watermark` turns each unset one into
-    0, a scan of that surface from its beginning that crosses no human's
-    review.
+    The walk answers None for the inline surface (`watermarks._latest_pr_comment_ids`)
+    and no summary value is seeded; `_ratchet_watermark` turns each unset one into 0.
     """
     state.set(
         _pinned_keys.PR_LAST_COMMENT_ID,

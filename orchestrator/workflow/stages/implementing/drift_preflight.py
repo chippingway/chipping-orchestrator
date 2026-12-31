@@ -1,48 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What the state has to answer before an awaiting-human tick spawns anything.
+"""What the state has to answer before an edited or awaiting-human tick runs an agent.
 
-Two situations reach here, and both are about work that already exists without a
-session to explain it. A body edit that lands before any dev session was
-recorded normally just falls through to a fresh spawn against the new body --
-unless the worktree carries unpushed commits from an earlier tick, in which case
-the tick refuses: those commits never saw the edited requirements, and pushing
-them would publish work against a spec the human just changed. Whether to
-discard them is the operator's call, so it parks as `stale_recovered_work`.
-
-That refusal records nothing about the edit and everything about itself.
-Nothing ran, so there is no prompt to settle and no baseline to move -- but the
-park writes its own reason down (`_STALE_RECOVERED_WORK`), which is what lets
-the next tick tell its own sentence from a fresh one. Said again it would be
-the same words once a poll; unrecognized it would stand in front of the reply
-it asked for, since the edit it refused is still an edit every tick. So the
-refusal announces once, and after that the tick belongs to whoever answers it:
-the road falls through to the park's own resume, which is where a human's reply
-is delivered and recorded. A park standing for some OTHER reason hears it --
-the refusal supersedes that park, because what the issue is waiting on now is
-a decision about those commits.
-
-Clearing a park records nothing either. Nobody has been handed anything at the
-moment the flags come off, so the edit is passed on
-(`_EDIT_OWED_BY_THE_SPAWN`) and settled by the spawn below against the
-conversation that spawn quotes, which is the same rule the resume road keeps,
-asked one step later. A spawn the retry budget refuses invokes no agent and
-settles nothing, so the edit is still there for the continuation a human buys.
-
-The other is an `agent_timeout` park nobody has replied to. That park is
-retryable without a human, so a tick with no new comment tries the quiet
-recovery first -- publishing a commit that landed after the timeout -- and only
-then falls through. The no-comment condition is the whole gate: once a human HAS
-replied, the reply is the signal and the resume path owns the tick instead. A
-reply is what that resume would deliver -- the tick's frozen batch -- so a
-comment the resume would hand nobody cannot hold the recovery off either.
-
-That batch is the handler's, frozen once before the parked-continue classifier
-and handed on through it and the drift check to the resume here, so the
-classification, the recovery's gate, the prompt, and the settlement all read
-one thread at one moment -- and so does the reply road the resume is frozen on
-(`completion_roads.reply_road`), whose capture keeps that batch's settlement
-for a return a live hold kept.
+An edit the session resume does not take is refused, said once, over commits
+counted past the base and otherwise left to the prompt behind it
+(`docs/state-machine.md#user-content-drift-detection`). An unanswered
+`agent_timeout` park that reaches `_prepare_awaiting_dev_run` is tried for a
+quiet recovery and not resumed there. The recovery's gate, the resume's prompt,
+its settlement, and the road it is frozen on all read the tick's one frozen batch.
 """
 from __future__ import annotations
 

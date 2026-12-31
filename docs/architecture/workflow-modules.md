@@ -652,9 +652,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and the rebase road behind them
       routing.py            the one reading every road runs behind -- the worktree restored, the branch fetched, the
                             checkout compared to it -- and everything that reading can report that is not a rebase
-      guards.py             the worktree restore and the two probes that prove a stale PR head is safe to force-publish
-                            over
-      divergence.py         admission over a stale orchestrator-produced head, a recorded replay, or a body edit's
+      guards.py             the worktree restore and the two probes that license a force-publish over a stale PR head
+      divergence.py         admission over a stale PR head this issue recorded, a recorded replay, or a body edit's
                             recorded publication, and the recovered push through the size gate under the original lease
       recovery_guards.py    recovery parks for an unreadable candidate, unpinned remote tip, or dirty/unreadable
                             checkout, and the refusal of a recovered push no report would describe
@@ -667,7 +666,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       resume_records.py     the publication a body edit's resume owes -- the head its push is leased against, the commit
                             it sends, and the pull request -- staged with the report it returned
       replay_records.py     two-step replay persistence, before rebase and before publication; whole-commit reads and
-                            the original publication identity keep a stale or unfinished record from proving a push
+                            the original publication identity keep a record of another push from proving this one
       resume.py             the three dev-resume entry points, the shared run, and the `/orchestrator continue`
                             classification
       captured_drift.py     the recovery of either drift run's held capture, finished with no developer run
@@ -1094,8 +1093,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       parked.py             the five answers an `awaiting_human` tick can reach and the order they are asked in
       continue_command.py   `/orchestrator continue` on a parked fix: the replay and what it may hand the dev, the two
                             refusals, and the guidance passthrough for retryable session failures
-      drift.py              the `workflow:resolving_conflict` reroute a stuck validating-route park earns when its
-                            worktree has fallen behind base
+      drift.py              the `workflow:resolving_conflict` reroute a stuck transient park earns when its
+                            worktree has fallen behind base or stands on another head than the pull request
       models.py             the frozen records the owners hand each other, the batch among them carrying the whole
                             issue-thread read it was cut from
       state.py              the pinned-state keys they share, and the one park reason this stage files itself: what a
@@ -1279,8 +1278,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             about, the pull request opened or reused for it, and the receipt naming both
       report_handoff.py     a landed push to the handoff: the description judged on a fresh read, the report the run
                             delivered bound and published, and the relabel reached last
-      push_barrier.py       what may have ended between this tick's readings and the push it is about, asked immediately
-                            before the transport: a close a poll latched, and the pull request this push would join
+      push_barrier.py       what may have ended between this tick's readings and the push it is about, asked on the way
+                            into that push: a close a poll latched, and the pull request this push would join
       checkout_guards.py    the proof that the worktree is still the thing that was measured, asked of the commit and of
                             the tree before the push and again once the pull request is open
       checkout_recovery.py  whether the checkout is the commit that was decided about, on the two parks that turn on it:
@@ -1288,7 +1287,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       dev_pr.py             what the pull request says and whose work it says it carries: its title, the body pairing
                             `Resolves #N` with the dev session, and the reuse of whatever is already open on the branch
       pr_description.py     the report-aware verdict on a reused description, read afresh by number: one closing this
-                            issue and naming this session stands, and any other is held for a human
+                            issue and carrying the attribution line stands, and any other is held for a human
       handoff.py            the one write and the one relabel to `workflow:validating` a finished publication is handed
                             on by: the park reasons spent, the pull request and branch recorded, and the counters reset
       park_correlation.py   the bounded payload the two parks below report beside their reason: the caller's route, the
@@ -1319,8 +1318,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the tip worth keeping
       plan_reading.py       what the recorded plan PR carries and where that leaves the branch, read afresh by both
                             halves rather than remembered
-      plan_handoff.py       the reconcile that keeps an accepted plan handoff in step with its PR until a developer
-                            commits, and the marker that makes its own re-anchor recoverable
+      plan_handoff.py       the reconcile that keeps an accepted plan handoff in step with its PR while the branch
+                            stands on its baseline, and the marker that makes its own re-anchor recoverable
       models.py             the frozen records the owners hand each other, including what a fresh spawn quoted and what
                             a requirements edit leaves the rest of the tick
       state.py              the pinned-state keys and CLI marker tuples they share, the label a report this stage
@@ -1409,7 +1408,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       captured_drift.py     the recovery of a held drift capture on this stage, the body edit's and the drift-park
                             reply's alike
       drift_outcomes.py     the road a drift resume comes down, whose `ACK:` reply must not park and whose report
-                            reply is recorded for the unchanged head as `reported`, and the claim the edit is unanswered
+                            reply is recorded as `reported`, pending its binding, and the claim the edit is unanswered
       drift_reports.py      the report contract for a drift resume on an open pull request: nothing this road publishes
                             may be work no report describes, proved ahead of the handoff and withheld until described
       fix_reports.py        the road that holds the `CHANGES_REQUESTED` run this stage spawns itself to that same

@@ -1,44 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""When the locked dev session is kept, retired, or refused a spawn at all.
+"""When the locked dev session is resumed or retired, and what a fresh one's prompt carries instead.
 
-One session is pinned per issue and every resume replays its whole transcript,
-so the interesting decisions are all about when to stop replaying. Four
-conditions retire it -- the resume budget (`DEV_SESSION_MAX_RESUMES`), the
-silent-park streak, a poisoned-session marker the run itself returned, and the
-continuation a human buys a spent spawn budget out of (`retry_cap`), whose
-whole purchase is a fresh attempt -- and all four end in the same
-`session_retirement._clear_dev_session_pins`, because the fresh spawn that follows must keep
-the pinned `dev_agent` spec (neither a transcript problem nor a spent budget is
-a backend-selection problem) while clearing the id and both counters.
+One session is pinned per issue and a resume asks the backend to continue its
+whole transcript, so the interesting decisions are all about when to stop asking.
 Retirement drops the id BEFORE the spawn so a spawn that returns no id of its
-own cannot leave the next tick resuming the session this one just retired. A
-conversation pinned under no command is dropped the same way wherever a
-command is pinned before a run (`_pin_dev_command`), since no run resumes it.
-
-A conversation a run showed to have FAILED -- one an exhausted account quota
-stopped, which `quota_retirement` retires as the attempt returns -- is retired
-for good instead, on a record of its own that `session_retirement` keeps: the
-planned read here asks that record before either counter, and the pin a fresh
-spawn's id goes through refuses a retired id or a missing one, so recovery
-stays owed until a conversation with an id of its own is pinned.
-
-The retry budget is the other gate, and it is deliberately not per-session:
-the 24h window counts fresh spawns per ISSUE, shared with decomposing, so a
-stuck issue cannot burn a day of tokens by rotating sessions. Only fresh spawns
-are counted -- a resume on a human reply is an unblock signal, not a retry.
-None of it is here: the budget, the park an exhausted one takes, and the
-sentence that park owes the thread all live on
-`workflow/engine/retry_budget.py`, which every stage's gate is decided by and
-whose parking form the spawn road calls directly. What this owner still knows
-about it is the retirement -- a continuation buys a FRESH spawn, so the
-conversation that ran the budget out may not still be pinned when it finishes.
-
-`_build_dev_spawn_prompt` is here for the same reason: a resume carries the
-requirements in its replayed transcript, so what a fresh spawn needs instead --
-the re-grounding preamble pointed at the committed branch, quoting the residual
-scope a split left the issue where its record holds one -- is a property of
-the rotation decision made above it, not of the caller that asked for a resume.
+own cannot leave the next tick resuming the session this one just retired. How
+stages share it, and when one is retired for good (`session_retirement`), is in
+`docs/workflow.md#roles-at-a-glance` ("Session lifecycles").
 """
 from __future__ import annotations
 
@@ -71,10 +40,9 @@ log = logging.getLogger("orchestrator.workflow")
 def _is_poisoned_session_failure(
     backend: str, agent_result: AgentResult,
 ) -> bool:
-    """True iff resuming this session is futile and a fresh spawn is the only
-    recovery: the session was GC'd (stale) or its transcript overflowed the
-    model context window. Both clear the pinned session id and retry once as
-    a fresh spawn in `_resume_dev_with_text`.
+    """Whether the run is recognized as a stale session or a context overflow, claude's alone (`session_read`).
+
+    A fresh spawn is the only recovery from either.
     """
     return (
         _session_read._is_stale_session_failure(backend, agent_result)
@@ -83,19 +51,10 @@ def _is_poisoned_session_failure(
 
 
 def _drop_poisoned_dev_session(state: PinnedState) -> None:
-    """Clear the pinned dev session id.
+    """Clear the pinned dev session id and both per-session counters, keeping the pinned `dev_agent` command.
 
-    Used when rotating a conversation, granting a fresh attempt, or pinning
-    a command over a conversation with no command of its own. A replacement
-    after a failed resume checkpoints the same pin changes in `FreshRetry`.
-
-    It keeps the pinned `dev_agent` command and zeroes both per-session
-    counters (`session_retirement._clear_dev_session_pins`, which says why),
-    and it records nothing of its own: a transcript retired for being long,
-    quiet, or poisoned is not a conversation a later spawn must refuse to pin
-    again, and the record of one that is (`session_retirement`) survives this
-    drop. The only pin it does record is one dropped while that record owes a
-    fresh conversation, so the record still names it once it is gone.
+    Which dropped pin is recorded is `session_retirement._clear_dev_session_pins`'s
+    to say.
     """
     _session_retirement._clear_dev_session_pins(state)
 
@@ -103,17 +62,8 @@ def _drop_poisoned_dev_session(state: PinnedState) -> None:
 def _pin_dev_command(state: PinnedState, spec: str) -> None:
     """Pin `spec` as the developer command, first dropping a conversation pinned under none.
 
-    Every road that pins a command before its run -- the first spawn, the
-    documenting pass, every resume -- pins it through here. The session read
-    resolves no conversation without a pinned `dev_agent`, so a `dev_session_id`
-    standing alone is one the run about to start does not resume; pinned
-    beside the configured command and left there by a run that returns no id
-    of its own, it would be resumed by the next reply under a command it never
-    ran on. It is dropped the way every retirement drops a pin
-    (`_drop_poisoned_dev_session`): the per-session counters with it, and the
-    record naming it where a fresh conversation is owed. Where a command is
-    already pinned, `spec` is the one the session read returned for it, and
-    its conversation stays.
+    The run about to start does not resume such a conversation
+    (`session_read._read_dev_session`), and no later one may under this command.
     """
     if not state.get(_state._DEV_AGENT) and _session_read._pinned_session_id(state) is not None:
         _drop_poisoned_dev_session(state)
@@ -123,32 +73,10 @@ def _pin_dev_command(state: PinnedState, spec: str) -> None:
 def _resolve_dev_session_for_resume(
     issue: Issue, state: PinnedState
 ) -> _models._DevResumePlan:
-    """Read the locked dev session and decide fresh-spawn vs resume.
+    """Plan a resume over the locked dev session, staging its retirement where `_planned_dev_session` decides one.
 
-    Returns a plan whose session locks the agent spec, backend, arguments,
-    and session id alongside the fresh-spawn decision and resume count.
-
-    The plan's session id is cleared to None -- and `fresh_spawn` set True --
-    when the session must be retired proactively: either the resume budget
-    (`DEV_SESSION_MAX_RESUMES`) or the silent-park streak
-    (`_SILENT_PARKS_BEFORE_FRESH_SESSION`) is exhausted. `--resume` replays
-    the entire accumulated transcript every time, so a session resumed many
-    times creeps toward the model context window; rotating proactively rebuilds
-    a small prompt from durable state and caps that creep before it overflows.
-    A conversation the retirement record names (`session_retirement`), or any
-    pinned while that record still owes a fresh one, is retired the same way
-    whatever either counter says. Retirement drops the pinned session id
-    BEFORE the spawn (via
-    `_drop_poisoned_dev_session`, which also zeroes `dev_resume_count`) so a
-    fresh spawn that returns no session id does not leave the next tick reading
-    the retired id and burning another retry.
-
-    A None session id on entry (no live session to resume: the documenting
-    initial pass, or a prior backend hiccup that committed but dropped
-    `dev_session_id` while leaving `dev_agent` pinned) also yields
-    `fresh_spawn=True`. Such a spawn opens a NEW session -- re-grounded by the
-    caller and its returned id persisted -- and is NOT charged against the
-    resume budget, whose checks require a non-None session id.
+    A plan with no session id -- retired here, or none read on entry -- is a
+    fresh spawn under the command the plan names.
     """
     resume_count = int(state.get(_state._DEV_RESUME_COUNT) or 0)
     session, retirement_reason = _planned_dev_session(state)
@@ -169,16 +97,11 @@ def _resolve_dev_session_for_resume(
 def _planned_dev_session(state: PinnedState) -> tuple[_locked_session.LockedSession, str | None]:
     """The locked dev session a resume over `state` opens with, and why it retires first, if it does.
 
-    Read only: `_resolve_dev_session_for_resume` stages the retirement, so a
-    reader asking which launch a resume would be -- the charge a handed change
-    request's recovery correlates (`developer_run._first_launch_fingerprint`) --
-    plans it without retiring anything.
+    Read only: `_resolve_dev_session_for_resume` stages the retirement.
 
-    The retirement record is asked before either counter, because publication
-    and every rotation zero those: a conversation retired as failed stays
-    retired however healthy the counters read afterwards. Neither counter
-    retires a session with no conversation pinned, since there is nothing to
-    rotate.
+    The retirement record is asked before either counter
+    (`session_retirement`). Neither counter retires a session with no
+    conversation pinned, since there is nothing to rotate.
     """
     session = _session_read._read_dev_session(state)
     recorded = _session_retirement._retired_session_reason(state, session.session_id)
@@ -207,30 +130,13 @@ def _build_dev_spawn_prompt(
     the caller supplies to update its transcript. A fresh spawn has no
     transcript, so it is re-grounded with `_build_fresh_respawn_preamble`
     (issue body + recent comments) pointed at the committed branch where the
-    retired session's work survives. When the followup already embeds the
-    tracked-repos block (documentation prompts), no sibling specs are passed so
-    the issue-context preamble (`prompt_context._issue_context`) renders the
-    body and conversation without the repository listing -- otherwise the
-    composed prompt would list the tracked repos twice.
+    retired session's work survives.
 
-    The conversation is the caller's frozen one wherever it holds one, because
-    the prompt and the record of what the prompt delivered have to come off
-    ONE reading of the thread: taken here instead, this read is minutes newer
-    than the batch its caller will settle, so a comment written in between
-    reaches the agent and is handed to it again on the next poll. An EMPTY
-    frozen conversation is still the caller's answer -- a retry whose only
-    fresh words were the commands it consumes freezes one -- so only a caller
-    with no frozen read at all gets the read taken here. A replacement after
-    a failed resume uses the issue checked as the first attempt returned and
-    the comment values captured for the replacement.
-
-    The split rationale the preamble quotes is the one the resume read off
-    the issue's record (`resume_request._DevResumeRequest.split_rationale`)
-    rather than off this conversation, so a replacement session is handed the
-    residual scope its predecessor's first spawn was, however far back on the
-    thread the split summary sits. A resume is handed nothing: the transcript
-    it replays already holds it. Either prompt carries the change request
-    the followup delivers (`_DevResumeRequest.findings`).
+    The conversation is the caller's frozen one wherever it holds one (`prompt_context._delivered_thread`). An
+    EMPTY frozen conversation is still the caller's answer -- a retry on a thread carrying nothing but the
+    commands it consumes freezes one -- so only a caller with no frozen conversation at all gets the read taken
+    here. `delivery` is what a replacement after a failed resume prepared (`FreshRetry.prepare`). A resume is
+    handed no split rationale: the transcript it would continue already holds it.
     """
     if not fresh:
         text = "\n\n".join(filter(None, (request.resume_context, request.followup_text)))
@@ -258,27 +164,11 @@ def _persist_dev_session_after_run(
 ) -> None:
     """Record the session id / resume budget after a dev run.
 
-    A fresh spawn that produced a session id pins it and zeroes the resume
-    budget so the new session starts its own count -- covering both rotation /
-    poisoned-session recovery (which already reset the count) and the entry
-    case where a stale count left by a prior session would otherwise rotate the
-    brand-new session early. A resumed session -- `resumed_session_id`, the
-    conversation the plan resumed -- is charged one against the budget so the
-    next tick can rotate once the transcript has grown enough.
-
-    The pin goes through `session_retirement._pin_dev_session`, so a fresh
-    spawn that returns no id, or hands a retired conversation's id back, pins
-    nothing and leaves the recovery owed. The budget a resume charges is the
-    pinned conversation's, so it is charged only while that is still the
-    conversation that ran and the record does not forbid resuming it: one
-    retired while it ran is charged nothing, and neither is the fresh
-    conversation a recovery may have pinned in its place meanwhile, whose
-    budget is its own from zero.
-
-    It writes nothing but the session's own fields -- clearing the park a
-    resume answered is the resume's (`execution`) -- so the first spawn on an
-    unparked tick (`spawn._spawn_implementer`) pins through here too, and no
-    road pins a developer id around the retirement record.
+    A fresh spawn's id is pinned, or refused, by
+    `session_retirement._pin_dev_session`, with its own resume budget from
+    zero. A resumed session -- `resumed_session_id`, the conversation the plan
+    resumed -- is charged one against the budget, only while that is still the
+    conversation pinned and the record does not forbid resuming it.
     """
     if fresh_spawn:
         _session_retirement._pin_dev_session(state, agent_result.session_id)

@@ -4,7 +4,9 @@
 
 Transient refusals cannot replace a question already waiting on a human.
 A repeated refusal can suppress its notice while still persisting the state
-that this pass owes; unreadable heads and worktrees retain their own reasons.
+that this pass owes. Which reasons are transient, and why each is said once, is in
+`docs/state-machine.md#_handle_resolving_conflict-label-workflowresolving_conflict`
+("Content updates onto the pull request this stage already has").
 """
 from __future__ import annotations
 
@@ -35,34 +37,12 @@ def _park_conflict(
 ) -> None:
     """Park awaiting human and persist pinned state.
 
-    Every `resolving_conflict` park pairs `_park_awaiting_human` with the
-    matching `write_pinned_state`; routing them through here keeps the two
-    from drifting apart across the handler's many exits.
+    The reason is recorded as well as emitted, because decisions past the park
+    are made on it, among them whether the tick that finds it standing waits
+    for a human or retries what failed.
 
-    The reason is recorded durably as well as emitted, because two decisions
-    past the park are made on it: whether the tick that finds it standing
-    waits for a human or retries the reading that failed, and whether a
-    refusal re-taken on a later tick is the SAME refusal.
-
-    `once` answers the second. A refusal a tick can re-take every poll -- a
-    ref nothing resolves, a branch that stays diverged -- would put a fresh
-    notice on the thread each tick and bury the one an operator has to act on.
-    So it is said once, and "once" means once per REASON rather than once per
-    park: an issue parked on an agent's question that then becomes diverged is
-    being told something new, and telling it is the whole point. Only the
-    identical refusal standing again is silent, and there the flags are
-    already what a park is, so the state write is all that is owed.
-
-    A transient refusal taken over a park somebody OWES AN ANSWER TO is the
-    other silence, and it answers the first decision. Recorded, the reason
-    would be the one the next tick reads, and a reading that comes back is
-    what clears a transient park -- so a fetch that failed for one poll while
-    an agent's question stood unanswered would hand the tick after it a branch
-    that reads as nobody waiting, and it would rebase, push, count the round
-    and hand a `validating` reviewer work the human was asked about. The park
-    already standing is the one that governs; the reading is retried under it
-    every tick regardless, and it is not announced again because the notice an
-    operator has to act on is the one already on the thread.
+    A refusal `_says_nothing_new` answers for writes the state with no notice
+    and leaves the standing reason; `once` asks it of one under that same reason.
     """
     if _says_nothing_new(ctx.state, reason, once=once):
         ctx.gh.write_pinned_state(ctx.issue, ctx.state)
@@ -76,19 +56,13 @@ def _park_conflict(
 def _says_nothing_new(
     state: PinnedState, reason: str, *, once: bool,
 ) -> bool:
-    """Whether this refusal adds nothing to the park already standing.
+    """Whether this refusal is written with no notice of its own.
 
-    Two shapes, and in both the flags are already what a park is, so all the
-    caller still owes is the durable write.
+    One under the reason already recorded, which `once` asks for: no reply clears
+    one of these, so a later tick may meet the same refusal with nothing new to say.
 
-    The identical refusal re-taken, which `once` asks for: what clears one of
-    these is a reading rather than a reply, so every tick after it takes it
-    again.
-
-    And a transient refusal over a park a human owes an answer to, where
-    recording it would REPLACE the standing reason with one the next tick
-    reads as retryable -- the awaiting-human resume would be skipped and the
-    rebase behind it would run while the question is still open.
+    And a transient refusal over a park a human owes an answer to, whose
+    reason it may not replace.
     """
     if once and state.get(_pinned_keys.PARK_REASON) == reason:
         return True
@@ -96,14 +70,11 @@ def _says_nothing_new(
 
 
 def _waits_on_a_human(state: PinnedState) -> bool:
-    """Whether this issue is parked on something only a person can answer.
+    """Whether this issue is parked under a reason that is not one of the transient ones.
 
-    The awaiting-human flag alone does not say it: every refusal this stage
-    takes sets it, including the ones that name a reading that DID NOT HAPPEN
-    and so name nothing a reply could address. Those are told apart by the
-    durable reason, which is why both readers -- the resume that would consume
-    a tick on a reply, and the park that would otherwise overwrite the reason
-    they turn on -- ask this one predicate rather than spelling it twice.
+    The awaiting-human flag alone does not say it: every park this stage takes
+    sets it, including the transient ones no reply could address, which the
+    durable reason tells apart.
     """
     if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
@@ -111,22 +82,7 @@ def _waits_on_a_human(state: PinnedState) -> bool:
 
 
 def _park_unreadable_head(ctx: _models._ConflictContext) -> None:
-    """Stop a round whose checkout could not name the head it begins at.
-
-    Shared by the two seams that read that head: the rebase, which leases the
-    push its clean exit makes against it, and the body-edit resume, whose
-    publication leases against it too. It is not bookkeeping either of them
-    could go on without. The size gate reads "no head" as a caller that
-    established none, and pins the push to whatever the pull request is
-    standing on when IT looks -- which is after the rebase, or after an agent
-    that was out for minutes. A commit somebody else landed in that window
-    becomes the lease and is force-overwritten by work never proved against
-    it.
-
-    Refused before either runs, so nothing is rebased, no agent is spawned
-    over a checkout nobody could read, and neither caller has consumed
-    anything it would have to put back.
-    """
+    """Park a round whose checkout could not name the head it begins at, before anything is rebased or resumed."""
     spec = ctx.spec
     log.error(
         "issue=#%d resolving_conflict: could not read the head its worktree "
@@ -144,30 +100,12 @@ def _park_unreadable_head(ctx: _models._ConflictContext) -> None:
         "was pushed and nothing was discarded. Repair the checkout and the "
         "next tick rebases it again.",
         reason=_state._REASON_UNREADABLE_HEAD,
-        # Said once: this refusal is retried by every tick after it, since
-        # what clears it is the reading itself rather than a reply.
         once=True,
     )
 
 
 def _park_unreadable_worktree(ctx: _models._ConflictContext) -> None:
-    """Stop a tick whose checkout could not say what it is carrying.
-
-    A status that established nothing names no paths, and so does a tree with
-    nothing in it -- so every probe that reports paths alone reads the first
-    as the second. What hangs off that answer is whether the commit about to
-    be published is the whole of what the worktree holds: taken as clean, a
-    checkout carrying uncommitted edits is pushed as a SHA that silently omits
-    them, and the reviewer behind it runs on a tree the pull request does not
-    have.
-
-    The size gate proves the tree for itself before it freezes an entry, but
-    that proof is part of the MEASUREMENT: an install running `DECOMPOSE=off`
-    never freezes one, so the push goes out and the later proof can park but
-    cannot take it back. So the reading is required here, ahead of the effect,
-    on every road that publishes from this checkout or resumes an agent over
-    it.
-    """
+    """Park a tick whose checkout could not say what it is carrying, before it is published from or resumed over."""
     log.error(
         "issue=#%d resolving_conflict: could not read what its worktree is "
         "carrying; refusing to publish from or resume over a checkout whose "
@@ -185,8 +123,6 @@ def _park_unreadable_worktree(ctx: _models._ConflictContext) -> None:
         "discarded. Repair the checkout so its status reads, and the next "
         "tick carries on.",
         reason=_state._REASON_UNREADABLE_WORKTREE,
-        # Said once: a later tick's own status read is what clears this, so
-        # every tick after this one retries it.
         once=True,
     )
 
@@ -194,12 +130,7 @@ def _park_unreadable_worktree(ctx: _models._ConflictContext) -> None:
 def _park_unrecorded_debt(
     ctx: _models._ConflictContext, head: str, previous: str,
 ) -> None:
-    """Hold a proved rewrite's handoff whose report debt the pinned comment has no room for.
-
-    Said once, and transient: no reply makes room on a comment, and every
-    tick after this one tries the write again ahead of every resume and
-    rebase, so the round is handed on the moment it fits.
-    """
+    """Hold a proved rewrite's handoff whose report debt the pinned comment has no room for."""
     log.error(
         "issue=#%d resolving_conflict: the report debt %s owes does not fit "
         "on the pinned state comment; holding the hand to validating",
@@ -216,13 +147,5 @@ def _park_unrecorded_debt(
 
 
 def _left_unparked(ctx: _models._ConflictContext) -> None:
-    """Drop the park a round handed on to `validating` runs out from under.
-
-    Every road that reaches the tail with an agent behind it has already
-    cleared the flags -- the dev resume does it, because it is reacting to a
-    human -- and the one road that does not is the settled round, which is
-    reached on an issue parked by the very reading it has just taken
-    successfully. Left set, `validating` is handed an issue that reads as
-    waiting on somebody nobody is waiting for.
-    """
+    """Stage the drop of a counted round's park, so `validating` is not handed an issue that reads as waiting."""
     ctx.state.clear_park()

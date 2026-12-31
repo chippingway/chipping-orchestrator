@@ -2,44 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Proving a checkout is still the thing that was measured, and refusing it.
 
-What a push sends is a COMMIT; what the handoff passes on is the CHECKOUT, and
-every stage past it works from that checkout without reading it again. The
-reviewer treats a head ahead of the pushed branch as unpushed work to publish,
-the squash rewrites what is on the tree, and the docs pass commits over it --
-so a worktree that stopped being what the size gate measured reaches a merge
-through a force-push no measurement ever saw.
+What a push sends is a COMMIT; what the handoff passes on is the CHECKOUT, which
+the stages past it work from. So the proofs ask for the commit the checkout is
+on and for a tree carrying nothing loose, and each refusal of theirs parks under
+the one reason a moved checkout earns. `_still_its_own` asks whose checkout it
+is, and parks nothing.
 
-Each proof has two halves, because the head answers only half of what "this
-checkout" is. The commit is one: a head sitting anywhere but the commit the
-publication is about is refused. The tree is the other, and it is why a
-reading taken once at the top of the disposition is not enough -- work can
-appear beside a commit without moving it, so every proof about the commit
-passes while the checkout stops being the thing that was measured.
-
-Both halves are asked twice, on either side of a push, because the window is
-the requests in between and the worktree is writable while they run. Before
-the push a refusal costs nothing: nothing is on the remote, no pull request is
-open, and the commit is where the developer left it. After it the publication
-STANDS and only the handoff stops, so the branch and its pull request stay
-right while review never reads the descendant.
-
-Every refusal here parks under the one reason a moved checkout earns, and
-every one of them is settled by the worktree rather than by words -- put back
-on the named commit, or cleaned, and the next tick finishes what stopped with
-nothing re-run and no agent spawned.
-
-Whose checkout it is gets asked beside both halves on the far side of the
-push (`_still_its_own`), and again behind every write that follows it before
-the handoff, because a tree switched onto the flat branch at the pushed
-commit, clean, passes both. That refusal parks nothing: the publication
-stands, the handoff is withheld as owed, and the tick that finds the checkout
-restored finishes it. Asked ahead of both halves, it keeps a foreign tree's
-own commit or edits from being parked as this issue's -- save a tree switched
-while those halves themselves read, which the half that sees it parks first.
-
-WHEN each of these is asked is the publication owner's, along with what the
-commit they are asked about is recorded as. This owner decides only what a
-proof looks at and what its refusal says.
+See `docs/workflow.md#the-size-gate-and-the-late-adjudication` ("The size gate a committed candidate passes").
 """
 from __future__ import annotations
 
@@ -63,10 +32,6 @@ from orchestrator.workflow.stages.implementing import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-# How the checkout's own head is named wherever this stage resolves one. Every
-# reading goes through the same proof the size gate read it with -- resolved,
-# peeled, and hardened -- so no two of them can disagree about what commit a
-# worktree is on while one decides whether the other may publish.
 _HEAD = "HEAD"
 
 _MOVED_CHECKOUT_PARK = (
@@ -126,22 +91,11 @@ def _park_for_the_checkout(
     state: _pinned_state.PinnedState,
     message: str,
 ) -> None:
-    """Hold the issue for a checkout nothing may be handed over from.
+    """Hold the issue for a checkout nothing may be handed over from, under the reason a moved checkout earns.
 
-    Under the reason a moved checkout earns, because every refusal that
-    reaches here is the same one a field over: what stops is the HANDOFF,
-    what settles it is the worktree rather than words, and the recovery that
-    watches for it asks the checkout the questions this stage publishes on --
-    the commit it is on, and whether what is around that commit can be proved
-    to be nothing. The comment is what tells an operator which of them it is;
-    the reason is the control field, and a second one would need a second
-    recovery to mean anything different.
-
-    The refusal with no commit to record is the one that stays put: the
-    quiet republication is keyed off the commit a park writes down, and a
-    checkout that could not say what it is on writes none -- so that park
-    waits for a human, and their reply resumes the session as any other
-    unpublishable checkout's does.
+    The quiet republication is keyed off an approved commit on the record
+    (`checkout_recovery._restored_checkout`), so a park over a checkout that
+    could not name one is not that road's to end.
     """
     _guards._park_awaiting_human(
         gh, issue, state, message, reason=_state._CANDIDATE_MOVED, keep_reason=True,
@@ -152,12 +106,8 @@ def _park_for_the_checkout(
 def _loose_work(tree: _worktree_status._WorktreeStatus) -> str:
     """Say what a tree reading refused on, in the words the refusal needs.
 
-    A reading that never HAPPENED is the one an operator would otherwise be
-    told nothing about. It names no paths, so a message built from the list
-    alone reads as "0 uncommitted changes" and sends them looking through a
-    tree for a file that was never the problem -- while what they have to
-    clear is a `git status` that will not run or an index bit that makes what
-    it does report worthless.
+    A reading that never HAPPENED names no paths, so a message built from the
+    list alone would read as "0 uncommitted changes".
     """
     if not tree.paths:
         return (
@@ -175,27 +125,10 @@ def _moved_off_the_candidate(
     approved: _models._ApprovedWork,
     worktree: Path,
 ) -> bool:
-    """Refuse a handoff whose checkout is not the commit that was approved.
+    """Refuse a publication whose checkout is not the commit that was approved; True where it parked.
 
-    The window is small and the consequence is not: the size gate reads the
-    worktree, and between that reading and this write a descendant the timeout
-    cleanup raced, a second process, or an operator can move `HEAD`. The push
-    itself is safe -- it names the approved commit -- but the checkout is what
-    every stage past this one works from, and one sitting on an unmeasured
-    descendant is an implementation that reaches review, a squash, and a merge
-    without the gate ever having seen it.
-
-    So the tick stops here. Nothing is pushed and no pull request is opened,
-    which keeps the recovery cheap: the commit is still in the worktree, the
-    branch is untouched, and a checkout put back on the approved commit
-    republishes it unchanged -- while one deliberately left on the descendant
-    is measured as the fresh candidate it is on the next run.
-
-    Asked only where the GATE approved a commit. A candidate the switch kept
-    out of it was never proved there, so there is nothing this proof could
-    compare a head to -- the intent the caller settles resolves the head
-    itself, and the proof taken once the pull request is open holds the
-    checkout to whichever of the two named the commit that went out.
+    False, with nothing read, where `approved` names no commit: the gate proved
+    none, so there is nothing to compare a head to.
     """
     if not approved.candidate_sha:
         return False
@@ -220,18 +153,6 @@ def _moved_off_the_candidate(
         bounded=True,
     )
     # What the refusal is waiting on, written where something can act on it.
-    # Nothing else on the issue still names this commit -- the record it came
-    # from was retired ahead of the effects it licensed -- so without it the
-    # park names a SHA in prose and the operator who does exactly the right
-    # thing gets no acknowledgement for it: ordinary ticks stay parked and a
-    # bare continue is refused as one with no guidance on it.
-    #
-    # The whole approval group, because this refusal stands exactly where the
-    # publication would have minted one: the debt an unmeasured candidate owes
-    # on this seam is written past this line, and a candidate admitted by a
-    # receipt or an exemption reaches here with nothing yet recorded. Written
-    # as the commit alone, the tick that comes back to this park would have to
-    # infer whose decision the push it is about to make rests on.
     _late_approval_state._owes_a_publication(state, approved.candidate_sha)
     return True
 
@@ -243,24 +164,9 @@ def _dirtied_before_the_push(
     published: str,
     worktree: Path,
 ) -> bool:
-    """Refuse a publication whose tree stopped being provably clean.
+    """Refuse a publication whose tree stopped being provably clean; True where it parked.
 
-    The half of the same race the head proof cannot see. Cleanliness was
-    proved once, at the top of the disposition, and everything between that
-    reading and this one is time an agent's descendant, a second process, or
-    an operator can write in -- with `HEAD` never moving, so every proof taken
-    against the commit passes. What goes out is right; what is wrong is the
-    CHECKOUT, and the checkout is what the handoff passes on. Review reads a
-    dirty tree as work to publish, the squash rewrites what is on it, and the
-    docs pass commits over it, so uncommitted work that slipped in here
-    reaches a merge with nothing having measured it -- and the stage this
-    hands to takes no reading of its own.
-
-    So the tick stops before the push rather than after: nothing is on the
-    remote, no pull request is open, and the commit is exactly where the
-    developer left it. The commit was made durable before this is asked, so a
-    checkout whose tree is cleaned republishes it on the next tick with
-    nothing re-run.
+    The commit is not recorded here: the caller puts it on the record first.
     """
     tree = _worktree_status._worktree_status(worktree)
     if tree.is_clean:
@@ -285,12 +191,11 @@ def _dirtied_before_the_push(
 def _still_its_own(spec: _config_models.RepoSpec, issue_number: int, worktree: Path) -> bool:
     """Whether `worktree` is still proven the issue's own past a push; the refusal said where it is not.
 
-    The proof every road takes (`creation._proven_checkout`), answered rather
-    than raised, since by now the push has landed and a refusal is a handoff
-    withheld rather than a publication refused. It is asked whether or not the
-    push could name its commit, because whose checkout it is needs no commit
-    to compare against, and as a resume asks it, so the issue's own checkout
-    detached by an interrupted rebase of its branch still answers.
+    The proof a publication takes before its push (`creation._proven_checkout`),
+    answered rather than raised, since by now the push has landed and a refusal
+    is a handoff withheld rather than a publication refused. It needs no commit
+    to compare against, and is asked as a resume asks it, so the issue's own
+    checkout detached by an interrupted rebase of its branch still answers.
     """
     try:
         _worktree_creation._proven_checkout(spec, issue_number, worktree, rebasing=True)
@@ -306,30 +211,9 @@ def _moved_after_the_push(
     published: str,
     worktree: Path,
 ) -> bool:
-    """Refuse the handoff when the checkout left the commit that was pushed.
+    """Refuse the handoff when the checkout left the commit that was pushed; True where it parked.
 
-    The window the pre-push proof cannot cover. The push, the pull-request
-    lookup, and the open are all requests, and the worktree is writable while
-    they run -- a descendant the timeout cleanup raced is the commonest thing
-    to move it. What went out is exactly the commit that was named, so the
-    branch and the pull request are right; what is wrong is the CHECKOUT, and
-    the checkout is what every stage past this one works from. The reviewer
-    reads a head ahead of the pushed branch as unpushed work to publish, the
-    squash rewrites what is on it, and the docs pass commits on top -- so a
-    worktree left on an unmeasured descendant reaches a merge through a
-    force-push no measurement ever saw.
-
-    So the handoff stops rather than the publication being taken back. The
-    commit is on the remote and its pull request carries it, which is what the
-    receipt the caller records ahead of this says; the label does not move, so
-    review never reads the descendant; and the park names the commit the
-    checkout has to go back to. Putting it back republishes with nothing
-    re-run, and leaving it there measures it as the fresh candidate it is on
-    the next run.
-
-    What the commit is RECORDED as owing is the caller's, for the reason the
-    dirty reading beside this one gives: the two sides of the gate promise
-    different things about the head the republication would be pinned to.
+    The publication stands, and what it is recorded as owing is the caller's.
     """
     proved = _measurement_commits._prove_candidate_commit(worktree, _HEAD)
     if proved.is_frozen and proved.sha == published:
@@ -358,24 +242,7 @@ def _dirtied_after_the_push(
     published: str,
     worktree: Path,
 ) -> bool:
-    """Refuse the handoff when the tree stopped being clean around the push.
-
-    The window the pre-push reading cannot cover, asked of the tree the way
-    the proof beside it is asked of the head: the push, the pull-request
-    lookup, and the open are three requests long, and the worktree is writable
-    for all of them. A descendant the timeout cleanup raced is the commonest
-    thing to write there, and it does not have to commit to do damage -- an
-    unstaged edit beside a published branch is squashed away or committed on
-    top by the stages past the handoff, neither of which measured it.
-
-    So the publication stands and the handoff stops, exactly as it does for a
-    head that moved: the branch is on the remote, its pull request carries the
-    commit, and the label does not move. What the commit is RECORDED as is the
-    caller's, because the two sides promise different things about the remote:
-    an initial publication's push opens the pull request and reads the remote
-    for itself, while a push onto one the remote already carries knows exactly
-    which head it left the branch on and can pin the republication to it.
-    """
+    """Refuse the handoff when the tree stopped being provably clean around the push; True where it parked."""
     tree = _worktree_status._worktree_status(worktree)
     if tree.is_clean:
         return False

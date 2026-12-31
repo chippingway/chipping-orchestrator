@@ -2,71 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finish a captured fix round the dispatcher's recovery admitted, with no developer run.
 
-The owner the recovery hands an applicable capture on a reviewer's change
-request's road, or on a pull request's feedback road, to
-(`completion_recovery.ROUTE_OWNERS`). Every one of those rounds runs under
-`workflow:fixing`, so each is this stage's to finish, and the handoff each
-froze says which it was. The direct round -- the developer the request's
-handoff launched -- froze the request itself, which still stands handed beside
-the capture, and is finished by the round's own finish
-(`validating/captured_fix`). The resume a reply or a `/orchestrator continue`
-bought on the far side of a park that round took froze what it was decided on
-(`roads`), and is finished here, as the resume's own tick would have finished
-it. So is the resume a human's comment on an approved pull request bought on
-the in_review route, whose road names it.
+Three rounds come here, told apart by the handoff each froze: the direct round
+of a reviewer's change request, the resume of that round's park, and the resume
+answering a pull request's human feedback. The last two are finished on the
+resume's own roads (`resume._finishes_the_run`), what the run was handed read
+off the capture and never off a second reading of the thread.
 
-That resume returned while a live hold, a lost write, or a restart kept the
-tick from disposing it, and everything that tick would have written past the
-run's charge and accounting was withheld. Its admission held the settled
-report and evidence it was launched over to their frozen spellings, which
-says nothing of whether that report still reads where it settled, so the
-report is re-read there first and the issue, the checkout, and the pull
-request's head read again behind that read
-(`validating/captured_fix.subject_stands`): a report gone or edited retires
-the capture, and one nobody could read, or a control applied or a push
-meanwhile, holds it, before anything of the park or the input is touched. Then it is written,
-from the capture alone and never from a second reading of the thread: the session as
-the run's own tick would have settled it (`implementing/captured_completion`);
-the park the resume answered taken down; the requirements baseline moved to
-the fingerprint the run was handed, which its report is stamped with; and the
-batch it delivered left to the pairs its road froze, which ride the report and
-are applied by the write that settles it, so nothing later on the thread reads
-as delivered. The park comes down only in the commit that hands the report on,
-which is decided on the park's flags as this tick read them
-(`reporting._PARK_FLAGS`): a park an operator or another road recorded while
-the subject was read -- a spent run ledger's among them -- refuses that
-commit, so it stands, and the capture waits with nothing written. The run is then answered on the resume's own roads
-(`resume._finishes_the_run`), on a result rebuilt from the capture with no
-usage of its own: its report handed to the delivery, its commit through the
-size gate and the exact-revision, leased publication, the round settled once,
-and the issue handed back for review. No developer or reviewer runs, no run is
-charged, and no verdict, evidence, or approval is inferred.
-
-A pull request's feedback round answers the human's batch rather than a
-review, so it re-reads no reviewed subject: its admission already held the
-route's stamp, the batch's id lists, the pull request, the code-publication
-receipt, and the pull request's readers to their frozen spellings, the
-requirements to the fingerprint the run was handed, the checkout to the
-commit reported on, and the pull request to the head the run started or
-reported on. The pull request this owner fetches for the fixing tick's handles
-is a request of its own behind those readings, though, so a feedback round has
-every reading a handoff's effect stands on taken again behind that fetch
-(`completion_effect.admitted_again`): a control applied, a label moved, a
-close, an edit, a checkout moved, or a push while it ran holds the capture with
-nothing staged or written, for the next dispatch to decide afresh -- the one
-recheck a parked round's resume makes behind its subject's reads too. It is
-written exactly as the resume above is, from the capture
-alone and never from a rescan, so the batch its prompt quoted -- each surface
-to the id its road froze, the shared cursor no further than the scan's reads
-proved complete -- is the one recorded as delivered, beside the route's own
-round settlement: the bookmarks cleared and `review_round` reset, since the
-round before it was approved. A comment that landed while the run was out or
-while the recovery reads stays above those readers for the next in_review
-scan, and a reply on the issue thread meanwhile is a requirements edit the
-admission retires the capture over, never one restamped onto its report. The
-report goes onto the head the pull request already carries where the run made
-no commit, its settlement superseding the report the approval was given, so
-that approval covers it no longer and the issue goes back for a fresh review.
+What each round is held to first, what its settlement moves, and what retires or
+holds its capture are in `docs/state-machine.md#pinned-state` ("The
+captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -96,10 +40,9 @@ log = logging.getLogger("orchestrator.workflow")
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
     """Finish the admitted capture on the round it was taken on; True, since this tick is its.
 
-    The direct round of a change request is the round's own finish to make;
-    a resume of its parked round, or a pull request feedback round, is
-    finished here once the round still stands behind the pull request this
-    owner fetches (`_still_stands`).
+    The direct round of a change request is `validating/captured_fix`'s to
+    finish; the other two are finished here once the round still stands behind
+    the pull request this owner fetches (`_still_stands`).
     """
     handoff = admitted.capture.handoff
     if _pinned_keys.REVIEW_RETURNED_VERDICT in dict(handoff.frozen):
@@ -117,15 +60,12 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
 def _still_stands(admitted: _recovery_models.AdmittedCompletion, *, feedback_round: bool) -> bool:
     """Whether the round the capture answers still stands, read behind this owner's own fetch; else the tick ends.
 
-    A parked round's resume re-reads its reviewed subject, which takes the
-    issue, the checkout, and the pull request's head again behind those
-    reads (`validating/captured_fix.subject_stands`). A feedback round has no
-    subject, so those readings are taken again here
+    A parked round's resume re-reads its reviewed subject
+    (`validating/captured_fix.subject_stands`). A feedback round has no
+    subject, so its admission's readings are taken again here
     (`completion_effect.admitted_again`), behind the pull request `_context`
-    fetched: anything but APPLICABLE -- a control applied, a label moved, a
-    close, an edit, a checkout moved, or a push while that fetch ran --
-    holds the capture with nothing staged or written, never retiring it on
-    a reading the next dispatch's admission has yet to take.
+    fetched. Anything but APPLICABLE holds the capture with nothing staged or
+    written, never retiring it: that is the next dispatch's admission's to do.
     """
     if not feedback_round:
         return _captured_fix.subject_stands(admitted)
@@ -143,9 +83,9 @@ def _still_stands(admitted: _recovery_models.AdmittedCompletion, *, feedback_rou
 def _settled_run(admitted: _recovery_models.AdmittedCompletion) -> _models._FixingResumeRun:
     """The run the resume's roads are handed, rebuilt from the capture, beside what its own tick settled around it.
 
-    Staged on the admitted reading, for the write that hands the report on:
-    the session settled as the run's own tick would have, the park it
-    answered taken down, and the baseline moved to the fingerprint it was
+    Staged on the admitted reading, for those roads' writes to carry: the
+    session and the agent action (`captured_completion.settled_run`), the park
+    it answered taken down, and the baseline moved to the fingerprint it was
     handed.
     """
     capture, state = admitted.capture, admitted.state
@@ -178,7 +118,7 @@ def _context(admitted: _recovery_models.AdmittedCompletion) -> _models._FixingCo
 
 
 def _owed(spends: tuple) -> _late_gate_models._Spends:
-    """The round settlement the size gate closes, as the resume froze it: the road's own, the mark it rides aside."""
+    """The round settlement the route owes, as the resume froze it, without the settled-round mark frozen beside it."""
     return _late_gate_models._Spends(fields=tuple(
         pair for pair in spends if pair not in _reporting._SETTLES_THE_ROUND
     ))

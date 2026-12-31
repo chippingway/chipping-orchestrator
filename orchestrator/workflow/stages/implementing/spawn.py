@@ -2,56 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Deciding what one implementing tick actually runs, if anything.
 
-The first question is not which prompt to build -- it is whether the issue is
-parked. An awaiting-human tick belongs to the human's reply (or to the quiet
-timeout recovery); only an unparked one is allowed to spawn.
+A parked tick runs an agent on the human's reply alone. Any other asks its
+roads in this order: an approved commit still owed its publication, recovered
+commits, a fresh spawn. What each one does is in
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 
-An unparked tick still has a shortcut before the agent: a worktree that already
-carries commits is a previous run whose publication was interrupted, so the
-recovered result is synthesized and the commits are pushed rather than
-implemented again. Neither road is taken on an issue that still owes a push
-for a commit the size gate approved: that commit is what the tick is about,
-so it publishes from a checkout standing on it and parks for the worktree
-otherwise -- because the ahead-of-base question the shortcut asks re-decides a
-settled one, and the spawn would buy a second developer run for an
-implementation that is already written. The one issue the shortcut is not
-true of is one a read-only relabel just let through
--- a discussion may be held on the branch its PR is open against, so the
-commits there predate this stage entirely, and the guard records the tip it
-certified for exactly this read. Then the retry budget
-gates the spawn -- retiring the pinned session where a continuation is what
-paid for it, since what a human bought is a fresh conversation and the run
-records an id of its own only when the backend hands one back, and never one
-`session_retirement` retired -- and the agent spec is
-persisted BEFORE the run -- so a spawn that commits but returns no session id
-still leaves the durable role identity behind and a later `DEV_AGENT` flip
-cannot retarget the next resume at a backend that never ran on this issue.
-
-`before_sha` is captured on every path, including the shortcut, because the
-disposition downstream distinguishes a commit produced by THIS run from
-carried-over work by comparing against it. The branch is persisted on every
-prepared run for the same reason: whatever the next tick resolves has to be the
+`before_sha` is captured for recovered commits as for a run (`models`): their
+disposition asks whether a report describes that very head. The branch is
+staged on every prepared run: whatever the next tick resolves has to be the
 branch this one worked on.
 
-A spawn's prompt and the record of what it quoted come off ONE read of the
-thread. The record is the issue's delivered stretch (`thread_delivery`): from
-the newest comment the bounded excerpt left out through the newest it quoted,
-so context no developer was shown stays unread feedback for the review stages
--- whatever the reply boundary the road that handed the issue here stood past
-it says -- for a run that was invoked: a launch nothing started was handed
-nothing, and a shutdown kill or a live pause ends the tick with nothing
-written. The record also travels on the prepared run, for the road that has an
-edit to settle against it: a requirements edit that fell through to a fresh spawn
-is answered by this prompt and by nothing earlier, so a watermark taken before
-it -- or re-read after the agent is back -- would mark answered words no
-developer was handed. The rationale a split recorded on the issue is quoted
-beside that thread rather than out of it, read off the issue's own pinned
-state: it is no comment, so it neither joins that record nor moves a
-watermark, and it reaches a split parent's first spawn however far back the
-split summary sits. That read is also what the first implementation's road is
-frozen over before the launch (`completion_roads.implementation_road`), so a
-report the run finishes on is captured with the requirements and the stretch
-it was handed, beside the checkout and head it ran from.
+A spawn's prompt, the record of what it quoted, and the road it is launched on
+come off ONE read of the thread, and only a run that was invoked records that
+delivery: a launch nothing started was handed nothing.
 """
 from __future__ import annotations
 
@@ -120,9 +83,6 @@ def _spawn_implementer(
         extra_args=session.extra_args,
         completion=implementation_road(state, delivered, checkout),
     ))
-    # The persistence every developer run's id goes through, so a spawn that
-    # hands a retired conversation's id back -- the one its own quota stop just
-    # retired included -- or none pins nothing and a recovery owed stays owed.
     _session._persist_dev_session_after_run(state, agent_result, fresh_spawn=True)
     if agent_result.invoked:
         _thread_delivery.records_delivery(state, delivered)
@@ -133,22 +93,6 @@ def _charge_fresh_spawn(
     gh: _client.GitHubClient, issue: Issue, state: _pinned_state.PinnedState,
 ) -> bool:
     """Gate one fresh spawn, and make it a fresh SESSION where a grant pays.
-
-    The budget refuses or charges as it always has. What is here is the other
-    half of what a continuation buys: an attempt a human paid for is a fresh
-    spawn, so the transcript that ran the budget out may not still be pinned
-    when it finishes.
-
-    Asked on this road rather than only where the command is read, because
-    the grant is DURABLE and the tick that spends it need not be the tick
-    that granted it. A process that dies in between comes back to an unparked
-    issue with the attempt still owed, and the budget is shared with
-    decomposing, so an issue can reach this spawn carrying a grant taken out
-    on a park this stage never saw -- with a `dev_session_id` from an earlier
-    cycle still on it. Left there, it survives a run that hands back no id of
-    its own (`_spawn_implementer` records one only when the backend returns
-    it), and the next ordinary reply resumes the conversation the cap
-    stopped.
 
     The grant is read BEFORE the charge and the retirement taken after it,
     because the gate is what spends the grant: read the other way round there
@@ -168,31 +112,12 @@ def _charge_fresh_spawn(
 def _recovered_work_present(
     spec: config.RepoSpec, state: _pinned_state.PinnedState, worktree: Path, before_sha: str,
 ) -> bool:
-    """True when the commits on the branch are a previous dev run's.
+    """Whether this tick takes up the commits already on the branch in place of a run, whoever left them.
 
-    "Ahead of base" is the whole test for an issue that reached this stage the
-    ordinary way: nothing but a dev run puts commits there, so finding some
-    means a run committed and died before its publication. It is not the test
-    for an issue a read-only relabel let through, because those are allowed to
-    arrive on a branch that already carries a PR's commits -- the relabel
-    guard certified them, recording the tip it vouched for, and reading them
-    as a finished run would skip the implementer and republish the design's
-    predecessor as the work the discussion just agreed to.
-
-    The baseline is spent as soon as it stops describing the branch: once the
-    dev commits, HEAD moves off it and every later tick is judged the ordinary
-    way again.
-
-    Which makes that a COMPARISON, and a comparison whose head could not be
-    read establishes nothing. `_head_sha` reports its own failure as "", so an
-    unread checkout arrives here differing from the certified tip exactly as a
-    checkout the dev has committed on does -- and read that way the baseline
-    is spent, the implementer is skipped, and the design's predecessor is
-    republished as the work the discussion just agreed to. So a baseline
-    stands until something shows the branch has moved off it. The road with no
-    baseline is untouched, and deliberately: there the commits ARE a previous
-    run's whatever the probe says, and refusing them would buy a second
-    developer over an implementation the first one already finished.
+    "Ahead of base" is the whole test unless a read-only relabel certified a
+    baseline, which stands, answering False, until a head that was READ has
+    moved off it and spends it; `_head_sha` reports its own failure as ""
+    (`docs/state-machine.md#pinned-state`, "Pinned state").
     """
     if not _worktree_creation._has_new_commits(spec, worktree):
         return False
@@ -213,10 +138,8 @@ def _ensure_dev_worktree(
     A fresh implementing run belongs at base, and `_ensure_worktree` puts a
     missing branch there. An issue that already has a PR does not: it reaches
     this stage carrying commits the PR is open against -- a discussion relabel
-    is the way in -- and rebuilding its local ref from `<remote>/<base>` would
-    hand the dev an empty tree, then let publication force-push that over the
-    PR. `_ensure_pr_worktree` restores from the PR head instead, which is only
-    a ref to ask for once a PR exists, so `pr_number` decides.
+    is one way in -- so `pr_number` decides, and `_ensure_pr_worktree` rebuilds a
+    branch the clone has lost at what `creation._pr_branch_start_point` answers.
     """
     branch = _naming._resolve_branch_name(state, spec, issue.number)
     if state.get(_pinned_keys.PR_NUMBER) is None:
@@ -238,13 +161,6 @@ def _prepare_active_dev_run(
     approval this issue has not published yet names a commit, and that commit
     is the whole of what the tick is about: it publishes from the checkout
     standing on it, and parks for the worktree where nothing here can show it.
-
-    Neither of the two roads below may be taken on one. The shortcut asks
-    whether the branch is ahead of base, which answers "nothing to publish"
-    for a base that has since absorbed the commit and "fresh candidate" for
-    one that has not -- re-deciding a settled question either way -- and the
-    spawn would pay for a second developer over an implementation the first
-    one already finished.
     """
     worktree = _ensure_dev_worktree(spec, issue, state)
     if _candidate_recovery._holds_approved_commit(gh, spec, issue, state, worktree):
@@ -281,12 +197,9 @@ def _prepare_dev_run(
       * awaiting-human with an `agent_timeout` park and no human reply -> a
         silent `_try_recover_implementing_timeout_park` attempt (state written
         here on "pushed", left parked on "stuck");
-      * awaiting-human resume with no new comments -> nothing to do;
-      * a fresh spawn blocked by the 24h retry cap (parked, state written).
-
-    `before_sha` is the pre-agent HEAD watermark the timeout disposition uses
-    to tell a commit produced by THIS run from carried-over commits already on
-    the branch.
+      * awaiting-human resume with no reply this road may take -> nothing to do;
+      * an approved commit still owed its publication -> its recovery (state written);
+      * a fresh spawn the retry budget refuses (parked, state written).
 
     `batch` is the tick's frozen reply batch, which an awaiting-human run is
     resumed on; a caller holding none has one frozen here.

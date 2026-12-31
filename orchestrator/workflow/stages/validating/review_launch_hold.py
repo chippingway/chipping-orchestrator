@@ -2,26 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a handed change request's developer launch is held to at the run circuit, the launch boundary.
 
-The change-request handoff (`review_handoffs`) holds the launch it owes to
-what stands before the relabel announcing it, where one is made, and once more
-right before it hands the launch to the run circuit, but the circuit charges
-and starts the launch requests after that last reading -- long enough for
-another road to push, settle a later report, repoint the issue, drop or
-replace the verdict, clear or repoint the feedback anchor, supersede the
-evidence the request claims, or park the issue awaiting a human -- or start a
-launch of this very identity without the owed count, which nothing tells from
-this one. A developer launched over any of those answers a review of work the
-pull request no longer carries, is one no failed run could replay the feedback
-to, runs under a park nobody has answered, or is a second one. So the
-launch goes to the circuit owed once (`run_charge_state.OwedLaunch`) behind
-this hold, which the circuit asks where it writes: the whole subject resolved
-again right behind the charge, and every reading the charge and its start are
-written from judged against the comment the handoff last held the launch over
--- that very comment, not one pinned in its place since. Each reading it
-accepts is laid over the state the developer's run is written back from, so
-that run's writes keep whatever else another road wrote there. Nothing here
-writes: a refusal launches nobody and leaves the verdict handed, for the next
-entry to drop, retire, or hold over whatever moved.
+The circuit charges and starts the launch requests after the handoff last held
+it to what stands -- long enough for another road to move that, to park the
+issue awaiting a human, or to start a launch of this very identity without the
+owed count, which nothing tells from this one. So the launch goes to the
+circuit owed once (`run_charge_state.OwedLaunch`) behind this hold. Nothing
+here writes: a refusal launches nobody and leaves the verdict handed. What the
+circuit asks of the hold, and when, is in `docs/state-machine.md#pinned-state`
+("The agent-run circuit").
 """
 from __future__ import annotations
 
@@ -44,9 +32,7 @@ from orchestrator.workflow.stages.validating import (
 log = logging.getLogger("orchestrator.workflow")
 
 # What every reading the launch is charged and started from has to spell as the
-# last one the hold took in did: the report records, the pull request the issue
-# points at, and the park's flags -- a park another road recorded is a human's
-# to answer, and a developer launched under it answers nobody's ask.
+# last one the hold took in did.
 _HELD_RECORDS = (*_review_comment._BOUND_RECORDS, *_review_comment._PARK)
 
 
@@ -59,10 +45,11 @@ def owed_launch(
 
     For a caller that has just held the launch to what stands, over the
     comment read again, and has carried that reading onto `context.state`:
-    the first reading the circuit takes is measured against it, before the
-    caller stages anything of its own over it. `rules_out_a_start` is the
-    handoff's own reading of the run ledger (`review_handoffs.HandedLaunch.
-    owed`), asked of every reading the circuit charges or starts from.
+    the first reading the circuit takes is measured against that one, kept here
+    before the caller stages anything of its own over it. `rules_out_a_start`
+    is the handoff's own reading of the run ledger
+    (`review_handoffs.HandedLaunch.owed`), asked of the readings the circuit
+    charges or starts from.
     """
     hold = _LaunchHold(context, handed, rules_out_a_start)
     return OwedLaunch(at=handed.handed, resolves=hold.resolves, stands=hold.stands)
@@ -74,15 +61,9 @@ class _LaunchHold:
     Each reading it accepts is laid over the state the launch is made from,
     and remembered there as the comment's (`review_comment._Reread.lays_over`):
     the circuit carries onto that state only the fields its own writes
-    changed. The guarded commits behind the developer's run -- the record of
-    its report, its park, the hand-back, each retiring the request -- keep
-    whatever another road wrote that the tick did not stage, but the size
-    gate's own writes around a push still write that state whole, so anything
-    else another road wrote there -- a run allowance granted, a usage total a
-    hand edit corrected -- would be put back by them to the comment the
-    handoff read. Every reading is measured against the last one this hold
-    took in, since a move carried once and measured again from the older
-    comment would be read as both roads' move.
+    changed, and the size gate's own writes around a push write that state
+    whole, so anything else another road wrote there would be put back by them
+    to the comment the handoff read.
     """
 
     def __init__(
@@ -101,10 +82,8 @@ class _LaunchHold:
 
         The head, the requirements, and the report at its location are nowhere
         on the pinned comment, so the circuit's reading of it cannot see a
-        push, an edit of the issue, or a human editing the report in place:
-        they are resolved again here, and the circuit reads the comment behind
-        them. A subject nobody could read is no proof it stands either, and
-        the launch waits for the next entry to ask again.
+        push, an edit of the issue, or a human editing the report in place. A
+        subject nobody could read is no proof it stands either.
         """
         context = self._context
         resolved = _review_coverage._subject_still_stands(
@@ -125,20 +104,14 @@ class _LaunchHold:
         pinned in its place since is where every later reader looks, and the
         writes behind the developer's run, made through the id that state
         holds, would land on a comment nobody reads. The verdict is still the
-        one handed, not dropped or replaced by another road; the feedback
-        anchor, read as the fixing stage's replay reads it, still names the
-        post the verdict records; the report records, the pull request the
-        issue points at, and the park's flags are where the last reading had
-        them (`_HELD_RECORDS`) -- a park recorded meanwhile is another road's,
-        for a human to answer; and the evidence
-        the request claims is still the settled evidence, not superseded. Its
-        run ledger rules out a start of this launch too -- one of its very
-        identity STARTED with no owed count, or one whose record no reader
-        takes, included -- save where the state in hand already records this
-        launch's own start: the circuit merges every charge it takes back onto
-        that state, so a recovery prompt recognizes its own start. A lost
-        session's replacement requires a fresh start. A reading that stands is laid over the launch's state
-        and is what the next one is measured against.
+        one handed; the feedback anchor, read as the fixing stage's replay
+        reads it, still names the post the verdict records; `_HELD_RECORDS` are
+        where the last reading had them; the evidence the request claims is
+        still settled; and its run ledger rules out a start of this launch too,
+        save where the state in hand already records this launch's own start:
+        the circuit merges every charge it takes back onto that state, so a
+        recovery prompt recognizes its own start. A reading that stands is laid
+        over the launch's state and is what the next is measured from.
         """
         handed = self._handed
         anchor = _pinned_values.as_recorded_number(reading.get(_pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID))
@@ -162,7 +135,10 @@ class _LaunchHold:
         return False
 
     def _allows_start(self, reading: PinnedState) -> bool:
-        """A replacement needs an empty session pin both when planned and when charged or started."""
+        """Whether the ledger on `reading` leaves this launch to be made, or the state in hand records its own start.
+
+        A replacement needs an empty session pin both when planned and when charged or started.
+        """
         at = self._handed.handed
         planned = self._context.state
         if _run_ledger.replacement_owed(reading, at) and (

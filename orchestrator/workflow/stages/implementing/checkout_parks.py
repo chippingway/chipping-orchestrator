@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Publication refusals for dirty or unreadable implementation checkouts.
 
-A commit may publish only from a tree proved clean. The park retains the
-agent's message, records its reason and event, and advances only over the
-owned notices that the shared watermark reader can prove.
+A commit may publish only from a tree proved clean. The notice quotes the
+result's message, and the reply watermark advances only over the owned notices
+that the shared watermark reader can prove.
 
-Both refusals report the tree they were taken on, never what the run said about
-it: a typed reason for which half failed, the count of paths git named where
-there is one, and the bounded correlation `park_correlation` builds from the
-route the caller named and the identifiers pinned state already holds.
+The event each refusal emits reports the tree it was taken on, never what the
+run said about it: a typed reason for which half failed, the count of paths git
+named where there is one, and the bounded correlation `park_correlation` builds.
+
+The two refusals are in `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -42,12 +43,8 @@ def _on_unpublishable_tree(
 ) -> None:
     """Park a tree a push may not be taken from, by which half of it failed.
 
-    One seam for the one question a publication has to answer -- is this tree
-    provably carrying nothing loose -- because the two ways it can answer no
-    are a refusal either way and only the operator's next move differs. Paths
-    git named are files to commit or clear; a reading that never happened is a
-    repository to look at, and it must not be reported as the empty list it
-    literally is.
+    A status that named paths takes the dirty park, and one that named none the
+    unreadable one (`status._WorktreeStatus`).
     """
     if tree.paths:
         _on_dirty_worktree(gh, issue, state, parked, list(tree.paths))
@@ -62,12 +59,7 @@ def _on_dirty_worktree(
     parked: _guards._ParkedRun,
     dirty: list[str],
 ) -> None:
-    """Park instead of pushing when the agent left uncommitted changes.
-
-    Pushing here would publish a branch that omits the dirty files, so the PR
-    would not match what the agent actually produced. We surface the situation
-    to the human and resume the codex session on their reply, identical to the
-    question path.
+    """Park instead of pushing when the tree carries paths git named.
 
     The record counts the paths and names none of them: a count says how much
     is loose, which is what an operator counting these refusals needs, while
@@ -91,17 +83,7 @@ def _on_unreadable_worktree(
 ) -> None:
     """Park instead of pushing when the tree could not be read at all.
 
-    An unreadable tree is not a clean one. `git status` failing -- or an index
-    entry git has been told to stop comparing, which makes the rest of what it
-    reports unusable -- establishes nothing about what the checkout carries,
-    and a push that went ahead on it would publish a branch nobody proved
-    matches the work. So it is refused exactly as named dirty files are, and
-    the comment says which of the two happened, since what an operator has to
-    fix is a repository rather than a file list.
-
-    No `dirty_files` rides on this one, for the same reason the comment is
-    worded differently: a count of zero here would report a reading that never
-    happened as a tree proved to be carrying nothing.
+    No `dirty_files` rides on this one, since nothing was counted.
     """
     _park_unpushable_tree(
         gh, issue, state,
@@ -116,17 +98,7 @@ def _checkout_park_fields(
     reason: str,
     **extra: Any,
 ) -> dict[str, Any]:
-    """The typed reason for a checkout refusal, and the payload beside it.
-
-    `timed_out` is reported here and not on the question park because a run
-    the timeout killed still reaches this seam: the disposition publishes a
-    commit such a run managed to make, and the tree it is read on is refused
-    from here. A road into the question park answers the timeout above it,
-    all but a quota stop's: one an account quota stopped reaches that park as
-    the session limit whatever its clock said, and is reported as that limit,
-    which is what its notice names and its retry waits out, rather than by
-    the clock.
-    """
+    """The typed reason for a checkout refusal, and the payload beside it."""
     return {
         "reason": reason,
         **_park_correlation._correlated_fields(

@@ -2,67 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether the approval a recorded squash was begun under still stands behind publishing it.
 
-A squash is begun only under an approval, staged with the subject it covers
-and the claim on the evidence it was proved over in the write that records
-the collapse (`approval._squashes_the_approval`). Whatever publishes that
-collapse publishes under that approval and nothing else, and a publication
-cannot be taken back once it lands, so the approval is held to the
-publication before anything goes out rather than only to the relabel behind
-it.
-
-Two roads publish it. The recovery of the squash itself, in this stage's
-handler (`collapse._finished_collapse`), resumes the push. And the
-publication reconciliation the dispatcher asks ahead of every handler pays a
-debt, or settles a frozen pair, the squash's size gate recorded before its
-push (`stages/implementing/late_reconcile.py`) -- the same push, made before
-this stage's handler is reached, and from whichever stage the issue is
-labelled when it does. So the question is asked on both: by that recovery,
-and by the dispatcher directly ahead of that reconciliation on every label it
-publishes from (`holds_the_dispatch`).
-
-The approval stands behind the collapse only while its review subject reads
-whole and names the head the collapse was planned over, the evidence its
-claim names is proved still standing (`approved_evidence.stands`) -- the claim
-read whole, naming the current record exactly with no revision past it, under
-the configured verification context, and its artifact still the passing one
-that settled -- and the subject it covers still stands: the report it was
-given still the current one and reading at its location as it settled
-(`review_coverage._approval_stands`), and the issue, read afresh, still
-carrying the requirements it was given (`review_coverage._requirements_stand`).
-These are the readings every road moving an approval on takes, short of where
-the pull request stands. Nothing else stands in for it: a record missing,
-`null`, or unreadable, a subject of another commit, evidence no longer
-standing, a report or requirements nobody approved, or a collapse record that
-will not read whole, which no approval can be bound to.
-Nor does where the pull request seems to stand. A reading of it is no proof
-the push would publish nothing, and the lease behind the push is taken from
-a reading of its own, so a push whose landing nothing proves is a new
-publication like any other.
-
-A landing that IS proved needs no approval, because finishing it publishes
-nothing: this issue's own receipt names the commit it pushed from the head
-the collapse was planned over onto the pull request it records, the checkout
-stands on exactly that commit, and no approval or uncounted generation owes
-a push of its own (`late_squash_proof._receipted_landing`). The proof is a
-reading of a writable checkout, so the commit it proved is what the recovery
-is handed (`allowance`) and bound to (`_Gate.no_op_of`): a checkout off it is
-refused before anything publishes, and the recovery enters and leases its push
-on that very commit, so a remote anywhere else refuses it. It finishes the
-bookkeeping -- the notice, the watermarks, the
-end of the record -- while the move past `validating` stays held on the
-approval's own reading (`approval._persists_then_relabels`), so the next tick
-hands the head to a fresh review rather than advancing an approval that does
-not stand.
-
-Work that has ended -- a closed issue, or a recorded pull request merged or
-closed -- is the stage terminal's, asked ahead of everything that would hold
-the tick, and nothing publishes onto it either
-(`late_terminal._work_has_ended`). Anything else that does not stand behind
-the collapse publishes nothing: the collapse record and every other record
-are kept, and the issue parks under `squash_failed`, once
-(`review_parks.parks_the_failed_squash`); every tick asks again and mentions
-nobody twice. Evidence nobody could read holds the tick for the next to ask
-again.
+`allowance` answers it for the recovery of the squash, and `holds_the_dispatch`
+for the dispatcher ahead of the publication reconciliation, which would make
+the same push. What the approval has to show, why a landing this issue's own
+receipt proves needs none, and what a refusal leaves are in
+`docs/state-machine.md#_handle_validating-label-workflowvalidating`.
 """
 from __future__ import annotations
 
@@ -111,19 +55,16 @@ _UNAPPROVED_RESUMPTION = (
 def holds_the_dispatch(
     gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, label: str | None, state: PinnedState,
 ) -> bool:
-    """Whether the dispatcher stops this tick, ahead of the publication reconciliation, for a collapse nothing backs.
+    """Whether the dispatcher stops this tick for a collapse not shown to be backed.
 
-    Asked on every label the reconciliation publishes onto a pull request
+    Asked ahead of the publication reconciliation, on every label it publishes onto a pull request
     from (`transitions.publishes_onto_a_pull_request`), since a relabel moves
     the issue and not the debt the squash left, and answered as the recovery
     answers it (`allowance`), measured from the comment as the dispatcher read
-    it. A landing the receipt proves lets the tick on: it owes the
-    reconciliation nothing, and the recovery behind it proves it again and is
-    bound to what it proves then. A claimed squash over a record or a checkout
-    no live work may use holds the tick with nothing parked (`_admitted`) --
-    save over work that has ended, which goes on to the stage terminal as it
-    does from `allowance`, and whose teardown keeps whatever the record pins
-    that is not the issue's current branch.
+    it; a landing the receipt proves lets the tick on. A claimed squash over a
+    record or a checkout no live work may use holds the tick with nothing
+    parked (`_admitted`) -- save over work that has ended, which goes on to the
+    stage terminal.
     """
     if not _transitions.publishes_onto_a_pull_request(label):
         return False
@@ -140,10 +81,10 @@ def allowance(
 
     "" where nothing binds it: no collapse claimed, an approval standing
     behind the one claimed, or work that has ended, which is the stage
-    terminal's. A commit where no approval stands and this issue's receipt
-    proves its push already landed: the one commit the recovery may publish,
-    as a no-op leased on itself (`_Gate.no_op_of`). `held` is what a park's
-    write is measured from (`handoff._Held`): the recovery holds no verdict.
+    terminal's. A commit where no approval is shown to stand and this issue's
+    receipt proves its push already landed: the one commit the recovery may
+    publish, as a no-op leased on itself (`_Gate.no_op_of`). `held` is what a
+    park's write is measured from (`handoff._Held`).
     """
     if not _collapses.carries_pending_collapse(state):
         return ""
@@ -175,9 +116,7 @@ def _admitted(spec: _config_models.RepoSpec, issue: Issue, state: PinnedState) -
 
     The squash is published on that branch from that tree, and the park the
     answer can take speaks for both, so a record naming no branch live work
-    may use, or a tree there on any other branch, is answered by nothing:
-    the refusal has been said where it was met (`naming.BranchRefused`), and
-    the dispatcher holds the tick with nothing posted or parked.
+    may use, or a tree there on any other branch, is answered by nothing.
     """
     if _naming._admitted_branch(state, spec, issue.number) is None:
         log.warning(
@@ -216,7 +155,7 @@ def _receipted_landing(
 def _approval_stands(gh: GitHubClient, issue: Issue, state: PinnedState, planned: str) -> bool | None:
     """Whether the recorded approval, of `planned`, still stands on its evidence, report, and requirements.
 
-    None where any of them could not be read.
+    The first not shown to stand decides: False where it does not, None where it could not be read.
     """
     subject = state.get(_review_subjects.APPROVED_SUBJECT)
     if _review_subjects.ReviewSubject.identity_recorded_in(subject) is None:

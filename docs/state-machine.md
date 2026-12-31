@@ -270,7 +270,7 @@ before anything implements. `_handle_fixing`, `_handle_question`, and `_handle_d
 check, and a late adjudication on `workflow:decomposing` runs no check of its own.
 
 A reply to a parked `workflow:implementing`, `workflow:validating`, or initial `workflow:decomposing` issue is not
-such a change: those stages measure a parked tick by what the park had already read, and the frozen reply batch
+such a change while what the park had already read still matches the recorded baseline: the frozen reply batch
 delivers the reply. On `workflow:validating`, `in_review`, and `workflow:resolving_conflict` a drift resume is held to
 the developer report contract: its report is stamped with the requirements revision that session was actually handed,
 and no reviewer runs until the pull request carries it. A child a split created arrives baselined at what its create
@@ -355,7 +355,8 @@ routed to `workflow:decomposing` instead — unless an exemption nothing authori
 base the transport could not reach only on the fourth consecutive miss. A dirty tree, a tree `git status` could not
 report on, or a no-commit reply parks, and a `timed_out` run disposes on whether the run left a commit. `interrupted`,
 a mid-run `paused`, or an accounting left unresolved returns without writing pinned state of its own. A return that
-finished on its report is captured as it comes back, and an ordinary one is handed to the report delivery where the
+finished on its report is captured as it comes back unless that is refused, and an ordinary one is handed to the
+report delivery where the
 disposition records it; a held one is finished by the dispatcher's recovery once the hold is gone, no developer
 running again. The external-merge short-circuit, the `/orchestrator continue` retry, and the plan-PR question the
 merge terminal is reached past are in [`state-machine/delivery-stages.md`][implementing].
@@ -363,9 +364,10 @@ merge terminal is reached past are in [`state-machine/delivery-stages.md`][imple
 A no-commit run an account quota stopped is a session limit rather than a question, on whichever channel the stop
 arrived: a Claude limit notice as the final message, or an Antigravity failure record whose quota verdict its terminal
 error or CLI diagnostics settled. Every stage that parks through the shared question park takes it the same way:
-retryable under the pinned `agent_silent`, reported as `agent_session_limit`, and on implementing routes keeping the
-failed run's `pre_implement_sha` floor, so a continue retry can still publish what that run committed; the notice
-tells the operator to reply `/orchestrator continue` once the quota resets.
+retryable under the pinned `agent_silent`, reported as `agent_session_limit`, and keeping the failed run's
+`pre_implement_sha` floor only on the terms `parks._mark_retryable_park` sets; over that floor a continue retry can
+still publish what the run committed. The notice tells the operator to reply `/orchestrator continue` once the quota
+resets.
 
 An Antigravity quota stop also retires the developer conversation it stopped, on every stage and whether or not the
 run committed, at the one boundary every developer launch returns through: `implementing/developer_run.py`'s
@@ -497,12 +499,12 @@ The dev fix loop, entered from `in_review` on unread feedback or from `workflow:
 verdict — `pending_fix_at` is the route discriminator that decides whether a pushed fix resets `review_round` or bumps
 it. It owns the `IN_REVIEW_DEBOUNCE_SECONDS` quiet window, the `/orchestrator continue` batch replay, the stranded-fix
 publish, the in_review-route ACK fast path, the recovery that finishes a round whose report is recorded and whose
-process died before it was handed on, and the worktree-drift dead-lock breaker that hands a stuck validating-route
-park to `workflow:resolving_conflict`. It also settles what each round delivered, per surface and against the reader
-that owns it, which is why this stage writes `last_action_comment_id` for its issue-thread half as well as the
+process died before it was handed on, and the worktree-drift dead-lock breaker that hands a park its self-recovery could
+not clear to `workflow:resolving_conflict`. It also settles what each round delivered, per surface and against the
+reader that owns it, which is why this stage writes `last_action_comment_id` for its issue-thread half as well as the
 in_review watermarks for the pull request's three. Its resume answers the same developer report contract the
 `CHANGES_REQUESTED` round ahead of it answers: a commit publishes under the report of it, a report needing no commit
-reaches the pull request on the head the branch and its publication receipt are proved to agree on, and either
+reaches the pull request on the head the checkout and the pull request read again both stand on, and either
 handover spends the route's one fix round and hands the issue back to `workflow:validating`, where the reviewer waits
 for the report. Full flow: [`state-machine/delivery-stages.md`][fixing].
 
@@ -511,13 +513,15 @@ for the report. Full flow: [`state-machine/delivery-stages.md`][fixing].
 Rebases the PR branch onto `<remote>/<base>` under a hardened git envelope and force-with-lease pushes the result,
 flipping back to `workflow:validating` with `review_round=0` and `conflict_round` bumped — reached from an operator
 relabel, from the base refresh when a rebase actually conflicts, or from `_handle_fixing`'s dead-lock breaker. A
-conflicted rebase resumes the dev; a diverged branch parks unless the worktree is a recognizably orchestrator-produced
-unpushed rebase, or one this stage's own replay record accounts for. Every push that rewrites the head — a clean
-rebase, a resolution, a recovered push — records `developer_report_rewrite_debt` off the code-publication receipt
-before the relabel, so `workflow:validating` obtains a report of the new head before any reviewer runs; a no-op rebase
-records none. A body edit mid-rebase resumes the dev on the edited issue and is held to the developer report contract:
-the report that session returns is recorded before its push and settled before review. `MAX_CONFLICT_ROUNDS` caps it.
-Full flow: [`state-machine/delivery-stages.md`][resolving-conflict].
+conflicted rebase resumes the dev; a diverged branch parks unless taken for an unpushed rebase over the PR head
+recorded as `docs_checked_sha`, or one this stage's replay or resume record accounts for. A clean rebase, a resolution,
+or a recovered push that the code-publication receipt proves rewrote the head owes a report of it, written down as
+`developer_report_rewrite_debt` before the relabel except where a standing debt or the comment's room refuses it (the
+full flow says what happens then). While it stands, `workflow:validating` obtains that report before any reviewer runs.
+A no-op rebase records none. A body edit mid-rebase resumes the dev on the edited issue and
+is held to the developer report contract: the report that session returns is recorded before its push and settled before
+review. `MAX_CONFLICT_ROUNDS` caps further rebase attempts, not that resume. Full flow:
+[`state-machine/delivery-stages.md`][resolving-conflict].
 
 ### `_handle_question` (label `question`)
 
