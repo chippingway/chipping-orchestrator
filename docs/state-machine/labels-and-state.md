@@ -862,8 +862,11 @@ pushed, reset, parked, or announced. A landed push whose report debt the pinned 
 that park, since the pull request already carries the head. Recovery is refresh-only and gated on a fresh human
 issue-thread comment past `last_action_comment_id`; the actual `awaiting_human` / `park_reason` clear is deferred to the
 same pinned-state write that publishes real progress, so an early-return path cannot silently drop the retry intent.
-Every PR-stage handler short-circuits at its `awaiting_human` gate when `park_reason in _AUTO_REBASE_PARK_REASONS` so
-the refresh owns the operator's retry comment. A park some STAGE left is kept intact rather than rebased past, but an
+Every PR-stage handler but one short-circuits at its `awaiting_human` gate on a reason in `_AUTO_REBASE_PARK_REASONS`,
+so the refresh owns the operator's retry comment. `workflow:resolving_conflict`, a label the refresh runs no rebase
+under, resumes the developer on the reply
+([step 4](delivery-stages.md#_handle_resolving_conflict-label-workflowresolving_conflict)).
+A park some STAGE left is kept intact rather than rebased past, but an
 anchor standing under one is answered all the same: the recovery runs alone, with no reply spent and no rebase of its
 own behind it, and a finish leaves the stage's park where it was -- as does a gate that routes the replay to an
 adjudication instead (see the handoff below). Under every park, the refresh's own included, the
@@ -2471,7 +2474,8 @@ The keys that matter for the state machine fall into a few groups:
   (see [`delivery-stages.md`](delivery-stages.md), **Recovery follow-up**). Park reasons that route via
   `_park_auto_rebase_failure` (`auto_base_rebase_failed` / `auto_base_rebase_dirty` /
   `auto_base_rebase_push_failed` / `auto_base_rebase_unrecorded_debt`) are owned by the per-tick
-  base-sync flow — every PR-stage handler short-circuits when `park_reason in _AUTO_REBASE_PARK_REASONS`. A reply to
+  base-sync flow — every PR-stage handler but `workflow:resolving_conflict`'s short-circuits on a reason in
+  `_AUTO_REBASE_PARK_REASONS`. A reply to
   one that only asks for the retry is the attempt's, recorded read past `last_action_comment_id` by the write that
   spends it, and a reply that says more is left for whoever reads guidance next; a park of any other reason standing
   beside an anchor is kept through the size gate's route to an adjudication (see [Base refresh](#base-refresh)). The
