@@ -1,6 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Publish a fresh or recovered squash and settle any rollback against its pinned claim."""
+"""Publish a fresh or recovered squash and settle any rollback against its pinned claim.
+
+Which commits a refused publication puts back, and which it leaves standing, is in
+`docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
+"""
 from __future__ import annotations
 
 from orchestrator.git.publication import models, planning, resume, rewrite
@@ -31,7 +35,10 @@ _UNCONFIRMED_PUBLICATION = (
 def _resumed_squash(
     gate: _Gate, branch: str, plan: planning._SquashPlan,
 ) -> models._SquashOutcome | None:
-    """Finish a recorded rewrite before a one-commit branch can be handed on as complete."""
+    """Answer a recorded rewrite before a one-commit branch can be handed on as complete.
+
+    None where nothing recorded is left to answer.
+    """
     recorded = late_collapse_state._recorded_collapse(gate.state)
     if gate.no_op_of and (recorded is None or plan.original_head != gate.no_op_of):
         return models._SquashOutcome(error=_OFF_THE_RECEIPT.format(
@@ -64,7 +71,7 @@ def _outstanding_collapse(
 def _finished_collapse(
     gate: _Gate, branch: str, squashed: str, recorded: LateCollapse,
 ) -> models._SquashOutcome:
-    """Verify the local commit and re-enter publication on the recorded history."""
+    """Verify the local commit and re-enter its publication (`late_rewrite._resumed_entry`)."""
     refusal = resume._unrecovered_collapse(gate.worktree, recorded, squashed)
     if refusal:
         return models._SquashOutcome(error=refusal)
@@ -94,7 +101,7 @@ def _rewrite_and_publish(
 def _published_squash(
     gate: _Gate, branch: str, entry: _PublicationEntry, squashed: str, collapsed: LateCollapse,
 ) -> models._SquashOutcome:
-    """Measure and publish the squash under its lease. The handoff still needs its count after a landing."""
+    """Publish the squash through the size gate, under its lease. The handoff still needs its count after a landing."""
     published = late_rewrite._publishes_rewrite(gate, branch, entry, squashed, collapsed)
     if published.held:
         _restore_if_unowned(gate, squashed, collapsed)

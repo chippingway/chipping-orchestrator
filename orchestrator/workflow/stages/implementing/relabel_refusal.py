@@ -3,19 +3,10 @@
 """How a relabel this stage will not honour is refused, and what it tells an operator.
 
 The refusal re-parks the issue as `<stage>_unsafe_relabel` and is idempotent:
-once that reason is standing, repeated ticks say nothing further and the issue
-waits until an operator resets the worktree or deletes the branch. Pinned state
-is written on every one of those ticks even so, because the reading that
-convicted the branch is not the only thing the tick staged -- what has already
-been decided durably must not be dropped by the refusal that follows it.
+once that reason is standing, repeated ticks say nothing further. Pinned state
+is written on every one of those ticks even so.
 
-What the comment says has to be actionable without destroying work worth
-keeping, which is why the remediation is chosen from the record rather than
-being one sentence for every finding. Resetting to base and deleting the branch
-are both right for a stage whose branch should carry nothing; a discussion held
-on a branch that arrived with a PR's commits needs the round anchor as its
-reset target instead, and a publication nobody finished needs the label that
-finishes it before anything is thrown away at all.
+The remediation offered is in `docs/state-machine.md#_handle_discussion-label-discussion`.
 """
 from __future__ import annotations
 
@@ -46,14 +37,7 @@ def _refuse_read_only_relabel(
     stage: str,
     hazard: _ReadOnlyRelabelHazard,
 ) -> bool:
-    """Park the relabel this stage refuses to ship, and hold the tick.
-
-    Always True: a refused relabel owns its tick outright. The park itself is
-    said once -- the reason already standing is the same refusal, and an
-    operator who has not cleared the hazard has not been told anything new --
-    while the write below it happens either way, since the reason is only one
-    of the things this tick may have settled.
-    """
+    """Park the relabel this stage refuses to ship, and hold the tick: always True."""
     unsafe_reason = f"{stage}{_UNSAFE_RELABEL_SUFFIX}"
     if state.get(_pinned_keys.PARK_REASON) != unsafe_reason:
         _park_unsafe_read_only_relabel(gh, issue, state, stage, hazard)
@@ -88,10 +72,9 @@ def _unsafe_relabel_finding(state: PinnedState, stage: str) -> str:
     """What this issue was carrying when the relabel arrived.
 
     The unfinished publication is named first, because the reason standing
-    beside one is `discussion_publishing` -- a state, not a park anybody was
-    ever shown a comment for. Every other park names itself, and its reason is
-    what an operator matches against the comment that wrote it. An issue with
-    neither is one whose round never reached a disposition at all.
+    beside one can be `discussion_publishing` -- a state, not a park anybody was
+    ever shown a comment for. An issue with neither is one whose round never
+    reached a disposition at all.
     """
     if state.get(_PUBLISHING_SHA):
         return f"a {stage}-stage publication that never finished"
@@ -106,20 +89,7 @@ def _relabel_remediation(
 ) -> str:
     """Say how to clear the hazard without destroying work worth keeping.
 
-    Resetting to base and deleting the branch are both right for a stage whose
-    branch should carry nothing, which is the question stage's case. A
-    discussion can be held on a branch that arrived with a PR's commits on it,
-    and both of those would discard the PR; the round anchor names the tip that
-    branch was at before the agent touched it, so when one is recorded for this
-    same branch it is the reset target that leaves the inherited work in place
-    -- and it is what this guard re-measures the branch against next tick.
-
-    A publication in flight is told the other way round. The commit under it is
-    the agreed plan, and it may already be pushed with a pull request open
-    against it, so the first thing to offer is the label that finishes what was
-    started: the `discussion` stage picks its own marker up and publishes.
-    Resetting is still there, but it is the answer for somebody who has decided
-    to drop the plan, not the first thing an operator should read.
+    A publication in flight is told the label that finishes it ahead of the reset.
     """
     if state.get(_PUBLISHING_SHA):
         return (
@@ -134,7 +104,11 @@ def _relabel_remediation(
 def _reset_instruction(
     state: PinnedState, hazard: _ReadOnlyRelabelHazard,
 ) -> str:
-    """The reset that clears the branch, aimed at the tip worth keeping."""
+    """The reset that clears the branch, aimed at the tip worth keeping.
+
+    A round anchor recorded for this same branch is that tip: resetting to base or
+    deleting the branch would discard any PR commits the discussion was held on.
+    """
     round_sha = state.get(_ROUND_SHA)
     if round_sha and str(state.get(_ROUND_BRANCH)) == hazard.branch:
         return (

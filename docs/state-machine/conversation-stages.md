@@ -560,10 +560,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   `relabel_evidence.py` can vouch for, and refused through `relabel_refusal.py`: a `discussion_*` park whose worktree
   is dirty, whose recorded branch no longer sits at the SHA the round anchored on, or whose CHECKOUT is on a commit no
   record vouches for, re-parks as `discussion_unsafe_relabel` rather than
-  letting the recovered-worktree shortcut push that work as a dev implementation; a clean one clears the park and the
-  dev spawns fresh. The checkout is read for its own `HEAD` because a commit does not have to be on a ref anybody here
-  names: an agent that committed while detached leaves every branch exactly where the round opened it and the plan in
-  the tree, which is what the creators keep and what the shortcut pushes. An unreadable `HEAD` counts against it for
+  letting the recovered-worktree shortcut take that work for a dev implementation; a clean one clears the park and the
+  dev spawns fresh. The checkout is read for its own `HEAD` as well as the branch, and one detached or on another branch
+  is refused ahead of that read. An unreadable `HEAD` counts against it for
   the same reason a dirty tree does, and so does a `git status` that failed: the list form of that read maps its own
   failure to "no paths", which is what a clean tree reports, and accepting on it would let worktree creation
   force-remove the very tree an operator was parked to inspect. Proving a checkout carries nothing cannot rest on a
@@ -635,8 +634,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   the design landed, which is a base this tick FETCHED or no answer at all: a cached
   remote-tracking ref resolves perfectly well after a failed fetch and names the base from before the merge, the one
   base a plan that has just landed is not in — since a
-  baseline naming any other commit would have the spawn path read the difference as an interrupted dev run and push it
-  with no agent. The base is reached only when the handoff names NO head at all, which is how it says the design
+  baseline naming any other commit would have the spawn path, where the branch is ahead of base and its HEAD reads,
+  take the difference for an interrupted dev run's commits, with no agent run.
+  The base is reached only when the handoff names NO head at all, which is how it says the design
   landed: a named head whose branch the remote no longer has is a pull request somebody closed and cleaned up after,
   so what it carried went with the branch and anchoring at base would retire the plan records and start the developer
   from a tree the plan was never in. A move that established NEITHER holds the handoff: the tick ends having written

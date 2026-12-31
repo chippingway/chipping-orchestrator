@@ -2,44 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a reviewer's change request freezes before its developer is launched, for the capture of that run.
 
-The developer a handed change request owes is launched once (`review_handoffs`),
-and its report is the round's one answer to the reviewer: a live hold, a lost
-write, or a restart that discards the return would leave the request handed,
-its developer launched, and nothing durable describing what that developer
-did -- which the fixing stage then reads as a launch that may have run and
-drops, or parks for `/orchestrator continue`, paying for the work again. So
-the launch carries this road (`road`), and the shared coordinator captures a
-return that finished on its report as it comes back
-(`implementing/completion_roads`).
-
-What the road freezes is what that answer is an answer to, none of which the
-run's own output can say afterwards. The route is the change request's, the
-report recorded under `workflow:fixing`. The requirements are the baseline the
+The requirements the road freezes are the baseline the
 issue records, the revision the round's report is stamped with where no
-capture holds it: the fix prompt hands the developer the reviewer's findings
-and no requirements of its own, and the resumed conversation was last handed
-that baseline. The round settlement is the frozen pair the round spends --
-`review_round` one past the reviewer's round and the feedback anchor cleared
--- with the settled-round mark the fixing stage's recovery binds a hand-back
-by, the very pair the round's own report rides. The handoff is frozen over
-what the request is: the request as handed -- its round, subject, evidence
-claim, the agent-run count its owed launch was handed at, and the anchor of
-its post -- the pull request the issue points at, and the feedback anchor a
-failed run's continue replays. Each is frozen as the comment spells it, not as
-the tick staged it, so a move the tick made and has yet to write is never read
-as another road's. The rest of what the request's retirement is decided on
-(`review_writes.ANSWERED`) -- the park's flags, and the start of the owed
-launch, which the launch itself writes -- is held at the write instead: the
-round's report is recorded, captured or not, decided on all of it and on
-everything the request stands on (`review_writes.VERDICT_STANDS_ON`) -- the
-settled report pair and every verification evidence record it was reviewed
-over -- as the tick read them (`report_records.HandedRun.decided_on`), so the
-recovery's re-read of that subject binds the transfer that records the
-report, and a subject moved or damaged while it was read refuses it.
+capture holds it.
 
-The prompt delivers nothing the issue-thread readers count, since the
-reviewer's findings are a comment this orchestrator posted, so the road
-settles no watermark and records no delivered stretch.
+The reviewer's findings are a comment this orchestrator posted, so the road
+settles no watermark and records no delivered stretch for them. What the
+capture keeps, and how a later tick finishes it, is in
+`docs/state-machine.md#pinned-state` ("The captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -54,8 +24,6 @@ from orchestrator.workflow.stages.implementing.completion_roads import Completio
 from orchestrator.workflow.stages.validating import models as _models
 from orchestrator.workflow.state import WorkflowLabel
 
-# The records a change request's handoff is frozen over: the request as
-# handed, the pull request the issue points at, and the feedback anchor.
 FROZEN = (_pinned_keys.REVIEW_RETURNED_VERDICT, _pinned_keys.PR_NUMBER, _pinned_keys.PENDING_FIX_REVIEWER_COMMENT_ID)
 
 

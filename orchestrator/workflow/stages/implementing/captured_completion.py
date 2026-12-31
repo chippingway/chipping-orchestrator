@@ -2,46 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finish a captured implementing completion the dispatcher's recovery admitted, as its own tick would have.
 
-The owner the recovery hands an applicable capture of the first
-implementation or of an implementing resume to (`completion_recovery.ROUTE_OWNERS`).
-Its run returned while a live hold, a lost write, or a restart kept the tick
-from disposing it, and everything that tick would have written past the
-run's charge and accounting was withheld. So this owner writes it now, from
-the capture alone and never from a second reading of the thread: the command
-that ran is pinned; the session settles as that run's would -- a fresh
-conversation pins the id it returned, where it returned one the record does
-not retire, and a resumed one is charged one resume -- so a retired
-conversation is never restored; the park the run answered comes down; the
-input the road delivered is settled as frozen -- the thread stretch the first
-implementation quoted, the edit it answered, the reply batch or the commands
-a resume consumed -- and nothing later on the thread is read as delivered.
-
-The run's report is then disposed through the stage's own disposition
-(`disposition._dispose_agent_result`), handed a result rebuilt from the
-capture: the run's outcome, the session it returned, and the invocation it
-came from, with no usage of its own, since the run's exit was accounted as it
-returned. That disposition hands the capture to the report delivery where it
-records the report (`captured_report`), so the report reaches the existing
-transaction once and keeps the requirements and source commit the run had,
-and the commit goes through the size gate and the exact-revision, leased
-publication as any run's does. A run that committed nothing parks as its own
-tick would have, withdrawing the capture -- though not over a reading that did
-not return: the head the run left is the one the capture names, and a branch
-the disposition could not count keeps the capture with nothing written, for a
-later recovery to count again. That disposition runs inside
-`captured_rereads.rereads`, so the capture is handed on or withdrawn only once
-its admission reads again behind every request the disposition and the write
-took, the strict edit's walk to the comment last: a control applied, a
-relabel, a close, an edit, or a push landing during them -- on a resume that
-answers a requirements-drift park's reply or continue as on any other --
-holds the capture with nothing written. No developer is launched, no run
-charged, and no synthetic commit or undeliverable-report park stands in for
-a return that was merely held; review, verification, the final
-documentation pass, and the readiness proof follow the handoff as ever.
-
-The owner of another road's capture stages its run through `settled_run`, which
-rebuilds the result and settles the session exactly as here, and settles the
-input that road delivered itself.
+The session, the park the run answered, and the input its road delivered are
+settled from the capture over the admitted record, and never from a second
+reading of the thread. The run is then disposed through the stage's own
+disposition, handed a result rebuilt from the capture, and no run is charged
+for it. What a recovery finishes, and what holds or retires a capture, is in
+`docs/state-machine.md#pinned-state` ("The captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -73,11 +39,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
-    """Settle and dispose the admitted capture as its own tick would have; True, since this tick is its.
-
-    The disposition writes the issue's state behind it, so nothing else runs
-    on the readings it acted on.
-    """
+    """Settle and dispose the admitted capture as its own tick would have; True, since this tick is its."""
     capture, state = admitted.capture, admitted.state
     rebuilt = _rebuilt_result(capture)
     log.info(
@@ -119,13 +81,11 @@ def _settles_the_session(
 ) -> None:
     """Pin the command that ran, and settle the conversation as the run's own tick would have.
 
-    A fresh conversation drops the pin only where its launch did -- a grant,
-    a rotation, or a poisoned resume retired it, which the capture records as
-    nothing left pinned when the attempt returned -- and pins the id it
-    returned where the record does not retire it; a resumed one is charged
-    one resume, at the count the record kept, while it is still the
-    conversation pinned. Asked only over a record that settled none of the
-    run, since whatever settles it lands with the capture's handoff.
+    A fresh conversation drops the pin and its counters where the capture records none left pinned as the
+    attempt returned -- retired by its launch, or never there -- and pins the id it returned where the record
+    does not retire it; a resumed one is charged one resume, at the count the record kept, while it is still the
+    conversation pinned and not retired. Asked only over a record that settled none of the run, since whatever
+    settles it lands with the capture's handoff.
     """
     run = capture.run
     _session._pin_dev_command(state, run.command)

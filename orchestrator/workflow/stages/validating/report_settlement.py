@@ -2,27 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """A recorded developer report, bound to its publication and settled.
 
-A report a requirements-drift resume recorded is bound to the publication the
-code-publication receipt names -- once the code is out, or at once for a report
-that needed none -- and settled through the same reconciliation every dispatch
-runs, whose evidence proves the pull request, the checkout, the remote and the
-receipt again. The binding is taken only where the checkout is standing on the
-commit that receipt names: a report bound to any other commit would describe
+A recorded report is settled through the reconciliation every dispatch runs, and
+bound first, only where the checkout is standing on the commit the
+code-publication receipt names: a report bound to any other commit would describe
 work the pull request does not carry. So a delivery a LATER publication carried
 out -- a failed push the transient recovery retried, a candidate an
 adjudication settled -- is bound here too, on the first tick that can prove it.
 
-Everything the binding and the settlement decide on is read again by number
-first: the pull request, its description -- which says whether a report
-verified on that very body would cost the pull request its closing reference
-and attribution -- and the issue itself. The issue in hand was fetched before
-the resumed run, so a title or body edited while the agent was out exists only
-on the fresh object, and the reconciliation proves the requirements on that one
-before it posts anything.
-
-The drift callers ask this once their own bookkeeping is written, and the
-review hold in `report_hold` asks it for a delivery an earlier tick left. A
-refusal no retry changes parks here, once, under `report_undeliverable`.
+A refusal no retry changes parks here, once, under `report_undeliverable`. What
+is read again before the binding, and why, is in
+`docs/state-machine.md#user-content-drift-detection`.
 """
 from __future__ import annotations
 
@@ -81,9 +70,7 @@ def _settles_the_report(
 
     Settled through the reconciliation rather than posted here, so the report
     goes out on the same evidence a later tick's retry would demand -- and over
-    the issue read AGAIN where it was bound. A transaction it holds or stands
-    down on is still owed, which is what the review hold reads; nothing here
-    decides the caller's route.
+    the issue read AGAIN where it was bound.
     """
     if not _delivery_state.carries_delivered_report(state):
         return
@@ -102,13 +89,11 @@ def _binds_the_delivery(
 ) -> Issue | None:
     """Bind the delivered report to the publication the receipt names.
 
-    The issue read afresh where the report is bound, None where it is not.
+    The issue read afresh where the binding is confirmed to land, else None.
     The checkout is resolved as the reviewer resolves it, recreated where it
-    is gone, and has to be standing on the receipt's commit: the report
-    describes the work the run left in that checkout, so a checkout anywhere
-    else makes it a report about some other commit. A reading nobody could
-    take holds for the next tick; a definite refusal parks, since no retry
-    here changes it.
+    is gone. A reading nobody could take holds for the next tick; a receipt
+    that names no commit here and a checkout off that commit park. What a
+    refused binding does is `report_binding.binds_the_delivery`'s.
     """
     commit = _receipt_commit(state)
     if not commit:
@@ -151,10 +136,8 @@ def _publication_reading(
 ) -> tuple | None:
     """The publication and the issue, both read again, or None where one would not.
 
-    One boundary for every read, because each is a request -- the description
-    is a lazy read of the object the lookup hands back, and a qualified
-    closing reference needs this repository named -- and a binding decided on
-    any of them half-read would be decided on what nobody saw.
+    One boundary for every read, because a binding decided on any of them
+    half-read would be decided on what nobody saw.
     """
     try:
         return _read_publication(gh, spec, issue, state, commit)
@@ -177,8 +160,7 @@ def _read_publication(
     """Take the whole reading, raising where one request fails.
 
     The binding is told whether the DESCRIPTION still closes this issue and
-    names the session, since a report verified on that very body would cost
-    the pull request both, and nothing here rewrites a description.
+    carries the attribution line (`report_binding.ReportPublication`).
     """
     pull_request = gh.get_pr(_late_publication_state._published_pull_request(state))
     return _report_binding.ReportPublication(

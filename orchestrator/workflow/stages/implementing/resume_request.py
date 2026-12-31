@@ -2,20 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one dev resume asks for, frozen before the run is built.
 
-Every stage that resumes a dev session hands the resume over as one
-`_DevResumeRequest`: the issue and the pinned state it runs over, the text the
-developer is handed, and the options that shape the run. They are named fields
-rather than a keyword blob, so a mistyped option fails where the request is
-built instead of quietly resuming without, say, the completion road its caller
-froze. The request also answers which stage every record the run emits is
-attributed to.
-
-It lives apart from the frozen handoff records because nothing here has to
-survive a boundary the spawn cannot see across. The split rationale a fresh
-spawn is re-grounded with is no field of it: the request reads it off the pinned
-state it carries, and the run is built with that reading
-(`execution._DevResumeContext`), so every caller's fresh spawn quotes the
-issue's own record and none can hand it another.
+Its options are named fields rather than a keyword blob, so a mistyped one
+fails where the request is built instead of quietly resuming without, say, the
+completion road its caller froze. The split rationale a fresh spawn is
+re-grounded with is no field of it: it is read off the pinned state the request
+carries, so no caller can hand a replacement session residual scope the record
+does not hold.
 """
 from __future__ import annotations
 
@@ -56,27 +48,17 @@ class _DevResumeRequest:
     # its transcript and carries only the context for a replacement session.
     delivery: _delivery_records.PromptDeliverySnapshot | None = None
     regrounding: _delivery_records.IssuePromptDelivery | None = None
-    # The launch the resume is, where it is owed exactly once -- a handed
-    # change request's developer: the lifetime run count it is owed at and
-    # what else it stands on, which the run circuit holds it to on the
-    # readings it charges and starts it from (`run_charge_state.OwedLaunch`).
-    # None for every other resume.
+    # The launch the resume is, where a handed change request's developer is
+    # owed exactly one; None for every other resume.
     owed: OwedLaunch | None = None
-    # The road a report-producing caller froze before the launch -- what its
-    # run is handed and where it runs -- so the coordinator captures an
-    # eligible return on it (`completion_roads`): an implementing road's, a
-    # reviewer's change request's (`validating/fix_road`, `fixing/roads`), a
-    # pull request's feedback round's (`fixing/roads`), a requirements-drift
-    # resume's (`drift_road`), a rewritten-head report
-    # refresh's (`validating/refresh_road`), or a late adjudication's
-    # developer revision's (`decomposition/late_revision_road`). None for
-    # every other resume, which captures nothing.
+    # The road a report-producing caller froze before the launch, on which the
+    # coordinator captures an eligible return. None captures nothing.
     completion: _roads.CompletionRoad | None = None
     # Current requirements to put ahead of the followup on an existing session.
     # A fresh session receives its issue context in the respawn preamble.
     resume_context: str = ""
     # The reviewer's change request the followup delivers, carried by every
-    # prompt the resume builds so each attempt is asked to score its items.
+    # prompt the resume builds so its road asks each attempt to score its items.
     findings: DeliveredFindings | None = None
 
     @property
@@ -98,14 +80,12 @@ class _DevResumeRequest:
     def resolved_stage(self) -> str:
         """Name the stage every record this run emits is attributed to.
 
-        An explicit override wins: the caller that passes one names the stage
-        the run belongs to -- the one it relabeled the issue to just before
-        resuming, or, recovering a launch a handed request owes, the one the
-        issue is on already -- so the attribution does not rest on which
+        An explicit override wins, so the attribution does not rest on which
         ``Issue`` object reached the resume: one a relabel did not go through
         reports the stage the run just left. Otherwise the label the issue
         carries names it -- by its bare tag, which is what the audit,
-        analytics, and trajectory records have always keyed on.
+        analytics, and trajectory records key on. An issue with no label is
+        attributed to `implementing`.
         """
         return (
             self.stage
@@ -115,11 +95,5 @@ class _DevResumeRequest:
 
     @property
     def split_rationale(self) -> str | None:
-        """The split rationale a fresh spawn is re-grounded with: the issue's own record's.
-
-        Read off `state` (`decomposition_prompts._handed_split_rationale`)
-        rather than taken from any caller, so no call can hand a replacement
-        session residual scope the record does not hold. None is a record
-        holding none.
-        """
+        """The split rationale a fresh spawn is re-grounded with, read off `state`; None where it is handed none."""
         return _decomposition_prompts._handed_split_rationale(self.state)

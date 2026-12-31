@@ -5,51 +5,12 @@
 `session`'s rotations retire a transcript for being long or quiet. They drop
 the pinned id and nothing remembers it, which is all a healthy conversation
 that grew too big needs. A conversation a run showed to have FAILED needs more:
-its backend can hand the same id back on a later spawn, and the counters the
-rotations read are zeroed by publication and by the rotations themselves, so a
-retirement held in those or in the pin alone is undone by the next commit that
-ships. It is recorded in a field nothing else writes
-(`state._DEV_SESSION_RETIREMENT`) instead:
-
-* `_retire_dev_session` records the id -- the pinned one, where it is handed
-  none -- marks a fresh conversation owed, and clears the pin the way every
-  rotation does (`_clear_dev_session_pins`), keeping the pinned `dev_agent`
-  command.
-  Retiring a conversation already recorded only unpins it where something
-  pinned it again, so the primitive is idempotent per conversation.
-* `_retired_session_reason` is asked first by the planned and resolved reads
-  on `session`: an id the record names, or any id pinned while recovery is
-  owed, is never resumed, whatever the counters say.
-* `_held_retirement` counts that pin as retired too, and every road that
-  clears it records it first (`_clear_dev_session_pins`), so a record nobody
-  can fully read -- which may name no id of its own -- still refuses the
-  conversation it was owed over once the pin is gone. The pin is read off the
-  comment itself (`session_read._pinned_session_id`), so a pin the session
-  read would not resolve is counted all the same.
-* `_pin_dev_session` is the write every fresh developer conversation is
-  pinned through (`session._persist_dev_session_after_run`, which the first
-  spawn on `spawn` calls as well as a resume). A missing id and a
-  retired one are refused with recovery left owed, so the next run is fresh
-  again; a distinct id is pinned with its own resume budget and ends the
-  recovery. The retired ids stay recorded after that, a late restart's
-  projection included (`decomposition/late_restart_state`): it drops the pin
-  through `_clear_dev_session_pins` and `dev_agent` with the cycle, and keeps
-  this record. The one continuation an incomplete AGY run earns (`developer_run`)
-  is refused a retired id the same way, before that pin is asked.
-* `_commit_dev_session_retirement` lands the same retirement on the pinned
-  comment through the guarded commit (`engine/pinned_commit.py`), over a fresh
-  reading and owning only the fields a retirement writes, with every id the
-  tick's own record names retired over that reading too. It survives a tick
-  whose own write is discarded, without carrying that tick's watermarks or the
-  park it was about to clear, and without dropping a conversation the tick
-  retired and never wrote; the tick takes back what it landed, so its own
-  write does not drop an id another road retired meanwhile.
-
-Nothing here decides THAT a conversation failed, and nothing touches the
-worktree, the branch, the retry gates, or the run ledger: the caller that
-classified the result names the conversation and the reason -- for an
-exhausted account quota, `quota_retirement`, through the guarded commit as
-every developer attempt returns.
+its backend can hand the same id back on a later spawn, publication zeroes the
+silent streak, and the rotations zero both counters they read, so a retirement
+held in those or in the pin alone can be undone. It is recorded in a field of
+its own (`state._DEV_SESSION_RETIREMENT`) instead. What it holds, how a damaged
+one reads, and what ends the recovery it owes are in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -84,9 +45,7 @@ _OWED_PIN = "pinned while a fresh conversation was owed"
 
 # Every field a retirement writes: its record, the pin it clears, the command
 # its commit carries where the fresh reading has none, and the per-session
-# counters it zeroes. The guarded commit owns exactly these, so everything else
-# on the comment -- a park, a watermark, the run ledger -- is the fresh
-# reading's.
+# counters it zeroes.
 _RETIREMENT_FIELDS = frozenset((
     _state._DEV_SESSION_RETIREMENT,
     _state._DEV_SESSION_ID,
@@ -99,13 +58,9 @@ _RETIREMENT_FIELDS = frozenset((
 def _retirement(state: PinnedState) -> tuple[list[str], str | None, bool]:
     """The ids retired on this issue oldest first, the last reason, and whether recovery is still owed.
 
-    Read fail-closed. Only an absent key retired nothing; a record not spelled
-    the way this module writes it -- `null`, not an object, `session_ids` not a
-    list of non-empty strings, a `reason` neither a string nor null, a
-    `recovery_pending` that is not a boolean -- is a retirement nobody can
-    fully read. Every id it still names stays retired, a lone string standing
-    in for the list included, and a fresh conversation is owed whatever its
-    flag says, until a write spells it readable again.
+    Read fail-closed: where the record cannot be fully read, every id its
+    `session_ids` still names stays retired, a lone string standing in for the
+    list included, and a fresh conversation is owed whatever its flag says.
     """
     if not state.carries(_state._DEV_SESSION_RETIREMENT):
         return [], None, False
@@ -157,18 +112,13 @@ def _retired_session_reason(state: PinnedState, session_id: str | None) -> str |
 def _clear_dev_session_pins(state: PinnedState) -> None:
     """Clear the pinned dev session id and both per-session counters.
 
-    Leaves the stored `dev_agent` spec untouched -- a retired session is a
-    transcript problem, not a backend-selection problem, so the fresh spawn
-    that follows must replay the exact same backend+args. Writing the parsed
-    backend back here would silently strip the configured CLI args from the
-    spec and switch a `codex -m gpt-5.5 -c '...'` issue back to bare `codex`
-    on the next resume.
+    Leaves the stored `dev_agent` spec untouched: the fresh spawn that follows
+    replays it whole.
 
     Clearing the pin leaves no record of the dropped session anywhere, so
     where a fresh conversation is owed the record names the pin first
     (`_held_retirement`), spelled readable as it goes. A pin dropped with
-    nothing owed is recorded nowhere: only the id `_retire_dev_session` is
-    handed joins the record then.
+    nothing owed is recorded nowhere.
     """
     retired, reason, pending = _held_retirement(state)
     if pending:
@@ -177,19 +127,14 @@ def _clear_dev_session_pins(state: PinnedState) -> None:
         })
     state.set(_state._DEV_SESSION_ID, None)
     state.set(_state._SILENT_PARK_COUNT, 0)
-    # The resume budget is per-session; clearing the session resets it so the
-    # fresh spawn that follows starts its own count from zero.
     state.set(_state._DEV_RESUME_COUNT, 0)
 
 
 def _retire_dev_session(state: PinnedState, session_id: str | None, reason: str) -> None:
     """Record `session_id` as retired for good, owe a fresh conversation, and clear the pins.
 
-    `session_id` is the conversation the failed run ran as, or None where the
-    run named none; either way the next run must open a new one. Handed none,
-    the retirement names the conversation the pin holds in its place: the
-    failure is no other conversation's it could name, and a pin cleared
-    unnamed could be handed back by the fresh run and pinned as the recovery.
+    None is a failed run that named no conversation, and retires the one the
+    pin holds in its place, which cleared unnamed could be pinned again.
     A conversation the record already names is not retired a second time: a
     recovery that has since pinned a distinct conversation keeps it, and only
     a pin naming the retired id again is cleared. The pin is cleared before
@@ -214,15 +159,11 @@ def _pin_dev_session(state: PinnedState, session_id: str | None) -> bool:
     """Pin the conversation a fresh spawn returned, with its own resume budget; whether it was pinned.
 
     A spawn that returned no id, or handed a retired id back, pins nothing and
-    leaves any recovery owed, so the next run is a fresh conversation again
-    rather than a resume of the one that failed. A distinct id ends the
-    recovery; the ids already retired stay recorded, so none is pinned later --
-    the pin the recovery was owed over among them (`_held_retirement`),
-    which the distinct id is pinned in place of, so no id the record names is
-    left pinned beside it. A refused id that is still pinned -- an unparked
+    leaves any recovery owed. A distinct id ends the recovery; the ids already
+    retired stay recorded, the pin the recovery was owed over among them
+    (`_held_retirement`). A refused id that is still pinned -- an unparked
     tick's first spawn runs fresh beside whatever the comment pinned -- is
-    unpinned, as a retirement of a conversation already recorded unpins it,
-    so the record names it.
+    unpinned.
     """
     retired, reason, pending = _held_retirement(state)
     if not session_id or session_id in retired:
@@ -257,28 +198,18 @@ def _commit_dev_session_retirement(
     a refused disposition -- and whose state carries moves that are not the
     retirement's to publish: a watermark staged over consumed replies, a park
     it was about to clear. The retirement is staged over a fresh reading and
-    committed owning only `_RETIREMENT_FIELDS`, so every other field stays as
-    that reading carries it. The command the tick pinned before its run rides
-    along where the comment has none yet, since the conversation being retired
-    ran under it and the recovery has to run under it too. Every conversation
-    `state` records as retired is retired over that reading first, in the
-    order `state` records it: the tick may have retired one on its state alone
-    and never written it, and a commit staged over the comment's record alone
-    would land without it, hand that record back to `state` in place of the
-    tick's own, and leave the conversation free to be pinned again. A
-    retirement handed no conversation names the one that reading pins as
-    well, before anything there is cleared: the comment may pin one the tick
-    never read, and cleared unnamed it could be pinned again.
+    committed owning only `_RETIREMENT_FIELDS`. The command the tick pinned
+    before its run rides along where the comment has none yet, since the
+    conversation being retired ran under it and the recovery has to run under
+    it too. Every conversation `state` records as retired is retired over that
+    reading too: the tick may have retired one on its state alone and never
+    written it. A retirement handed no conversation names the one that reading
+    pins as well, since the comment may pin one the tick never read.
 
-    `state` carries the retirement whatever the commit answers, so a write the
-    tick does make carries it as well. A commit that lands puts every field it
-    owns on `state` as the comment now spells it, leaving the rest of what the
-    tick staged alone: the comment's record can name a conversation another
-    road retired since the tick read it, which the tick's own write would
-    otherwise drop and leave free to be pinned again. A refusal writes nothing
-    -- a comment that will not read, was never pinned, or moved an owned field
-    meanwhile -- and is answered for the caller to weigh, as is an edit nobody
-    confirmed.
+    `state` carries the retirement whatever the commit answers. A commit that lands puts every field it owns on
+    `state` as the comment now spells it, leaving the rest of what the tick staged alone: the comment's record
+    can name a conversation another road retired since the tick read it. Any other outcome is answered for the
+    caller to weigh; an edit nobody confirmed may have landed.
     """
     _retire_dev_session(state, session_id, reason)
     fresh = _pinned_commit.reread(gh, issue, _commit_models.PinnedCommit.capture(state))

@@ -2,18 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Committed work no recorded report describes, held before it is published.
 
-Every recovery here republishes an EARLIER run's commits -- the restart shortcut
-and each road answering a size-gate record -- with an `invoked=False` result
-that records no report. So what describes the work is a debt still owed, or a
-settled pair about THIS commit, branch and pull request, re-read where it
-settled with the requirements before it vouches for anything; or the commit is
-one a run that never COMPLETED left, owing none by design. Anything else is the
-lost-write window the recording exists to close, held under
-`report_undeliverable` before anything is measured, pushed or opened.
+A recovery takes up commits already on the branch, whoever left them, under an `invoked=False` result that records no
+report. So what describes the work is a debt still owed, or a settled pair about THIS commit, branch and pull request,
+re-read where it settled with the requirements before it vouches for anything; or the commit is the head taken as what
+a run that never COMPLETED left, owing none by design. Anything else is held as a report that was lost.
 
-That waiver has one exception, held the same way: where a report an earlier
-run recorded is still waiting to go out, the commit an unfinished run left on
-top of it is one that report does not describe.
+Each hold is described in `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -46,12 +40,10 @@ from orchestrator.workflow.stages.implementing import (
 
 log = logging.getLogger("orchestrator.workflow")
 
-# The pinned reasons a failed run's floor is read under: the two parks that
-# keep one, and no reason at all.
+# The pinned reasons a failed run's floor is read under. A timeout park keeps one too, and is not among them.
 _FLOOR_PARK_REASONS = (_state._PARK_EXECUTION_FAILED, _state._AGENT_SILENT, None)
 
-# Why a recovered publication is held: commits no recorded report describes,
-# which is the window the recording exists to close.
+# Why a recovered publication is held: commits no recorded report describes.
 _UNRECOVERED_PARK = (
     "{mentions} this issue's branch carries committed work an earlier tick's "
     "developer finished, and no completion report of that run is recorded -- "
@@ -78,7 +70,7 @@ def _recovery_result(state: PinnedState, message: str) -> AgentResult:
     """The result a recovery hands the publication seam in place of a run's.
 
     `invoked=False`: nothing produced it, so it records no report. The session
-    travels so a pull request it opens still names the developer.
+    travels for the event a park over this work reports.
     """
     return AgentResult(
         session_id=_session_read._read_dev_session(state).session_id,
@@ -99,22 +91,15 @@ def _waives_an_incomplete_run(
     *,
     stranded: bool = False,
 ) -> None:
-    """Remember the commit a run that never completed left, owing no report.
+    """Remember the head taken as what a run that never completed left, owing no report.
 
-    For a process that ran and did not finish, and for the commit a timeout
-    stranded that the quiet recovery hands on under a sentence of its own. The
-    commit is the head the size gate goes on to measure; an unread head waives
-    nothing. Written before the gate, since a recovery after a process that
-    died in it reads the waiver off the pinned comment, and one only held in
-    memory would park that commit as a report somebody lost.
+    For a process that ran and did not finish, and, `stranded`, for the head found under a timeout park, whoever moved
+    it. An unread head waives nothing, and drops the waiver an earlier run left. Written before the gate, since a
+    recovery after a process that died in it reads the waiver off the pinned comment, and one only held in memory
+    would park that commit as a report somebody lost.
 
-    A run that DID complete retires it instead, in memory: the report the
-    seam records next describes the branch it leaves, commits an earlier
-    unfinished run made included, so `_holds_an_unfinished_run` has nothing to
-    hold -- and the write that records that report, or parks the run for the
-    one it lacks, carries the retirement with it. Written apart, a process
-    dying between the two would leave the new report beside a waiver it
-    retired, and a recovery would hold the report as an older run's.
+    A run that DID complete retires it instead, staged in memory for the write that records its report, or parks the
+    run for the one it lacks (`docs/state-machine.md#pinned-state`, "Incomplete run").
     """
     if not (stranded or work.agent_result.invoked):
         return
@@ -135,19 +120,13 @@ def _holds_an_unfinished_run(
     state: PinnedState,
     work: _models._AgentWork,
 ) -> bool:
-    """Hold the commit an unfinished run left over an earlier run's report.
+    """Hold the head waived as an unfinished run's over an earlier run's report.
 
     True where it held. A report still waiting to go out -- a delivery, or the
     transaction it became -- describes the branch as the run that WROTE it left
-    it, and the waiver names a commit a later run added and never reported:
-    most sharply a session a report park resumed that committed and timed out.
+    it, and the waiver names the head taken as a later run's, unreported.
     Pushed, the delivery would be bound to a commit it never described, or the
-    transaction stranded on a pull request no longer standing on its commit --
-    either one retried on every tick with no developer run and no park.
-
-    So it parks before anything is measured or pushed, the record kept: a
-    reply resumes the session, and the completed run that answers it retires
-    the waiver with a report of the branch as it stands.
+    transaction stranded on a pull request no longer standing on its commit.
     """
     waived = state.get(_state._INCOMPLETE_RUN_SHA)
     if not waived or not (
@@ -178,15 +157,15 @@ def _holds_unreported_work(
     state: PinnedState,
     source_sha: str,
 ) -> bool:
-    """Hold recovered work no standing report describes; True where it held.
+    """Hold recovered work no debt, waiver, or settled report that still stands accounts for; True where it held.
 
-    `source_sha` is the commit the recovery republishes: the head the restart
+    `source_sha` is the commit the recovery would publish: the head the restart
     shortcut found, or the candidate a gate record named.
     """
     if _report_delivery.owes_a_report(state):
         return False
-    # Compared, never parsed: the commit a recovery proved is the one thing a
-    # value here can match, so a hand edit or a truncation waives nothing.
+    # Compared, never parsed: anything but the very commit a recovery proved,
+    # a truncation of it included, waives nothing.
     if source_sha and state.get(_state._INCOMPLETE_RUN_SHA) == source_sha:
         return False
     settled = _report_locations.settled_publication(
@@ -211,18 +190,11 @@ def _attributable_failed_run_commit(
     head: str,
     inherited_floor: str,
 ) -> bool:
-    """True when an intentional retry returned a report over a commit from a failed run.
+    """True when this run returned a READY report over a commit taken as an earlier failed run's.
 
-    When a run commits work and then parks without publishing it, the commit
-    is attributable to that run rather than an inherited floor. Its park is
-    `agent_execution_failed`, taken past unfinished tool steps, or
-    `agent_silent` where an account quota stopped it -- beside such steps or
-    over a commit it left with the tree unclean -- and either keeps the run's
-    floor (`pre_implement_sha`). Its intentional `/orchestrator continue` retry may
-    return a valid `REPORT: READY` with no HEAD change
-    (`head == prepared.before_sha`). In that recovery sequence, the clean
-    ahead-of-base commit attributable to the failed run is published through
-    the normal report, size, push, and PR gates.
+    Who made it is not asked: it has to be neither the floor that run's park kept
+    (`pre_implement_sha`), read only under one of `_FLOOR_PARK_REASONS`, nor the
+    tip the branch inherited.
     """
     if state.get(_pinned_keys.PARK_REASON) not in _FLOOR_PARK_REASONS:
         return False

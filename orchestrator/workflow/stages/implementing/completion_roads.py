@@ -2,52 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a report-producing implementing road freezes before its launch, and the capture an attempt on it earns.
 
-Three implementing roads end on a developer report: the first implementation
-(`spawn`), a human reply resuming it (`drift_preflight`), and an operator's
-`/orchestrator continue` retrying it (`continue_command`). Each freezes its
-road before the launch (`CompletionRoad`) -- the route, the label its report
-is recorded under, the requirements the run is handed, the input its prompt
-delivers, and the checkout it runs in -- because none of that can be told
+A road is frozen before the launch (`CompletionRoad`) -- the route, the label
+its report is recorded under, the requirements the run is handed, the input its
+prompt delivers, and the checkout it runs in -- because none of that can be told
 afterwards from what the run left: the thread may have moved on, and the
-checkout is the run's own output. Every attempt on these three is handed its
-prompt ending on the task snapshot request (`asked`), and no other road's is;
-on any road, a prompt delivering a change request ends on the score request.
-
-The shared coordinator (`developer_run`) asks the road about every actual
-attempt as it returns, behind the attempt's own accounting, quota retirement,
-and live-pause reading (`captures`): an attempt the outcome owner and the
-road's contract take is captured whole, as the issue's pending
-`developer_completion`, before anything can discard it -- a live hold, a
-lost write, a restart. That includes an ordinary unpaused return: the
-disposition behind it hands the capture on to the report delivery
-(`captured_report`), so the one copy of the report has one owner at a time.
-A failed poisoned-session attempt or an incomplete Antigravity exit earns
-none, and its accounting stands alone; an eligible continuation is captured
-on the road it continues, with its own prompt and the command that ran it.
-The capture moves nothing else, so a held return still writes nothing a
-pause withholds, and a capture sent and never confirmed -- or answered over
-a comment that moved -- holds the tick as a pause does, since the report
-could otherwise be recorded twice.
-
-What each road delivered is frozen as its settlement would apply it. The
-first implementation quotes the whole thread, bounded, and records the
-stretch it quoted (`thread_delivery`); where it answers an edit no session
-saw, the settlement of that edit rides with it. A reply resume settles the
-reply batch it was handed, and a retry consumes the bare commands it
-answered -- and, handing no requirements, answers the baseline the issue
-records, so an edit beside the command is never the report's revision
-unseen. A documentation pass, a conflict resolution, and every other
-resume freeze no road, so the coordinator captures nothing for them merely
-because they run through it -- save the two a reviewer's change request
-hands its developer through, the fixing stage's resume answering a pull
-request's human feedback, every requirements-drift resume and the replies
-that remain its continuation, the validating stage's resume asking for
-the fresh report a head this orchestrator rewrote is owed, and the developer
-revision a human's guidance buys under a late adjudication, whose callers
-freeze a road of this same shape (`validating/fix_road`, `fixing/roads`,
-`drift_road`, `validating/refresh_road`, `decomposition/late_revision_road`) --
-the refresh asking more of a return's checkout than a report
-(`CompletionRoad.source`).
+checkout is the run's own output. The first implementation, a human reply's
+resume, and an operator's `/orchestrator continue` retry are built here; a
+caller on another road freezes one of the same shape. What each delivers is in
+`docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -120,11 +82,9 @@ class CompletionRoad:
     def asked(self, prompt: _inputs.DeveloperPrompt) -> _inputs.DeveloperPrompt:
         """`prompt` as this road hands it to an attempt, ending on the analytics requests it earns.
 
-        An implementing road's ends on the task snapshot request, and one
-        delivering a change request (`DeveloperPrompt.findings`) on the score
-        request. Asked of every attempt before it launches, a fresh retry and
-        an Antigravity command recovery included, so an attempt is captured
-        with the prompt it ran on.
+        One on a road in `_ASKING` carries the task snapshot request, and one
+        delivering a change request (`DeveloperPrompt.findings`) ends on the
+        score request.
         """
         text = prompt.text
         if self.handoff.route in _ASKING:
@@ -138,17 +98,13 @@ class CompletionRoad:
     ) -> bool:
         """Capture `attempt`'s return where it earns one; whether the tick is held for that capture.
 
-        Asked after the attempt's accounting and live-pause reading, so the
-        hold that reading decided stands whatever a later fetch sees. An
-        attempt that earns no capture is left to its accounting and costs no
-        read; one that does is captured at the head its road reads it as
-        having left (`source`), beside the conversation the tick still pins as
-        it returns -- what the launch itself left of the pin, which a recovery
-        repeats. Held where the capture left the state withheld -- sent and
-        never confirmed, or answered over a comment that moved -- and never
-        otherwise: a capture refused for its report or for room records
-        nothing, so the disposition's own recording answers that report as it
-        always has.
+        Asked once the attempt's own hold is decided, held or not (`developer_run`), so that decision stands
+        whatever a later fetch sees. An attempt whose outcome earns none costs no read; one that earns it is
+        captured at the head its road reads it as having left (`source`), beside the conversation the tick still
+        pins as it returns -- what the launch itself left of the pin, which a recovery repeats. Held where the
+        capture left the state withheld -- sent and never confirmed, or answered over a comment that moved. A
+        capture refused for its report or for room records and holds nothing, so the disposition's own recording
+        answers that report.
         """
         handoff = self.handoff
         eligible = _routes.eligible_outcome(
@@ -179,13 +135,12 @@ class CompletionRoad:
         return state.withheld
 
     def source(self, agent_result: AgentResult) -> str | None:
-        """The head `agent_result`'s report is about, read off the checkout as it returns; None where none qualifies.
+        """The head `agent_result`'s report is about, read as it returns: "" unread, None where none qualifies.
 
         Every road here takes the head the run left, whatever it is, and
         leaves what that head means to its own disposition. A road whose
         contract asks more of the checkout a run returns over answers None
-        where that was not met, so the return earns no capture
-        (`validating/refresh_road`).
+        where that was not met (`validating/refresh_road`).
         """
         return _probes._head_sha(self.checkout.worktree)
 
@@ -198,9 +153,8 @@ def implementation_road(
     """The first implementation's road, frozen over the thread `delivered` is the prompt's record of.
 
     Its delivered input is the stretch that prompt quoted, and -- where the
-    requirements it was handed are not the baseline the issue records, an
-    edit no session saw that this spawn answers -- the settlement of that
-    edit (`drift._settle_edit_on_the_spawn`).
+    requirements it was handed are not the baseline the issue records -- the
+    settlement of that edit (`drift._settle_edit_on_the_spawn`).
     """
     revision = delivered.requirements_revision or ""
     owed = revision != state.get(_pinned_keys.USER_CONTENT_HASH)
@@ -226,13 +180,8 @@ def reply_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> Comp
 def retry_road(batch: _resume_batch._ReplyBatch, checkout: RoadCheckout) -> CompletionRoad:
     """An operator's `/orchestrator continue` retry, frozen over its batch: it consumes the commands it answered.
 
-    A retry hands the developer no requirements: a resumed conversation reads
-    its own transcript, and the baseline the issue records is what that
-    conversation was last handed -- the very revision the run's report is
-    stamped with where no capture holds it. So that baseline is the road's
-    requirements, and an edit beside the command stays owed to the drift
-    road rather than becoming the report's revision unseen; a held return
-    beside such an edit is past what the issue now asks for when recovered.
+    The retry prompt names no requirements, so the baseline the issue records is
+    the road's, a fresh conversation the retry rotates into included.
     """
     consumed = max(seen.id for seen in batch.comments)
     baseline = batch.state.get(_pinned_keys.USER_CONTENT_HASH)

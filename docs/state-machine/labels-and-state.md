@@ -68,7 +68,8 @@ Three non-workflow **control labels** modify behavior without occupying the work
   resume alike) all consult it. The hold the run's return first read is the one honored, whatever a later fetch sees.
   If the fresh label fetch fails, the guard allows processing to continue. A `paused`
   applied mid-run stops before a PR opens, the label flips, a HITL park or ACK comment posts, a docs push lands, child
-  issues are created, watermarks advance, or pinned state advances past the run's own accounting -- which the tracked
+  issues are created, watermarks advance, or pinned state advances past the writes
+  [C-10](../contracts.md#c-10-pauses-and-parks) permits, among them the run's own accounting -- which the tracked
   spawn landed as the run returned, before the pause is asked, and which buys the run no replay -- so a dev stage's
   committed
   work stays on the branch and republishes through the normal recovered-worktree / stranded-fix path once the label is
@@ -1324,7 +1325,8 @@ stands on and the run ledger as that reading spells them, and settles a round a 
 the park's flags. A change request's developer run retires it only in a guarded commit decided on it, `pr_number`,
 `agent_run_owed_started`, `pending_fix_reviewer_comment_id`, and the park's flags: the commit recording its report, the
 park the round takes, or the hand-back behind the relabel. Any of them refused writes nothing over the other road's
-write and nothing behind it -- no feedback post, relabel, notice, or launch -- and withholds the tick's state; one that
+write and nothing behind it -- no feedback post, relabel, notice, or launch -- and withholds the tick's state where
+`ReportCommit.withholds` says so; one that
 landed and was never confirmed is finished by the next tick from what the comment carries -- a handoff found handed
 and resumed, a
 post found by its words and receipt (`feedback_posts.finds`), a drop, retirement, park,
@@ -1358,7 +1360,8 @@ carry's settlement or for the invalidation the settlement leaves room for, the c
 unpublishable, nor left unrecorded with the handoff behind it, but invalidated in its place, in a commit of its own
 carrying no transaction. A record another road moved after that reading, an owned field it moved, a comment
 that will not read or parse or was replaced, or a candidate past `MAX_PINNED_BODY` refuses the write with nothing
-written and the tick's state withheld: no park is reported, no handoff ended, and no label moved, and where a record
+written, the tick's state withheld where `ReportCommit.withholds` says so: no park is reported, no handoff ended, and
+no label moved, and where a record
 the tail holds moved, only what it posted is recorded on the ledger -- and the verdict it holds retired, where that
 record is one the approval was proved over -- as where that reading itself caught the move. A write sent and never
 confirmed acts on nothing either: the handoff it may have landed names the commit the relabel is owed over -- for
@@ -1616,11 +1619,13 @@ The keys that matter for the state machine fall into a few groups:
   finishes a round writes the pair too, in the gate's own write beside the publication receipt, so a round whose
   tail a crash cut short is finished from it on the next tick — and for `base_rebased_clean`, `agent_resolved`, and
   `recovered_push` that tail records the rewritten head's `developer_report_rewrite_debt` from the receipt beside it.
-  `conflict_preamble_sha` is the counterpart for a recovered push that lands still behind base, which finishes no
-  round and so writes no pair: the head it publishes, written in the same gate write (and in a hold's, ahead of the
+  `conflict_preamble_sha` is the counterpart for a recovered push that lands read as still behind base, which finishes
+  no round and so writes no pair: the head it publishes, written in the same gate write (and in a hold's, ahead of the
   relabel) so the report debt it owes is not lost to a crash before the debt's own write or to an adjudication that
-  publishes it later. The resumed tick reads it before anything else; once the publication receipt names that head
-  it is written `null`, and the debt is recorded where the pull request was just fetched standing on it. Any debt
+  publishes it later. The resumed tick reads it once the branch is fetched and compared and no handoff still owes
+  its label, ahead of every resume and rebase; once the publication receipt names that head, the debt it proves
+  is recorded where the pull request was just fetched standing on it, and the field is written `null` unless
+  that debt had no room. Any debt
   this stage records drops it too. `conflict_handed_sha` is the head a counted round hands to `workflow:validating`,
   written in the same write as the count, ahead of the relabel, and written `null` by the write behind it; a tick
   that finds it on `workflow:resolving_conflict` with the branch in sync and standing on that head makes the move
@@ -1638,7 +1643,7 @@ The keys that matter for the state machine fall into a few groups:
   commit it names. It is no rewrite evidence and the gate is handed nothing from it. It is also what the report saved
   beside it is about: while that report is recorded and unbound, the recovered push publishes no other head and the
   binding ahead of a rebase takes no other publication, parking `report_undeliverable` with the record left as it
-  stands. A run that commits nothing and reports writes the head the pull request carries as both ends of it, in the
+  stands. A run that reports with the checkout on the head it would replace writes that head as both ends of it, in the
   guarded commit that saves that report (or the park held in its place, which marks the work undescribed), over any
   earlier candidate: that report is not tied to a candidate it is not about, and it is still the report of one
   commit, so a checkout that gains a commit after a crash cut its binding short parks the same way rather than
@@ -1691,8 +1696,8 @@ The keys that matter for the state machine fall into a few groups:
   the baseline as it stood, and the fresh decomposition it buys, quoting that same read, settles the read's whole
   fingerprint only where it read it, and so does the fresh decomposition a `retry_cap` continuation buys, which
   is handed its tick's frozen read too. An edit a tick that froze nothing meets is still recorded at its reset. On a
-  parked tick the drift check compares it with the frozen comments at or below the park's watermark, so replies to
-  the park are delivered by the batch rather than read as an edit. An untrusted reply is in neither the fingerprint
+  parked tick the drift check compares it with the frozen comments at or below the park's watermark too, and where they
+  match, replies are delivered by the batch, not read as an edit. An untrusted reply is in neither the fingerprint
   nor the batch, so it moves neither. Every drift resume records it the same way: the settlement of the prompt that
   answered the edit writes it, to the fingerprint of the read that prompt was built from, so a
   comment written while the agent was out is still an edit. That fingerprint is also the revision
@@ -1887,8 +1892,8 @@ The keys that matter for the state machine fall into a few groups:
   roads on the recording side park the issue under `report_undeliverable`: a report this workflow cannot write down
   at all, a completed run that handed over no usable report to write, a recovery that republishes committed
   work no recorded report describes, a round reporting with NO commit over a head nothing could prove the pull
-  request to be standing on, and — on `workflow:fixing` — a round that committed and did not FINISH, a reply that
-  reached for the report contract and missed, a round that committed over a report an earlier tick recorded, and
+  request to be standing on, and — on `workflow:fixing`, where no quota stopped the run — a committed round the report
+  recorder finds did not FINISH, a reply that missed the contract, a round committed with no report over a debt, and
   the wait a report no road left on the issue can move earns. The recovery beside them
   (`workflow/stages/fixing/report_recovery.py`) adds two of its own, and one of them is the
   only road here that does NOT leave its record where it found it: a record nobody can read parks untouched, for
@@ -1961,9 +1966,9 @@ The keys that matter for the state machine fall into a few groups:
   answered a tick late one round short of the same edit answered at once. A resume that answered the edit with
   nothing at all earns it too, since what the hand-back is for is the publication that reply will bring. Every road
   that lands that publication reads it: the resume answering the park, and the silent retry that finishes a push the
-  park was delaying. Additive, a bare `true` while it stands, and retired by whatever ends the publication it is
-  about. The settlement that ends the debt is one. The drift outcome that answers the edit is another, but only
-  once that publication has actually happened: an `ACK:` leaving a commit withheld for the report it owes publishes
+  park was delaying. Additive, and a bare `true` while it stands. The settlement that ends the debt retires it. The
+  drift outcome that leaves no park standing does too, ahead of the settlement of a report it recorded, unless the
+  issue still owes a report no record describes: an `ACK:` leaving a commit withheld for the report it owes publishes
   nothing, and dropping the record there would charge the reply that finally publishes a round the edit had already
   bought back. A transient retry that clears its park is the third, and it drops the record with the park: that
   retry either pushed the publication or read the branch and found none, so nothing is left for the budget to pay
@@ -2083,9 +2088,10 @@ The keys that matter for the state machine fall into a few groups:
   the `agent_runs_used` / `agent_run_reservation` / `agent_run_fingerprint` charge its launch takes,
   `last_review_session_id`, `last_review_at` and `review_returned_subject` on its return, and `review_approved_subject`
   when it approves — so the
-  measurement replays that whole round through the validating stage's own writers, each at its widest
-  (`stages/validating/review_records.py`), and a report is never accepted into a comment its own reviewer could not
-  then write to. The usage accounting is no part of the round's writes and is left out: running totals every agent
+  measurement replays that whole round through the validating stage's own writers, each at its widest save the
+  configured reviewer spec and a session id, reserved at a canonical UUID's width
+  (`stages/validating/review_records.py`), and a report is not accepted into a comment with no room for a round within
+  those widths. The usage accounting is no part of the round's writes and is left out: running totals every agent
   run adds to, already on the comment from the developer run whose report it is wherever that run's usage parsed.
 
   **The same measurement is taken again at publication**, against the comment as it stands then, and that is not
@@ -2382,11 +2388,11 @@ The keys that matter for the state machine fall into a few groups:
   the approval's original `late_approved_lease`, with the round's `late_spends` beside it; for a push an adjudication
   accepted, the settlement's retry writes it against the head the verdict was measured over. A proved debt the comment
   has no room for holds the round instead of handing it on: it parks `unrecorded_report_debt`, a reason no reply
-  answers, and every later tick tries the write again before anything else. A
-  recovered push that lands still behind base records its debt at once, and names its head as
+  answers, and a later tick that finds the branch where the push left it tries the write again, ahead of every resume
+  and rebase. A recovered push that lands read as still behind base records its debt at once, and names its head as
   `conflict_preamble_sha` in the gate's write so a tick after a crash, or after an adjudication publishes it, records
   the debt from that. A no-op rebase, a failed push, and a body edit's commit record none, and a push the size gate
-  held records its debt only once the tick behind its adjudication's publication reads one of those two back.
+  routed to the adjudication records its debt only once the tick behind that publication reads one of those two back.
 
   The per-tick base refresh records the claim where its finish of a landed clean auto rebase lands the write
   that carries it, before it clears its attempt or routes to `workflow:validating`, and so does its crash recovery on
@@ -2545,7 +2551,7 @@ The keys that matter for the state machine fall into a few groups:
   report: the handoff is withheld, and a resumed run that brings a report back publishes the commits already on the
   branch rather than parking as a question. The binding in `report_binding.py` and the description verdict in
   `stages/implementing/pr_description.py` take the same park after a push, for a report that cannot be bound and a
-  description that does not close the issue and name the session — which no owner rewrites, so the notice quotes the
+  description that does not close the issue and carry the attribution line — no owner rewrites it, so the notice quotes
   two lines for a human to put there — and `stages/implementing/report_handoff.py` takes it for a debt no retry can
   pay and a settled report that no longer stands, though never behind a binding or settlement that did not land, or a
   post that left the report owed while another road wrote the comment, whose withheld state could record no park. It
@@ -2571,9 +2577,9 @@ The keys that matter for the state machine fall into a few groups:
   classifier, since a content-free `/orchestrator continue` on it means "take the reading again" rather than the
   guidance a park needing a real answer would be refused for. While it stands, a fresh batch of nothing but bare
   continues is that road's alone (`late_measurement_reply._reserved_for_the_measurement_park`), and both roads
-  behind it hand the whole tick back rather than spending one: each reads the thread again after the road above
+  behind it hand the whole tick back rather than spending one: the one batch they share is read after the road above
   it returned, so a
-  command landing in either window is in its batch and in nobody else's — refused and consumed past its own refusal
+  command landing between the two reads is in that batch and in nobody else's — refused and consumed past its refusal
   by the classifier, or fed to a developer as guidance by the resume. Deferred entire, the next poll reads the same
   batch and re-measures the pair on it. The reservation is asked of the replies a resume would deliver
   (`implementing/parked_replies.py`), since that is the read the retry itself takes: asked of any other batch, a tick
@@ -2663,8 +2669,8 @@ The keys that matter for the state machine fall into a few groups:
   a word.
 
   A publication still OWED is answered through that same reading, and it is the one thing here nobody says anything
-  about. `late_approved_sha` names a commit this stage decided to push and has not pushed, and the handoff that
-  pushes it is what drops it — so an approval still standing is a publication that did not land. What the park says
+  about. `late_approved_sha` names a commit this stage decided to push and has not handed on, and the handoff behind the
+  push is what drops it — so an approval still standing is a publication still to finish. What the park says
   decides nothing about that: a candidate the ceiling now lets through has this park and its receipt taken off in
   the settlement's own write, and a push failing after it puts the park back with neither the receipt nor a command
   nor a reading to bring the next poll into the gate. Read off the thread alone, that decided commit sits
@@ -3180,8 +3186,8 @@ The keys that matter for the state machine fall into a few groups:
   would reach the reviewer with no report of it anywhere. Nothing else on the comment says which road a park came
   off, so the claim goes down beside the park through the shared drift disposition and comes off with it — cleared
   by the road that clears the park, and by any outcome that answers the edit, together with the
-  `developer_report_owed_round_reset` a hand-back recorded, where the publication that record is about has by then
-  happened. It is read
+  `developer_report_owed_round_reset` a hand-back recorded, unless committed work is still owed a report no record
+  describes. It is read
   before the resume that continues the road, since that resume clears the park it was written beside. The
   disposition writes it only for a caller that named what its resume was handed, which is the caller that reads it
   back — both review stages do, and `in_review` reads it for the budget its hand-back owes.
@@ -3329,8 +3335,8 @@ The keys that matter for the state machine fall into a few groups:
   claim -- the key absent or written `null` -- rests on no evidence and does not stand on any road that holds it to
   this record: the documenting stage and `in_review` hand the issue back (`in_review/state.approval_claims_evidence`),
   and the squash tail, the settled handoff, and the merge gate move nothing on it, a carry beside it invalidated by the
-  settled handoff's retry. Nor does any approval over
-  a carry whose review subject no longer stands, or that no claim names (`squash_evidence.carry_unanswered`): the
+  settled handoff's retry. Nor does any approval over a carry whose review subject no longer stands, or that it does not
+  rest on (`squash_evidence.carry_unanswered`): the
   documenting stage and `in_review` hand the issue back, and `validating` invalidates the carry on arrival, ahead of
   any round, in a guarded commit of its own staged on the pinned comment read afresh -- held to the bound evidence
   records, the report debt the carry's review subject stands only without (`developer_report_owed` and an undeliverable
@@ -3338,7 +3344,8 @@ The keys that matter for the state machine fall into a few groups:
   the
   approval, and the settled squash handoff, so a claim, an approval, a review subject, or a debt another road moved
   meanwhile, before that reading or under the commit, holds the tick with nothing written, and every other field is kept
-  as written. Whichever road invalidates or abandons evidence an approval rests
+  as written. A comment with no room to retire it keeps the evidence, loses that approval all the same, and lets the
+  tick carry on. Whichever road invalidates or abandons evidence an approval rests
   on retires the approval it was recorded for in the same write -- only that one, spelled exactly as the evidence
   recorded it: an approval another road recorded in its place, of another subject or spelled otherwise, stands -- even
   where the comment has no room for the evidence's own history entry --
@@ -3990,8 +3997,8 @@ The keys that matter for the state machine fall into a few groups:
   correlation places the mark and the next fixing tick retires it unspent; bound by the fixing stage after a relabel
   that never landed, the mark is what hands that round back. Before it is acted on it is CORRELATED against the
   handoff beside it (`workflow/stages/fixing/round_marks.py`) and refused on an outstanding report, a handoff this
-  build cannot read, one settled under any label but `workflow:fixing`, or either route anchor standing — which says
-  a newer round opened after the mark went up. Two owners read it, `reporting.py` for the hand-back every
+  build cannot read, one settled under any label but `workflow:fixing`, or either route anchor standing — which may be a
+  newer round's. Two owners read it, `reporting.py` for the hand-back every
   settlement-driven publication takes and `report_recovery.py` for the round that settled while nobody was looking,
   and both CONSUME it: a mark this stage may not act on comes down unspent, because it is the mark of a round that
   is over either way and only the relabel is withheld. `fixing_round_handed_back` beside it is the receipt of the
@@ -4036,7 +4043,7 @@ The keys that matter for the state machine fall into a few groups:
   of base as a previous dev run whose publication was interrupted (`_has_new_commits`) — and the branch a discussion
   was held on may legitimately be ahead of base already. Without the handover the first implementing tick would skip
   the implementer and republish the inherited commits as the work the discussion just agreed to. It is the anchor
-  except where the same handoff moved the branch onto a plan PR's live head, in which case it is that head: what this
+  except where the same handoff moved the branch, and then the plan PR's live head or a merged plan's base: what this
   key has to name is where the branch REALLY sits, not which commit the record started from.
   `spawn._recovered_work_present` spends it: while HEAD still sits on that SHA the commits are inherited and the dev
   runs, and once the dev commits, HEAD moves off it and the key is dropped. That is a comparison, so it is spent only
@@ -4049,22 +4056,24 @@ The keys that matter for the state machine fall into a few groups:
   Standing beside `discussion_plan_sha`, it is also the record that says a handoff was ACCEPTED and nothing here has
   published since, which is a state a crash can leave an issue in for polls at a time: the write lands before the
   developer runs and an interruption drops everything staged after it. While it stands,
-  `plan_handoff._reconcile_open_plan_handoff` takes the guard's own reading again on every tick — the same plan
-  PR read, the same re-anchor onto what it carries, the same two records written — because the humans still have the
-  design on an open pull request and can move its head. Left unwatched, an amendment made in that window reads as this
+  `plan_handoff._reconcile_open_plan_handoff` reads the plan PR again on every tick that reaches it with the marker
+  below standing or, with none, the branch tip on the baseline, because the humans still have the design on
+  an open pull request and can move its head. A PR on another head, or one that merged, re-anchors the branch and
+  writes the same two records again; one unmerged on the recorded commit moves
+  nothing, and writes only to retire the marker below. Left unwatched, an amendment made in that window reads as this
   stage having pushed: merged, the issue closes as `done` with no developer having run, and unmerged the developer is
   spawned on the checkout the handoff left and its ordinary push takes the amendment back out. A merge alone matters
   with nothing amended, since the freeze below would otherwise start the developer behind a base the plan has just
   landed in. What ENDS the reconcile is the branch and not a record, because a push reaches git before it reaches the
-  issue: a tip past the baseline is a developer's work, and a tip that could not be read is no answer at all and holds
-  the tick.
-  `read_only_anchor_sha` — the head that reconcile is moving the branch onto, written before the move and retired by
-  the write that records where it landed. The move has the same window the handoff itself does, one level down: the
-  ref is put on the reviewers' head before anything says it was, and the branch a crash in between leaves is a tip
+  issue: with no marker standing, a tip off the baseline is taken for a developer's work, whoever moved it, and one
+  that could not be read is no answer at all and holds the tick, neither with the PR read.
+  `read_only_anchor_sha` — the plan PR head that reconcile read, written before the move and retired by the write that
+  records where it landed: that head, or the fetched base for a merged plan. The move has the handoff's own window: the
+  ref is moved before anything says it was, and the branch a crash in between leaves is a tip
   past the baseline — which the reading above would call a developer's commit, handing their amendment to the
-  recovered-work shortcut to push with no agent having run. A marker still standing says the branch is where this
-  stage was putting it, so the move is simply made again; nothing is spawned between the two writes, so no developer
-  can have committed under one. `handoff._advance_to_validating` clears it beside the baseline.
+  recovered-work shortcut with no agent having run. A marker still standing says the branch may be where this
+  stage was putting it, so the PR is read again rather than the tip; nothing is spawned between the two writes, so no
+  developer can have committed under one. `handoff._advance_to_validating` clears it beside the baseline.
   `disposition._run_left_commits` reads the
   same floor at the other end of the tick, so a dev that answers with a question instead of committing parks on it
   rather than having the inherited commits published as its work. Both the cleared park and this key are written
@@ -4328,9 +4337,10 @@ The keys that matter for the state machine fall into a few groups:
   them once it runs out — `retry_cap_notice`, or `late_park_notice` where a late adjudication is what ran out, since
   that park is taken by the late owner and rides its write; see [The retry budget](#the-retry-budget)),
   `silent_park_count` (dev-session silent-park counter), `dev_resume_count` (per-dev-session resume budget; once it
-  reaches `DEV_SESSION_MAX_RESUMES` the session is retired and respawned fresh from durable state, reset to 0 on every
-  fresh spawn), `merged_at` / `closed_without_merge_at` terminal stamps, and the per-round stamps `last_question_at` /
-  `last_discussion_at` the two operator-applied conversation stages set on every run they settle.
+  reaches a positive `DEV_SESSION_MAX_RESUMES` the session is retired and respawned fresh from durable state, and it is
+  reset to 0 when a fresh spawn's conversation is pinned), `merged_at` / `closed_without_merge_at` terminal stamps, and
+  the per-round stamps `last_question_at` / `last_discussion_at` the two operator-applied conversation stages set on
+  every run they settle.
 - **Usage meter.** `issue_agent_runs`, `issue_total_tokens`, `issue_total_tokens_unknown_runs`,
   `issue_total_cost_usd`, `issue_cost_sources`, `issue_cost_evidence`, and `issue_unevidenced_runs` are per-issue
   cumulative totals, counted on every invoked run of every role -- developer, reviewer, the initial and late
@@ -4876,8 +4886,8 @@ own in [`test_late_run_limit.py`](../../tests/workflow/stages/decomposition/test
   reads the spend back off each issue's own pinned comment on the far side of the handler's write.
 - **The caps that were already there still refuse first.** The 24h retry budget, `MAX_REVIEW_ROUNDS`, and
   `MAX_CONFLICT_ROUNDS` each park ahead of the spawn, so a tick they turn away reaches no boundary and spends
-  nothing; `DEV_SESSION_MAX_RESUMES` refuses the resume rather than the tick, retiring the transcript before the
-  charge so what is paid for is one fresh spawn. The lifetime ledger is the backstop under them, not a replacement
+  nothing; a positive `DEV_SESSION_MAX_RESUMES` refuses the resume rather than the tick, retiring the transcript before
+  the charge so what is paid for is one fresh spawn. The lifetime ledger is the backstop under them, not a replacement
   for any of them, and a cap that fired only after the charge would spend a run on work nothing ran.
   [`tests/workflow/engine/test_capped_launches.py`](../../tests/workflow/engine/test_capped_launches.py) drives each
   one against an issue whose ledger has room to spare.
@@ -5995,9 +6005,9 @@ rather than preserving.
 
   Both fields are read fail-closed (a hand-edited identity, or a `"true"` string, is no proof at all) and both
   are dropped by a restart's projection, with the fresh cycle's own ending writing them again.
-- **Approved commit.** `late_approved_sha` is the commit this issue owes a publication and no push has carried yet. It
-  goes down in the same write that approves one — the retirement a small candidate earns, the exemption an
-  authorized settlement records, and the grant that authorizes a rewrite to carry one of those exemptions over,
+- **Approved commit.** `late_approved_sha` is the commit this issue owes a publication, or the handoff behind a push
+  that landed. It goes down in the same write that approves one — the retirement a small candidate earns, the exemption
+  an authorized settlement records, and the grant that authorizes a rewrite to carry one of those exemptions over,
   where the
   permission and the debt have to be one write or neither — and is dropped by whichever handoff spends it (the
   recovery that republishes, or the ordinary

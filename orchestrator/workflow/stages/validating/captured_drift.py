@@ -8,30 +8,15 @@ of a drift resume -- over a park that edit left unanswered, or a report the
 issue owes (`awaiting_resume`). Both are finished by the body edit's own
 finishing helper (`drift._finish_validating_drift`), as their ticks would
 have finished them, once what each settled around its run is staged from the
-capture (`implementing/captured_drift.settled_resume`): the report handed to
-the existing drift outcome and through it to the delivery, the size gate,
-and the exact-revision publication, a report with no commit recorded for the
-head the pull request carries, and the report bound and settled once the
-round is written.
+capture (`implementing/captured_drift.settled_resume`).
 
-What tells the two apart is the round each publication spends, and the
-records each froze: the body edit froze the round this stage stood down for
+The two differ in the round each publication spends, and the records each froze
+say which it is: the body edit froze the round this stage stood down for
 beside the rest (`drift_road.STOOD_DOWN`) and lands on the next round, and a
-reply did not and spends what its park owes -- nothing where an `in_review`
-hand-back already reset the budget for that publication, or where the owed
-report's own record carries its round (`rounds._spends_for_an_owed_publication`).
-Either is read off records the capture's admission held to their frozen
-spellings, so the round is the one the run's own tick would have spent, and
-it is counted once: by the gate's write on a hold, or by the push's, and
-never by a report with no code in it.
-
-The head the run left is the capture's own source, which the admission read
-the checkout as, rather than a second reading of the checkout
-(`drift_reports._proved_ahead_of_the_handoff`): a head that will not read
-again behind the admission would recast a commit as a report with no code,
-handed on and parked owing the report it carries. A checkout that really
-moved is refused by the gate, which proves it again, and by the admission
-read again before the handoff.
+reply did not and spends what its park owes
+(`rounds._spends_for_an_owed_publication`). What the admission has already held
+is in `docs/state-machine.md#pinned-state` ("The captured-completion
+recovery").
 """
 from __future__ import annotations
 

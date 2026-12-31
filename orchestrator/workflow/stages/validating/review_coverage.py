@@ -1,64 +1,16 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Whether an approval still covers the subject that stands when it is acted on.
+"""Whether a verdict still covers the subject that stands when it is acted on.
 
 A reviewer is handed a subject -- the pull request, the head it stands on, the
-requirements revision, and the developer report -- and an approval is of that
+requirements revision, and the developer report -- and its verdict is of that
 subject and nothing else. Every one of them can move between the spawn and the
-moment the approval is acted on, and the head is the one thing the stamps an
-approval leaves behind are keyed on. So an approval is held to the subject
-standing NOW wherever it is about to be relied on.
+moment the verdict is acted on. So a verdict is held here to the subject
+standing NOW.
 
-When the reviewer returns, the report records and the pull request the issue
-points at on the pinned comment are asked first (`review_comment`): a report
-settling on the same head, or a repoint, while the reviewer ran is a subject
-the records in hand cannot see, and refuses the verdict. Only where they stand
-is the whole subject resolved again the way `review_report` resolved it before
-the spawn -- over the issue read afresh -- and has to record as the one
-handed over, its report's words read again at its location. Those are
-requests of their own, so the comment is read once more behind them before a
-verdict is acted on, and again behind the subject resolved once an approval's
-verify gate has passed: whatever landed during them is carried, and a move
-refuses the verdict. Later, the
-approval is held to the
-report recorded as current -- the pinned records have to agree it is the one
-approved, and the report is read at its location once more, since no pinned
-record sees a human editing or deleting the comment in place -- to the
-requirements, over the issue read afresh, which have to be the revision the
-approval was given as well as the one the drift baseline holds, since an edit
-landing after either was taken is requirements nobody reviewed -- and to the
-head, over the pull request read afresh, which has to be the commit the move
-is owed over, since a push landing meanwhile is a commit nobody approved
-(`_approval_holds`). The squash tail asks it before moving the label past the
-reviewer, whether an approval or the recovery of a squash an earlier tick did
-not finish sent it there; the settled handoff asks it before moving a label
-that tail left owed; and `in_review` asks it last before the approval may
-stand behind a ready ping, behind the whole proof of the current evidence it
-takes there first -- or, over a final docs pass's completion, behind that
-completion's own proof, with the evidence the completion rests on asked in
-place of the approval's own claim. The final-documentation proof
-(`workflow/engine/final_docs_proof.py`) asks the requirements alone
-(`_requirements_stand`), behind every artifact it re-reads, since a completion
-of the docs pass is a completion of the approval it followed.
-
-The disposition service every returned verdict goes to holds it to its
-subject the same way (`_verdict_still_stands`) -- ahead of the
-write persisting it, once
-more before handing it back ready, on every tick it waits on its evidence, and
-again before a refused approval parks, as the change-request handoff behind it does behind its feedback post and the
-relabel ahead of its developer (`review_handoffs`) -- but in the other order:
-the subject is resolved first and the comment read behind it, watching the
-verdict itself and the pull request the issue points at beside the report, so
-whatever lands during that resolution -- verification evidence included, which
-the verdict's claim answers for -- is carried rather than written back over.
-The parks a refused verdict takes ask it in that same order behind their
-notice (`review_parks`), and read the comment last. A
-verdict about a pull request the issue no longer points at, however long ago
-the pointer moved, is refused as one whose subject moved -- on every road that
-holds a verdict to its subject (`_subject_still_stands`).
-
-Nothing here parks or posts. What a refusal owes is the next reviewer
-round's to decide, and that round resolves the subject for itself.
+Nothing here parks, posts, or writes the comment. When each of these is asked
+on the way from a returned verdict to the label move is in
+`docs/state-machine.md#_handle_validating-label-workflowvalidating`.
 """
 from __future__ import annotations
 
@@ -95,35 +47,13 @@ def _subject_still_stands(
 ) -> bool | None:
     """Whether a verdict of the subject `recorded` names is of the one standing now; None where nobody could read it.
 
-    Asked behind an approval's verify gate and ahead of its squash
-    (`approval`), with the comment read behind it. A road holding a persisted verdict to its
-    subject asks it the other way round -- first, with the comment read against
-    the one it last read or wrote behind it, watching the report records, the
-    pull request, the verdict, and (for a park behind its notice) the evidence
-    records -- so what lands during this resolution is carried, and refuses the
-    verdict, rather than missed: the disposition service
-    (`_verdict_still_stands`) and the parks a refused verdict takes behind
-    their notice (`review_parks`). The whole subject is resolved again, exactly
-    as it was before the spawn, and has to record as the one the reviewer was
-    handed -- `recorded` is `ReviewSubject.recorded` of it, which a persisted
-    verdict keeps too: the pull request, the head it stands on, the
-    requirements over an issue read afresh, and the report's revision and
-    digest, with its words read again at its location, where an edit or a
-    removal refuses the reading itself. The reviewer ran for minutes, and a
-    push, an edit of the issue, or a human editing or removing the report in
-    that time is a subject nobody reviewed. A reading nobody could take is no
-    proof either way, and is told apart as None: a caller that acts only on a
-    proved subject reads it as not standing, and one holding a persisted
-    verdict holds it rather than dropping it as stale. Nothing is parked here:
-    the next tick resolves the subject for a reviewer of its own, and refuses
-    it there if it has to.
+    The whole subject is resolved again (`review_report._reads_the_subject`), over the issue read
+    afresh, and has to record as `recorded`, the `ReviewSubject.recorded` of the one the reviewer
+    was handed. A reading nobody could take is no proof either way, and is told apart as None.
 
     The pull request the issue points at is asked first, off `state`: pointed
-    at another than the subject records -- between ticks, or while the
-    reviewer ran and carried there by the reading of the comment -- the
-    verdict is proved not to stand without a request, since every road acting
-    on it reads the pull request off the comment and would answer a review of
-    one pull request on another.
+    at another than the subject records, the verdict is proved not to stand
+    without a request.
     """
     pr_number = (_review_subjects.ReviewSubject.identity_recorded_in(recorded) or (None,))[0]
     pointed = _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER))
@@ -159,28 +89,14 @@ def _verdict_still_stands(
 ) -> bool | None:
     """Whether a verdict of the subject `recorded` names still stands once the requests since it was last held are over.
 
-    The reviewer's run and the minting behind it, the verdict's own write and
-    its evidence's publication, or a later tick's reads are long enough for
-    another road to push, or to settle a later report, which is on the pinned
-    comment and nowhere in hand while the earlier report still reads where it
-    was. So the whole subject is resolved again, and then -- since that
+    The whole subject is resolved again, and then -- since that
     resolution is requests of its own -- the comment is read against
     `resolved_over`, the comment the verdict was last held over, watching the
-    report records and the verdict itself (`review_comment._records_stand`),
-    and carrying whatever another road changed there onto `state` --
-    verification evidence recorded or settled, which the caller holds the
-    verdict's claim to, and a round a reply bought as much as a moved record: a
-    write behind this keeps what landed at any point before it rather than
-    putting the older values back. False only where something is proved to have
-    moved -- the records, or a subject read whole that is another -- and None
-    where the comment or the subject would not read: a persisted verdict is
-    held for a later tick to ask again, never dropped as stale over a reading
-    nobody could take.
-
-    The issue pointed at another pull request than the subject records is a
-    move however long ago it landed: between ticks it is on the state in hand,
-    which `_subject_still_stands` asks, and during these requests it is a
-    record the comment moved.
+    verdict itself beside the records a subject is bound to
+    (`review_comment._records_stand`), and carrying whatever another road
+    changed there onto `state`. False only where something is proved to have
+    moved -- the records, or the subject -- and None where the comment would
+    not read, or where its records stand and the subject would not.
     """
     stands = _subject_still_stands(gh, issue, state, recorded)
     reread = _review_comment._records_stand(gh, issue, state, resolved_over, persisted=True)
@@ -192,13 +108,10 @@ def _verdict_still_stands(
 def _approval_stands(gh: GitHubClient, state: PinnedState) -> bool | None:
     """Whether the recorded approval still covers the report the pull request carries.
 
-    Asked by whoever would act on an approval after the round that earned it.
     The pinned records first -- `review_subjects.approval_covers_current`,
     and then the pair a settlement writes in one write, held to each other
-    exactly as a reviewer spawn holds them (`review_report._settled_refusal`):
-    a current report its handoff does not describe is one of the two replaced
-    by something other than a settlement, and neither says which revision is
-    the latest -- and then the report itself at its location, which those
+    exactly as a reviewer spawn holds them (`review_report._settled_refusal`)
+    -- and then the report itself at its location, which those
     records cannot see a human editing or deleting in place. True where all of
     it agrees, and where there is no report at all to read. False where the
     records refuse the approval or each other, or the location reads ABSENT
@@ -206,14 +119,8 @@ def _approval_stands(gh: GitHubClient, state: PinnedState) -> bool | None:
 
     Evidence the approval's squash carried onto the head it published is
     asked beside the records, since it answers for that head only on the
-    approval's word: where the approval's claim no longer names it, or the
-    review subject it is bound to no longer stands
-    (`squash_evidence.carry_unanswered`) -- the claim removed or written null,
-    a review returned since, the record removed or replaced, a report owed --
-    the approval covers nothing that evidence is, and every reader here (the
-    documenting stage's opening, the ready ping, `in_review`'s stale-approval
-    hand-back) sends it back rather than on, for `validating` to invalidate
-    the carry and the approval with it (`collapse`).
+    approval's word: False where it goes unanswered
+    (`squash_evidence.carry_unanswered`).
     """
     if not _review_subjects.approval_covers_current(state) or _squash_evidence.carry_unanswered(state):
         return False
@@ -239,25 +146,13 @@ def _approval_holds(
 ) -> bool | None:
     """Whether the recorded approval covers the evidence, report, requirements, and head standing now.
 
-    Asked by every road about to move an approval on: the evidence it was
-    proved over first -- still the current evidence on the records, exactly,
-    outranked by no later revision, described by its handoff, and minted
-    under the context configured now, and its artifact, re-read on the pull
-    request it was published on, still the one that settled and passing,
-    which is every part of its proof a squash leaves standing
-    (`approved_evidence.stands`) -- then `_approval_stands`, then
+    The evidence it was proved over is asked first, by `evidence` where the
+    approval rests on more than its own claim and by `approved_evidence.stands`
+    otherwise -- then `_approval_stands`, then
     `_requirements_stand` over the issue read afresh, and then `_head_stands`
     over the pull request read afresh, which has to stand on `head` -- the
-    commit the move is owed over. False where any has moved, None where any
-    could not be read.
-
-    `evidence` answers that first question in place of
-    `approved_evidence.stands` for the one road whose approval rests on more
-    than its own claim: the ready ping over a final docs pass's completion,
-    whose run of the docs commit supersedes the evidence the claim names, so
-    it hands the evidence that completion rests on instead
-    (`stages/in_review/completion.evidence_stands`). Every other road leaves
-    it None.
+    commit the move is owed over. The first of them not to answer True is the
+    answer: False where it does not hold, None where it could not be read.
     """
     proved = _approved_evidence.stands(gh, state) if evidence is None else evidence()
     if not proved:
@@ -282,14 +177,9 @@ def _requirements_stand(
     """Whether the issue, read afresh, carries the requirements the approval was given.
 
     The revision the recorded approval names, and the one the drift baseline
-    holds, both: the drift check that measured the baseline ran requests ago
-    -- before a squash, before the mergeability reads ahead of a ready ping --
-    and an edit landing since is requirements nobody has been handed, let
-    alone reviewed, while a baseline that has moved on to the edited issue
-    since the approval -- a developer resumed on the edit, a reply settled --
-    says nothing about what the reviewer read. An approval with no record read
-    whole names no revision, so no reading stands for it. None where the issue
-    could not be read again, which is no proof either way.
+    holds, both. An approval with no record read whole names no revision, so no
+    reading stands for it. None where the issue could not be read again, which
+    is no proof either way.
     """
     fresh = _fresh_requirements(gh, issue, state)
     if fresh is None:
@@ -311,16 +201,10 @@ def _head_stands(
 ) -> bool | None:
     """Whether the pull request, read afresh, still stands on `head`.
 
-    `head` is the commit an approval's move is owed over: the one a squash
-    published, the one a settled handoff recorded, or the one a ready ping
-    names. A push landing while the reads before it were taken is a commit
-    nobody approved, and moved past it would hand that commit on as reviewed.
-    An issue with no pull request has nothing that could have moved, and the
-    move is owed as recorded; a commit nobody named, or a pull request nobody
-    could read, vouches for nothing, and the answer is None.
-
-    The head is read inside the guard with the lookup, because a fetched pull
-    request is lazy and the request that can fail is that attribute read.
+    `head` is the commit an approval's move is owed over. An issue whose pinned pull request
+    reads as none has nothing that could have moved, and the move is owed as recorded; a
+    commit nobody named, or a pull request nobody could read, vouches for nothing, and the
+    answer is None.
     """
     pr_number = _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER))
     if pr_number is None:
@@ -351,8 +235,8 @@ def _fresh_requirements(
     """The requirements revision of the issue read afresh, or None unread.
 
     Fingerprinted by the same read a reviewer's prompt is built from, so it is
-    comparable with the revision the subject was handed; the issue in hand was
-    fetched before the reviewer ran and cannot show an edit made meanwhile.
+    comparable with the revision the subject was handed; the issue in hand
+    cannot show an edit made since it was fetched.
     """
     try:
         return _prompt_context._delivered_thread(

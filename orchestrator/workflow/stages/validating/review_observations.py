@@ -1,22 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Hand a live reviewer's verdict to the analytics recorder, named by the receipt its feedback post carries.
+"""Hand a live reviewer's verdict to the analytics recorder, named by its receipt digest (`feedback_posts`).
 
-Only `review_disposition.VerdictInHand.returned_by` asks this, once per verdict
-a tracked reviewer run returned that it puts in hand, before the verdict is
-persisted: a verdict the stage drops before then -- its subject, evidence, or
-standing moved during the run -- a verdict a later tick finds waiting, a
-recovered handoff, a `/orchestrator continue` replay, and a restart hand nothing
-here, and a result no tracked process produced -- no invocation stamped on it --
-records nothing. The review is named by the receipt digest
-(`feedback_posts.receipt_digest`), an approval's too, though it posts nothing,
-which the recorder computes only with the sink on and inside its guard;
-its findings are the numbered items of the feedback the verdict is persisted
-with, read with the fences review findings are displayed by -- once, at the
-first ask, by the recorder or the handoff's prompt, which shares that
-reading (`feedback_posts.delivered`). Nothing here
-writes the feedback, the post, or the pinned comment, no workflow decision
-reads what is recorded, and the recorder raises nothing.
+Which verdicts are recorded, and what names each review, is in
+`docs/observability.md#analytics-sink-analytics_log_path` ("Review batch
+records"). A result no tracked process produced -- no invocation stamped on it --
+records nothing. The findings are read once, at the first ask, by the recorder or
+the handoff's prompt, which shares that reading. Nothing here writes the
+feedback, the post, or the pinned comment.
 """
 from __future__ import annotations
 
@@ -40,7 +31,7 @@ _STAGE = stage_name(WorkflowLabel.VALIDATING)
 def records_the_review(
     decision: _ReviewerDecision, returned: _verdicts.ReturnedVerdict,
 ) -> findings.FindingsRead:
-    """Record the review `decision`'s run returned, persisted as `returned`; nothing where no tracked run did.
+    """Hand the recorder the review `decision`'s run returned, `returned`; nothing where no tracked run did.
 
     Answers the one reading of the findings of `returned`'s feedback, taken at
     its first ask and kept for that verdict alone (`_ReadOnce`).

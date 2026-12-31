@@ -1,49 +1,16 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The three ways a dev session is resumed on a branch mid-rebase.
+"""The dev resumes this stage takes: on a requirements edit, on a reply to a park, and over conflicted files.
 
-All three go through one run helper because the session is locked to the
-backend that opened it and the agent-action stamp has to move on every resume,
-but what they do with the result differs. A body edit resumes on the new body
-quoted from one frozen read, and records that read -- the comments and the
-requirements revision alike -- only once the run is back and only for an
-outcome that reached an agent: its three short-circuits, a launch the run
-circuit refused, a shutdown interruption and a live pause, return WITHOUT
-writing pinned state, so the next process re-detects the same edit rather than
-acting on a run it cannot trust. A human
-reply to a park resumes on the reply text and hands the result to the shared
-disposition -- or, over a park that left this issue owing a report, to the road
-the body edit takes, since that reply is the rest of the body edit's resume.
-The third caller is the conflict resolution itself, which lives beside the
-rebase that produced the conflicted files.
+An edit resumes on the drift prompt, quoted from one frozen read. A human reply
+to a park resumes on what `_awaiting_human_followup` makes of it -- or, where
+this issue owes a report, on that same drift prompt (`resume_reports`). The
+conflict resolution's own prompt and outcome live beside the rebase that
+produced the conflicted files.
 
-The reply path is also where `/orchestrator continue` is answered, and the
-three-way split matters: a session-failure park retries the dev on a neutral
-prompt rather than on the literal command it has no context for, a park that
-needs a real answer refuses, and an auto-rebase park is left alone entirely
-because the base-sync retry loop -- not this stage -- owns unparking it. The
-retry keeps that meaning over a park that left a report owed as well: the
-neutral prompt leads the frozen drift prompt, and the command is left out of
-everything that read quotes. A reply over such a park is marked read by what
-that frozen read delivered rather than ahead of it, and the read quotes every
-reply whole, so a reply is never marked read without having been handed over.
-Over any other park a retry that becomes a fresh spawn -- as every retry after
-an account quota retired the conversation does -- is re-grounded on the thread
-less the commands it consumed, so the command reaches no prompt there either.
-Untrusted authors are dropped before any of that, so an outsider reply neither
-steers the dev nor advances the consumed-comment watermark.
-
-Each of the three can end in a commit this stage publishes onto a pull request
-the remote already carries, so each goes through the size gate: the fresh
-conflict and the reply behind it through the shared conflict disposition, the
-body edit through the shared fix publication, held on the way to the developer
-report contract the review stages' drift resumes are held to
-(`resume_reports`). All three hand the gate the
-round they would have counted, because a held candidate ends the tick on
-`workflow:decomposing` and the tail that counts one never runs -- and no later
-tick of this stage counts it either, since an authorized settlement publishes the
-accepted commit and the resumed tick finds a branch already standing on its
-base.
+Untrusted authors are dropped before any reply is acted on. The contract is in
+`docs/state-machine.md#_handle_resolving_conflict-label-workflowresolving_conflict`
+("Content updates onto the pull request this stage already has").
 """
 from __future__ import annotations
 
@@ -85,46 +52,16 @@ def _resume_on_user_content_change(
     ctx: _models._ConflictContext,
     pr_number,
 ) -> None:
-    """Resume the dev session after a human edited the issue body mid-rebase.
+    """Resume the dev session on the requirements a human edited under this stage.
 
-    Posts a resuming ack and resumes the dev on the updated body plus the
-    conversation around it, quoted from ONE frozen read of the issue thread.
-    On a pushed fix bumps the conflict round and hands to `validating`; on an
-    ack or a report with no commit stays in `resolving_conflict` without
-    parking. Either way the report the session returned is the one the pull
-    request gets: recorded before the push, and bound and settled once this
-    stage's own bookkeeping is written (`resume_reports`). The caller
-    returns immediately after this helper runs. Persists pinned state on every
-    exit EXCEPT the shutdown-sweep-interrupted / live-paused short-circuits,
-    which return without writing so the drift stays unconsumed and re-runs next
-    process.
+    A refused launch, a shutdown interruption, and a run that held the tick return
+    without writing pinned state behind the run, so a later tick re-detects the
+    same edit, or decides the report that run's capture holds (`captured_drift`).
 
-    What the edit is recorded as answered by is that frozen record, settled
-    once the run is back and only for an outcome that reached an agent. The
-    baseline is inside it: read back off the live issue instead, this road
-    would mark an edit answered by a prompt nobody read, and the words below
-    it delivered by nobody. This surface is the issue thread and nothing else
-    -- no PR-conversation comment, inline review comment or review summary
-    enters the prompt -- so none of their cursors moves and the round that
-    reads them still delivers every one.
-
-    A body edit resolved into a commit is a content update onto a pull request
-    the remote already carries, so it publishes through the shared fix seam
-    and its size gate like every other one this stage makes. What that costs
-    is a tail this caller may never reach: a held candidate is relabelled to
-    the adjudication, and no later `resolving_conflict` tick can count the
-    round for it, since the settlement publishes the accepted commit itself.
-    So the round rides the gate's own durable write, ahead of the relabel,
-    under the outcome this resume actually had.
+    The drift prompt quotes the issue thread and nothing else, so no
+    PR-conversation, inline-review, or review-summary cursor moves here.
     """
-    # The head this resume begins at, read before anything is consumed. It is
-    # the head the publication behind it leases its force-push against, and
-    # the size gate reads "no head" as a caller that established none and pins
-    # the push to whatever the pull request is standing on once the agent
-    # returns -- so a commit somebody landed while it was out becomes the
-    # lease and is force-overwritten. Refused here rather than after, no prompt
-    # is frozen and nothing is recorded, so the next tick re-detects the same
-    # edit.
+    # Refused before a prompt is frozen, so a later tick re-detects the same edit.
     wt = _conflict_guards._ensure_conflict_worktree(ctx)
     before_sha = _verification_probes._head_sha(wt)
     if not before_sha:
@@ -135,34 +72,14 @@ def _resume_on_user_content_change(
         ":pencil2: issue body changed; resuming dev session.",
     )
     run = _run_drift_resume(ctx, before_sha)
-    # A launch the run circuit turned away: no process read the prompt, so the
-    # refusal it recorded where it was decided is the whole of what this tick
-    # says. Return before the disposition, which would otherwise park in the
-    # name of a run that never started and persist that park over the edit.
     if _guards._ignore_if_never_invoked(ctx.issue, run.dev_result):
         return
-    # Shutdown-sweep interruption: ignore the partial result and return WITHOUT
-    # writing pinned state -- the frozen record below is never settled and the
-    # session mutations above are discarded, so the next process re-detects and
-    # re-runs the drift resume.
-    # Must precede the settlement below, which would otherwise stage the edit
-    # as answered by a run whose output nobody can trust.
     if _guards._ignore_if_interrupted(ctx.issue, run.dev_result):
         return
-    # Live pause applied mid-run: an operator added `paused` (or `backlog`)
-    # while this drift resume was in flight. Same short-circuit as the
-    # interrupted branch -- return before the disposition, the report it would
-    # record, the conflict-round bump, or any relabel / pinned-state write, so
-    # the drift stays unconsumed and the committed work stays on the branch
-    # until the label is removed.
     if run.paused:
         return
     _settles_what_it_delivered(ctx, run)
-    # Stamped with the revision this resume's own prompt was cut from -- the
-    # baseline the settlement above has just staged -- rather than with
-    # whatever the issue says by the time the report reaches the pull request.
-    # The head the run began at is the lease: this road runs only over a
-    # branch in sync with its remote, so it IS the head the pull request is on.
+    # The lease is the local head read before the run, which nothing here compares with the pull request's.
     _resume_reports._disposes(
         ctx, run, before_sha, run.delivered.requirements_revision, before_sha,
     )
@@ -175,30 +92,18 @@ def _run_drift_resume(
 ) -> _models._ConflictResumeRun:
     """Freeze what this edit's resume quotes, and run it on that text.
 
-    One read answers both questions the resume asks the thread -- what the
-    developer is handed, and what the issue may mark answered -- so the record
-    travels back on the run rather than off a second read behind it.
     The same frozen conversation re-grounds a fresh respawn, where a rotated,
-    retired or poisoned session turns this resume into one: read live there it
-    would be a second reading, newer than the record this tick settles.
+    retired or poisoned session turns this resume into one.
 
-    `reply` is the batch a reply to a report-owed park is resumed on. Every
-    reply in it is quoted whole, since what this read delivers is what marks
-    them read. A bare `/orchestrator continue` retrying a session failure is
-    out of that one read, and the neutral retry prompt leads the edit's own:
-    quoted, the command would be the last thing a human said, to a developer
-    with no context for it. The report contract and the revision it is
-    stamped with are the drift prompt's either way.
+    `reply` is the batch a reply to a report-owed park is resumed on. It was
+    classified on an earlier read of the thread: what the prompt quotes, and
+    which replies it quotes whole, is decided on the read frozen here
+    (`prompt_context._delivered_thread`). The bare `/orchestrator continue`
+    commands a retry consumed are left out of that read, and the neutral retry
+    prompt leads the edit's own.
 
-    `lease` is the head the publication behind the run is leased against,
-    which the caller proved: the head a body edit's resume began at, or the
-    pull request's own head ahead of a reply. The run is launched on the
-    drift road over that same reading (`implementing/drift_road`), frozen as
-    starting on that head and settling what the reading delivered beside the
-    commands a retry consumed ahead of it, so a return a live hold, a lost
-    write, or a restart keeps from the disposition is captured with its
-    report and finished by the dispatcher's recovery on that exact lease
-    (`captured_drift`).
+    `lease` is the head the publication behind the run hands the size gate,
+    as the caller read it, and the head the drift road is frozen as starting on.
     """
     retried = None if reply is None else reply.retried
     answered = _drift_delivery._drift_resume_prompt(ctx.gh, ctx.issue, ctx.state, answering=retried)
@@ -224,14 +129,11 @@ def _run_drift_resume(
 def _settles_what_it_delivered(
     ctx: _models._ConflictContext, run: _models._ConflictResumeRun,
 ) -> None:
-    """Record the frozen prompt an edit's resume was given as read.
+    """Stage the frozen prompt an edit's resume was given as read.
 
-    For every outcome that reached an agent -- the push, the ACK, the timeout
-    and question parks -- and for none that did not. The caller returns ahead
-    of all three that did not, so what the predicate states here is the
-    contract rather than the last line of defence: the record is settled by
-    what the RUN came to, not by which guards a road happens to ask first.
-    Delivery says the developer was handed those words, never that anything
+    Only where `resume_batch._counts_as_delivered` says so, which is asked of the
+    RUN and not of what its disposition came to.
+    Delivery says a developer was started on those words, never that anything
     about them is resolved.
     """
     if run.delivered is None:
@@ -245,45 +147,16 @@ def _resume_awaiting_human(
 ) -> None:
     """Resume a parked rebase on a fresh human reply.
 
-    Collects comments past `last_action_comment_id`, resumes the dev with
-    their text, and funnels the result through
-    `_post_conflict_resolution_result`. Returns without writing pinned
-    state when no reply has arrived yet or a live pause landed mid-run; on
-    a real reply the shared funnel owns the push / relabel / state write.
+    Returns without writing pinned state when no reply has arrived yet, and
+    behind a run that held the tick or that a shutdown cut short.
 
-    The lease is the head the pull request is standing on BEFORE the session
-    resumes, read off the object this tick fetched. It is not `before_sha`:
-    a parked worktree may be mid-rebase or ahead of its publication, so the
-    local head is no claim about the remote. And it may not be left for the
-    size gate to read afterwards either -- the agent is out for minutes, so
-    whatever landed on that pull request meanwhile would become the head the
-    gate freezes and the lease this force-push replaces, which is the one
-    move a lease exists to refuse.
-
-    A park that left this issue owing a report -- a body edit's resume that
-    committed and wrote none, wrote one no record could carry, or recorded one
-    whose push did not land -- is answered as the rest of that resume instead
-    (`resume_reports`): the resolution funnel reads no report, so it would push
-    the commit undescribed and park the report the reply wrote as a question.
-    So it is resumed the way that resume was: on the frozen drift prompt,
-    which quotes the issue and its conversation -- the reply among it, and any
-    edit made since -- and whose record is what the run's report is stamped
-    with and what is settled once the run is back. A rotated or poisoned
-    session's fresh spawn is re-grounded with that same frozen conversation,
-    so the revision says what the run was given however it was launched. Its
-    publication is handed the same lease, which the divergence guard ahead of
-    this resume admitted, so a rebase the first run left goes out under the
-    reply's report even where the reply commits nothing more. A bare
-    `/orchestrator continue` retrying a session failure there is still a
-    retry, on the same frozen prompt less the command.
+    The lease is the head the pull request stood on when this tick fetched it,
+    never `before_sha`, which is the local checkout's.
 
     The resolution road moves the reply boundary over the batch before its
-    run, since it quotes every reply in full, and records them delivered once
-    a launched run is back (`_ParkedReply.delivered_by`). The drift road marks
-    the replies read by what its
-    frozen read delivered, once the run is back: that read is bounded, and a
-    reply cut from it would otherwise be marked read without ever having been
-    handed over. A retry's commands are spent ahead of either, as the
+    run, since it quotes each nonempty reply in full, and stages them delivered once a launched run is
+    back and did not hold the tick (`_ParkedReply.delivered_by`). The drift road marks the replies read by
+    what its frozen read delivered, behind the same run. A retry's commands are spent ahead of either, as the
     controls they are.
     """
     reply = _awaiting_human_followup(ctx)
@@ -302,10 +175,6 @@ def _resume_awaiting_human(
         _run_drift_resume(ctx, entered_head or "", reply) if owes
         else _run_conflict_resume(ctx, reply.followup, reply=reply)
     )
-    # Live pause applied mid-run: honor the helper's decision and return
-    # before `_post_conflict_resolution_result` (which parses the result,
-    # pushes, relabels, and writes pinned state). The in-progress rebase stays
-    # on the branch until the label is removed.
     if run.paused:
         return
     if run.delivered is not None:
@@ -326,37 +195,22 @@ def _awaiting_human_followup(
     reply, or return ``None`` when the tick is handled without a resume.
 
     Returns ``None`` when no trusted reply has arrived yet (no state write) or
-    the `/orchestrator continue` command is refused (park written). Otherwise
+    the `/orchestrator continue` command is refused (refusal posted, state written). Otherwise
     returns the retry prompt, with the commands it consumed, or the joined
-    reply text -- with the last comment of the batch, which the caller marks
-    read as its road requires. A retry carries the conversation less its
-    commands too, for the fresh spawn it becomes where the session was
-    retired: re-grounded on the live thread instead, the developer would be
-    handed the literal command after all.
+    reply text, each with the last comment of the batch and what a fresh spawn
+    is re-grounded with.
     """
-    # Drop untrusted authors up front (mirrors `_resume_developer_on_human_reply`):
-    # with `ALLOWED_ISSUE_AUTHORS` set an outsider reply on a parked rebase must
-    # not steer the developer NOR advance the consumed watermark. Only trusted
-    # comments are consumed, so an outsider reply trailing a trusted one is left
-    # unconsumed; an all-untrusted batch is treated as "no human reply yet".
-    # This orchestrator's own notices come out beside them, by the ledger of ids
-    # it recorded posting: a bounded park cannot carry the watermark over a
-    # human comment that landed ahead of it, so its notice can stand above the
-    # watermark, and read as a reply it would resume the developer with nobody
-    # having said anything.
+    # Only trusted comments are consumed, so an outsider reply trailing a trusted
+    # one is left unconsumed. This orchestrator's own notices come out by the
+    # ledger of ids it recorded posting.
     thread = IssueRequirements.read(ctx.issue, ctx.state)
     new_comments = thread.trusted_after(
         ctx.gh, ctx.issue, ctx.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
     )
     if not new_comments:
-        return None  # no human reply yet
-    # `/orchestrator continue` on a parked rebase, BEFORE the generic comment
-    # resume. A session-failure park (`agent_silent` / `agent_timeout` /
-    # `agent_execution_failed`) retries
-    # the dev intentionally on a neutral prompt -- NOT the literal command,
-    # which the dev has no context for -- while a park needing a real answer
-    # refuses. Auto-rebase parks belong to the refresh retry-unpark, so leave
-    # those (and command-plus-guidance / normal replies) to the resume below.
+        return None
+    # Auto-rebase parks belong to the refresh retry-unpark, so the command is no
+    # retry there and the batch goes to the resume below.
     continue_action = (
         "passthrough"
         if ctx.state.get(_pinned_keys.PARK_REASON) in _base_sync_state._AUTO_REBASE_PARK_REASONS
@@ -388,15 +242,13 @@ def _run_conflict_resume(
     delivered: IssuePromptDelivery | None = None,
     completion: _completion_roads.CompletionRoad | None = None,
 ) -> _models._ConflictResumeRun:
-    """Resume the locked dev session over `followup` and stamp the agent
-    action time. Shared by the drift, awaiting-human, and fresh-conflict
-    resume paths.
+    """Resume the locked dev session over `followup` and stamp the agent action time.
 
     A parked reply carries the frozen conversation for a replacement session.
     An existing session answering the reply keeps its requirements revision
     because a locally ahead checkout can defer an edit to the issue.
-    `delivered` is that record itself, carried back on the run for the road
-    that settles it, and `completion` the drift road a caller froze over it
+    `delivered` is the record of the frozen drift prompt, carried back on the run for the
+    road that settles it, and `completion` the drift road a caller froze over it
     -- none for the conflict resolution, whose outcome is no report and is
     never replayed.
     """

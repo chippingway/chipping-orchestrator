@@ -92,7 +92,7 @@ per-stage behavior is in
   runs.
 - **A held developer return.** The first implementation, a human reply's resume, and an `/orchestrator continue`
   retry on `workflow:implementing` freeze their road on that request -- or, for the spawn, beside its launch -- so
-  every attempt the coordinator makes that finishes on its report is captured as it returns
+  every attempt the coordinator makes that finishes on its report is captured as it returns, unless that is refused
   (`workflow/stages/implementing/completion_roads.py`), whatever the session it named. An operator's `paused` or
   `backlog` landing during the run then withholds everything else that run would have written, and once the control
   is removed the dispatcher's recovery pins the command it ran, settles the session as that run's tick would have --
@@ -309,7 +309,8 @@ the counters a role does reset is this one:
 - `review_round` goes back to zero on a pushed base rebase and on a recovered conflict, so `MAX_REVIEW_ROUNDS` can
   be spent over and over on one issue;
 - the 24h `retry_count` window empties on the clock, so `MAX_RETRIES_PER_DAY` is spendable again tomorrow;
-- `dev_resume_count` reaching `DEV_SESSION_MAX_RESUMES` retires the transcript and the next round spawns fresh;
+- `dev_resume_count` reaching a positive `DEV_SESSION_MAX_RESUMES` retires the transcript and the next round spawns
+  fresh;
 - an authorized restart of a cancelled late cycle projects a whole fresh cycle over the pinned comment, dropping
   every counter it is not told to keep — `conflict_round` among them, which nothing short of a restart resets — and
   the allowance and the spend are two of the few it keeps.
@@ -357,7 +358,7 @@ generation lives.
 
 **A resumed run is judged against what it started on**, not only against what the branch inherited. The floor says
 which tip the branch was already carrying — a certified handoff, a frozen candidate, or a commit an approval owes a
-push for — and `before_sha` says which tip *this run* began at, and those are different commits whenever a human's
+push for — and `before_sha` says which tip *this run* began at, and those can be different commits when a human's
 guidance resumed a developer on top of inherited work. A head that has not moved since the run began is a run that
 committed nothing, whatever else is on the branch: published on the ahead-of-base reading alone, the developer's
 clarifying question would be dropped and the very commit the human was still deciding about sent to review.
@@ -389,8 +390,8 @@ receipt. The one park past the push is a tree switched while the handoff's own m
 
 Both boundaries ask about the **tree** as well as the head, and for the same reason one step over. Loose work can
 appear beside a commit without moving it, so every proof about the commit passes while the checkout stops being what
-the gate measured — and the stage the handoff passes it to takes no reading of its own, so uncommitted work that
-slipped in reaches the squash and the docs pass, which commit it or destroy it. A tree that is dirty, or that could
+the gate measured — and the reviewer the handoff leads to reads that checkout, so uncommitted work that slipped in would
+be reviewed as part of a pull request that does not carry it. A tree that is dirty, or that could
 not be read at all, takes the same `late_candidate_moved` park on the same terms: nothing published before the push,
 and the publication left standing with only the label withheld after it.
 

@@ -2,39 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the locked session's resume over a mid-implementation edit came back with, and what is made of it.
 
-The disposition is wider than a normal run's because an edit has a fourth
-possible answer. A fresh commit publishes, a commit-less timeout parks, a
-question parks -- and a dev that replies "the existing work already satisfies
-this" is ACKed rather than parked, which is what keeps a no-op edit from sitting
-awaiting a human who has nothing left to say. That ACK also clears the
-silent-park streak (`_post_drift_ack`), and it is the one the validating
-stage's edit resume posts too.
-
-A commit-less reply has one more reading, and it is the same one the ordinary
-disposition makes: an issue still owing a report it could not deliver was never
-waiting for code, so a run that comes back with a report publishes the commits
-the branch already carries rather than parking as a question. A human's reply
-to a park reaches the park's own resume rather than this road -- the drift
-check measures a parked issue by what the park had already read -- so this
-road meets that debt only where an edit came with the reply.
-
-What the edit is recorded as answered by is the run: the frozen reading its
-resume was handed (`drift`), settled here for every outcome that reached an
-agent and for none that did not. A run that finished on its report is
-captured as it returns (`drift_road`), and its report reaches the delivery as
-that capture's transfer through the stage's own publication
-(`candidate_recovery`); an `ACK:` or a question hands that report to nobody,
-so either withdraws the capture first (`captured_report.withdraws_the_capture`),
-and the reply answering the park is captured afresh rather than refused behind
-it. A withdrawal that does not settle posts and parks nothing, its state
-withheld. A report with no commit of its own that answers a debt the issue
-owes publishes the branch only once that branch is counted ahead of its base,
-and a count that did not return is no proof it carries nothing: the capture is
-kept and the tick held with nothing written or parked
-(`captured_report.parks_beside_the_capture`), for the recovery to count again
-with no developer run. The dispatcher's recovery of a held capture answers it through this
-same disposition (`captured_drift`), handed the reading reduced to the
-revision the run was handed.
+Which answer publishes, is acknowledged, or parks is
+`docs/state-machine.md#user-content-drift-detection`. An `ACK:` or a question
+hands the run's report to nobody, so neither is said before the run's own
+capture is settled for it (`captured_report.parks_beside_the_capture`).
 """
 from __future__ import annotations
 
@@ -74,13 +45,11 @@ def _dispose_implementing_drift(
         or drift.paused
     ):
         return
-    # Every run that consumes nothing has returned by now, so what is left
-    # read the prompt -- a timeout and a question included, since what the
-    # park that follows says is wrong is the answer rather than the input.
+    # Every run that consumes nothing has returned by now, so what is left was
+    # started on the prompt.
     _delivery_settlement.settle(drift.delivery, state)
-    # A quota stop's commit publishes only over a tree provably clean, as on
-    # the ordinary disposition: any other the publication seam would park
-    # under a reason that refuses the bare continue the quota needs.
+    # A quota stop's commit publishes only over a tree provably clean, for
+    # the reason `disposition._dispose_agent_result` gives.
     held = (
         _session_read._is_session_limit(drift.agent_result)
         and not _worktree_status._worktree_status(drift.worktree).is_clean
@@ -95,8 +64,6 @@ def _dispose_implementing_drift(
         _disposition._park_agent_timeout(gh, issue, state, _guards._ParkedRun(
             drift.agent_result, _guards._ROUTE_DEV_DRIFT_RESUME, before_sha=drift.before_sha,
         ))
-    # A branch an owed report rides that would not count (None) is no proof
-    # it carries nothing, so the run's own capture is kept and the tick held.
     elif parks_beside_the_capture(gh, issue, state, drift.agent_result, unread=publishes is None):
         _answers_in_words(gh, issue, state, drift)
     gh.write_pinned_state(issue, state)
@@ -105,7 +72,7 @@ def _dispose_implementing_drift(
 def _answers_in_words(
     gh: _client.GitHubClient, issue: Issue, state: _pinned_state.PinnedState, drift: _ImplementingDriftRun,
 ) -> None:
-    """Post the session's `ACK:` that the existing work satisfies the edit, or park the question it asked instead."""
+    """Post the session's `ACK:` that the existing work satisfies the edit, or park whatever else it answered."""
     ack_reason = drift.ack_reason()
     if not ack_reason:
         _parks._on_question(gh, issue, state, _guards._ParkedRun(

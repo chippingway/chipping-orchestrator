@@ -2,40 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a rewritten head's report refresh freezes before its developer is launched, and which return it captures.
 
-The report hold asks the developer for a fresh report of a head this
-orchestrator rewrote (`report_refresh`), and that report is the one thing
-that pays the debt the rewrite left. A live hold, a lost write, or a restart
-that discards the return would leave the debt owed and the paid run lost, so
-the launch carries this road (`road`), and the shared coordinator captures a
-return that finished on the refresh's report as it comes back
-(`implementing/completion_roads`), for the dispatcher's recovery to finish
-with no developer run (`captured_refresh`).
-
-The road is `report_refresh`, recorded under `workflow:validating` and paid
-only by a fresh READY report (`completion_routes`): its requirements are the
-baseline the drift check had just proved, and the head it launches from is the
-rewritten head the checkout was proved to stand on. Its handoff is frozen over
-what the refresh was entered under, as the comment spells it at the launch
-(`FROZEN`): the pull request, the debt it answers, the code-publication receipt
-whole, and the settled report pair the debt is owed a refresh over -- and, for
-a refresh entered over a proved approval squash or final docs pass, the records
-that lineage was proved from beside them (`LINEAGE`): every evidence record the
-squash's carry is kept in, and the final docs pass's completion. A record moved
-since is another road's or a human's, and the run's report no longer the one
-the debt was owed.
+What the handoff freezes is `FROZEN`, or `LINEAGE` for a refresh entered over a
+proved approval squash or final docs pass (`road`). What a frozen record moved
+since proves about the capture is in `docs/state-machine.md#pinned-state`
+("The captured-completion recovery").
 
 The road's contract asks more of a return than a report outcome
 (`RefreshRoad.source`). The run was asked for a report of the rewritten head
 and nothing else, so only one that left the checkout clean on that head, with
-no account quota stopping it, completed it: a quota stop is what its own
-disposition parks it as whatever its message closed on, and a commit or loose
-work makes the report one of something the pull request does not carry. That
-is read as the run returns, so a hold behind it -- and a human cleaning or
-resetting the checkout meanwhile -- cannot make a return that did not complete
-the refresh into one its recovery publishes. Such a return keeps its
-accounting alone, and the refresh's own disposition answers on that very
-reading (`RefreshRoad.returned_over`), so no cleanup between the return and
-the disposition publishes it on the live tick either.
+no account quota stopping it, completed it. That is read as the run returns, and a
+refusal there stands as the refresh's own disposition's (`RefreshRoad.returned_over`),
+so a checkout cleaned or reset meanwhile makes no other return a refresh. What the road
+captures, and how the capture is finished, is in
+`docs/state-machine.md#_handle_validating-label-workflowvalidating`.
 """
 from __future__ import annotations
 
@@ -60,9 +39,7 @@ from orchestrator.workflow.stages.validating import (
 )
 from orchestrator.workflow.state import WorkflowLabel
 
-# The records every refresh's handoff is frozen over: the pull request, the
-# debt it answers, the code-publication receipt whole, and the settled report
-# pair the debt is owed a refresh over.
+# What every refresh's handoff is frozen over.
 FROZEN = (
     _pinned_keys.PR_NUMBER,
     _rewrite_debt.REWRITE_DEBT,
@@ -73,9 +50,7 @@ FROZEN = (
     _report_records.REPORT_HANDOFF,
 )
 
-# What a refresh entered over a proved lineage freezes beside them: every
-# record an approval squash's carry is kept in -- owed, current, or in the
-# history -- and the final docs pass's completion.
+# What a refresh entered over a proved lineage freezes: the squash's carry and the docs pass's completion as well.
 LINEAGE = (
     *FROZEN,
     _pinned_keys.VERIFICATION_EVIDENCE_PENDING,
@@ -100,10 +75,8 @@ class RefreshRoad(CompletionRoad):
     def source(self, agent_result: AgentResult) -> str | None:
         """The rewritten head, where no quota stopped the run and it left the checkout clean on that head; else None.
 
-        The checkout is read as the refresh's own disposition reads it
-        (`report_refresh_outcomes._checkout_refusal`), and kept as the
-        attempt's reading: a HEAD or a tree nobody could read proves no clean
-        checkout either, so it earns no capture.
+        The checkout reading is kept as the attempt's (`returned_over`), and
+        one nobody could take earns no capture.
         """
         if _session_read._is_session_limit(agent_result):
             return None
@@ -115,11 +88,9 @@ class RefreshRoad(CompletionRoad):
     def returned_over(self, agent_result: AgentResult) -> str | None:
         """Why the checkout `agent_result` returned over refuses the refresh, as read then; "" where nothing did.
 
-        "" too where no reading was taken of that attempt -- a return no
-        report outcome qualified -- which leaves its disposition to read the
-        checkout itself. A refusal read as the run returned is never undone
-        by a later reading: a cleanup or a reset behind it makes no return
-        over a commit or loose work a refresh.
+        None where nobody could read it, and "" too where no reading was taken of that
+        attempt -- a return no report outcome qualified, or a quota stop -- which leaves its
+        disposition to read the checkout itself.
         """
         return self.returned.get(agent_result.invocation, "")
 

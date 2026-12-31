@@ -130,16 +130,18 @@ file is the durable record.
   payload; `dirty_worktree` carries `dirty_files` (how many paths git named); `unreadable_worktree` carries none, since
   naming a count there would report a failed read as an empty tree.
 
-  The three parks that emit for themselves — `_on_question` and the two checkout refusals, each of which owns a
-  watermark read and durable state writes the funnel does not — carry the same vocabulary, screened against the same
-  allow-list: `route`, `agent_role` (always `developer`; every road into them runs or resumes the dev session, the
-  docs pass included), `session_id`, `exit_code`, `retry_count`, and `pr_number`. The checkout refusals add
+  The three parks that emit for themselves — `_on_question` and the two checkout refusals, each of which stages
+  pinned-state changes the funnel does not, for its caller to write behind the event — carry the same vocabulary,
+  screened against the same allow-list: `route`, `agent_role` (always `developer`, the role whose work the park is over,
+  the docs pass included; it does not say an agent ran, since a recovery that takes up commits already on the branch
+  parks here too), `session_id`, `exit_code`, `retry_count`, and `pr_number`. The checkout refusals add
   `timed_out`, because a run the timeout killed still reaches the publication seam, while every road into the
   question park has answered a timeout above it — save a quota stop, which reaches it as a session limit whatever its
   clock said and reports no `timed_out`; the conflict route adds `conflict_round`, taken from the round the
   resume was given rather than the durable counter, which the rebase loop advances on its success path alone.
   `route` names the road rather than the stage, since one stage reaches these parks from several and one road is
-  reached from several stages: `dev_run` (a fresh or resumed developer run under `workflow:implementing`),
+  reached from several stages: `dev_run` (a fresh or resumed developer run under `workflow:implementing`, or the
+  commits a tick there takes up in place of one),
   `dev_drift_resume` (a resume an issue-body edit earned), `dev_fix` (a fix round), `docs_pass` (the single
   documentation pass), `conflict_resume` (a dev resume inside the rebase loop), `candidate_publication` (the
   shared seam every committed candidate publishes through), and `report_refresh` (a resume asking for a report alone
@@ -272,9 +274,9 @@ file is the durable record.
   `review_round`, `retry_count`.
 - `conflict_round` — `_route_pr_worktree_to_resolving_conflict` emits `action="entered"` only when the refresh-time
   rebase actually leaves conflicted files (a merely-behind-base clean rebase no longer emits this);
-  `_reconcile_parked_fixing` also emits `action="entered"` (with `stage="fixing"`) when a stuck validating-route
-  transient `workflow:fixing` park is routed to `workflow:resolving_conflict` because its worktree is out of sync with
-  the PR head (behind base, or an unpushed local rebase); every increment site (`_emit_conflict_round_incremented`)
+  `_reconcile_parked_fixing` also emits `action="entered"` (with `stage="fixing"`) when a transient `workflow:fixing`
+  park its self-recovery left stuck is routed to `workflow:resolving_conflict` because its worktree is behind base, or
+  level with it on another head than the PR's; every increment site (`_emit_conflict_round_incremented`)
   emits `action="incremented"` with `outcome`; extras: `pr_number`, `conflict_round`, `review_round`, `retry_count`,
   `outcome` (for increments), `sha`.
 - `base_rebased` — once per landed refresh-time rebase of `workflow:validating` / `workflow:documenting` /

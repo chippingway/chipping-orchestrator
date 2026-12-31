@@ -2,47 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """A change request's reviewer-feedback post: its words, and the post a later tick finds.
 
-A change request's handoff (`review_handoffs`) posts the reviewer's feedback on
-the pull request (`requested_changes._post_reviewer_feedback`) in the words
-written here (`posted`): a line naming the review and its round, then the
+A post is a line naming the review and its round (`posted`), then the
 feedback, then the receipt naming the verdict it was posted for
-(`receipted`), the hidden marker every post of this orchestrator closes on
-appended below. The id that post lands as is the anchor a failed run's
-`/orchestrator continue` replays (`fixing/continue_command`), quoting the post
-to a fresh developer. That feedback is formatted exactly once, when a live
-reviewer's verdict returns (`review_disposition.VerdictInHand.returned_by`):
-the persisted `ReturnedVerdict.feedback`, the post, the developer's prompt,
-and that replay all carry those words unchanged.
-
-A post GitHub took whose response was lost names no id, and neither does one
-a later refusal left unanchored, so a later tick's handoff looks for the post
-before it makes one (`finds`): a comment this orchestrator posted on the pull
-request in the words the verdict it hands over posts, receipt and marker
-included, is that post, and is anchored rather than posted twice. Of the line
-naming the review only the round is held to the verdict's: which reviewer it
-names, and how many rounds it counts to, are configuration a restart between
-the post and its recovery may change, and a post passed over for either would
-be posted twice. The receipt is a digest of the verdict's round, subject,
-evidence claim, verdict, and the feedback as persisted, so the same findings
-returned again over another subject -- a later report, a push, an edited
-issue, fresh evidence, the round reset -- never take the earlier verdict's
-receipted post. Analytics names the review by that digest too
-(`receipt_digest`): a reviewer retried after its verdict's write was refused
-is the same review only where its feedback and evidence claim are too -- a
-retry whose verification declaration mints fresh evidence is another, even in
-the same words -- and another where its feedback changed, so a finding's
-number names the words its developer was shown.
-The thread is read whole
-for it, since findings may quote the pinned state's marker. The author is part
-of it: the anchor is replayed to a developer as this orchestrator's own words,
-outside the author allowlist, so a comment anybody else wrote in them is never
-taken.
-
-A developer prompt quoting the request delivers that digest and the items the
-feedback numbers, counted as the review batch counts them: off the reading
-the live round's review batch shares, or read once off the persisted request
-(`delivered`) or the anchored post a replay quotes (`delivered_by`), a count
-of none included, beside the head and report that review read.
+(`receipted`), under the orchestrator's hidden comment marker (`comments._with_orch_marker`).
+How a change request is handed over behind it, and what a later tick takes instead of posting
+again, is in `docs/state-machine.md#_handle_validating-label-workflowvalidating`.
 """
 from __future__ import annotations
 
@@ -64,8 +28,7 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 
 # The receipt a post closes on above the orchestrator's marker: the digest of
-# the verdict it was posted for -- its round, recorded subject, evidence claim,
-# verdict, and feedback, as canonical JSON.
+# the verdict it was posted for (`receipt_digest`).
 _RECEIPT = "<!--orchestrator-review-feedback:sha256={digest}-->"
 
 # The line a post opens on, as `posted` writes it: the review and its round,
@@ -95,11 +58,6 @@ def posted(round_n: int, feedback: str) -> str:
 
 def receipt_digest(held: _verdicts.ReturnedVerdict) -> str:
     """The digest naming `held`, a verdict as persisted: its round, subject, evidence claim, verdict, and feedback.
-
-    The receipt a post closes on (`receipted`), and the review reference its
-    analytics records carry (`review_observations`), an approval's included.
-    The feedback is the formatted text persisted and posted, so a retry that
-    returns other words is another review.
     """
     claim = None if held.evidence is None else held.evidence.recorded()
     identity = json.dumps(
@@ -118,7 +76,7 @@ def delivered(
     """What a prompt quoting `held`'s feedback delivers: its digest, its items, and the head and report it reviewed.
 
     Its items are counted off `read`, the reading of that feedback the live
-    round took, or read off `held` where there is none.
+    round took, or read off `held` where there is none. None where it failed.
     """
     reviewed = _review_subjects.ReviewSubject
     return DeliveredFindings.of(
@@ -133,6 +91,7 @@ def delivered_by(body: str, reviewed: object) -> DeliveredFindings | None:
     """What a prompt quoting the post `body` delivers: its receipt's digest and its items; None with no receipt.
 
     The head and report beside them are those of the subject `reviewed` records.
+    None too where the items could not be read.
     """
     post = _POST_RE.fullmatch(body)
     digest = post["digest"]
@@ -154,13 +113,10 @@ def finds(gh: _client.GitHubClient, pr_number: int, held: _verdicts.ReturnedVerd
     """The newest comment this orchestrator posted on the pull request for `held`; None for none.
 
     Only a body this orchestrator posts for `held` -- the line naming its round's review, the
-    feedback it records, its receipt (`receipted`), and the marker it closes on -- is that post -- and
-    only a comment of this orchestrator's own, by the whole id it is addressed
-    by. That line is read for the round alone (`_stands`), whatever reviewer
-    and round cap it names. The thread is read whole
-    (`pr_conversation_thread`): a reviewer's findings may quote the pinned
-    state's marker, which the feedback readers leave out, and a post passed
-    over for it would be posted twice. A thread that will not read raises,
+    feedback it records, its receipt (`receipted`), and the marker it closes on -- is that post, and
+    only in a comment of this orchestrator's own that carries a whole id: `/orchestrator continue`
+    replays it to a developer as this orchestrator's, outside the author allowlist. The thread is
+    read whole (`pr_conversation_thread`). A thread that will not read raises,
     and proves nothing either way.
     """
     accepted = _comments._with_orch_marker(receipted(held.feedback, held))

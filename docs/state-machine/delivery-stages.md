@@ -73,10 +73,12 @@ changes the ID scan didn't catch (title/body edits, and edits to existing issue-
 below the watermark).
 
 `_handle_implementing` and `_handle_validating` narrow the check on a PARKED tick the same way. Each freezes its one
-reply batch before asking, and measures the requirements by what the park had already read — the frozen comments at or
-below `last_action_comment_id` — so a reply to the park is the batch's to deliver rather than a drift that resumes the
-developer on the whole thread. Only a title/body edit, or an edit to a comment the park had already read, takes the
-drift road there, and settling the batch records `user_content_hash` through the reply it delivered. An initial
+reply batch before asking. The check still hashes the live thread, and sets a change it finds there aside where what the
+park had already read — the frozen comments at or below `last_action_comment_id` — still matches the recorded baseline:
+the change is then the replies', the batch's to deliver rather than a drift that resumes the developer on the whole
+thread. Any other takes the drift road: a title/body edit, an edit to a comment the park had already read, or a reply
+where that baseline covers comments the watermark stops short of, as behind a prompt whose excerpt left some out.
+Settling the batch records `user_content_hash` through the reply it delivered. An initial
 decomposition's parked tick does the same through its own read (`stages/decomposition/replies.py`, see
 [`_handle_decomposing`](#_handle_decomposing-label-workflowdecomposing), step 2): a reply past the boundary resumes
 the decomposer session that parked rather than retiring it for a fresh decomposition.
@@ -89,13 +91,13 @@ thread ONCE, renders the resume prompt from that read, and carries the `prompt_d
 issue may mark answered are one fact. What differs is the excerpt: a drift resume quotes the WHOLE thread, so it is
 capped at 4000 characters like every other whole-thread prompt, while the reply batch quotes only the replies past
 the park's watermark and is deliberately uncapped (`resume_batch._UNBOUNDED_EXCERPT`). A cap there would record an
-omission the followup never made — it quotes every reply it was handed — and the watermark would then stop below a
-comment the developer read.
+omission and leave the omitted reply out of the followup, which quotes only replies the record names fully delivered;
+uncapped, each nonempty reply the batch may deliver reaches the followup whole.
 
 `in_review` is the one road whose prompt reads a SECOND surface, and
 `drift_delivery._pr_drift_resume_prompt` freezes both into the one record. The pull request's unread conversation is
 quoted entire below the bounded thread and recorded uncapped for the same reason the reply batch is — every comment
-handed over is quoted, so the record may name no omission the prompt did not make. The two halves stay apart in the
+an agent may be shown reaches the prompt whole. The two halves stay apart in the
 record because they answer different cursors and because only one of them is bounded. An outsider's comment is kept
 as a refused entry rather than dropped: no reader is ever owed it, so the watermark carry may cross it, and an entry
 nothing recorded would have stopped that walk on it forever.
@@ -113,12 +115,13 @@ The rules below follow from the frozen record, and they are the general rules fo
   thread, so a reply written while the agent is out is neither quoted nor crossed — and the revision recorded leaves
   it an edit for the next tick. The bounded walk an announced park takes afterwards stops below it for the same
   reason.
-- **Only a run that read the prompt settles it.** The record is settled after the run and only for an outcome that
+- **Only a run started on the prompt settles it.** The record is settled after the run and only for an outcome that
   counts the input as delivered: a shutdown kill, a live pause, and a launch the run circuit refused consume nothing,
   while a push, an `ACK:`, a timeout, and a question park all do. Delivery is not resolution — the park's reason says
-  what is wrong with the answer, not with the input. Each of the three refusals returns before pinned state is
-  written (`_ignore_if_never_invoked`, `_ignore_if_interrupted`, and the live-pause flag), so a withheld run leaves
-  the watermark, the park flags and the drift baseline exactly as it found them.
+  what is wrong with the answer, not with the input. Each of the three returns before the road writes anything behind
+  the run (`_ignore_if_never_invoked`, `_ignore_if_interrupted`, and the live-pause flag), so a withheld run settles
+  no watermark and no drift baseline. What the run circuit wrote for itself stands: a spent allowance's
+  `agent_run_limit` park changes the park flags.
 - **Only a cursor ONE reading can vouch for is settled.** Every drift road settles `last_action_comment_id` and the
   delivered stretch, the issue thread's own, for exactly what its prompt quoted there. `pr_last_comment_id` is nobody's
   settlement to write: it spans both IssueComment surfaces, and the one record that covers both — `in_review`'s — reads
@@ -145,7 +148,8 @@ its prompt fingerprints, which is also what a rotated, retired, or poisoned sess
 with -- the watermarks its settlement advances, beside the commands a retry consumed, and the records its stage's
 accounting is read off. So does every reply that remains the drift resume's continuation: the reply `validating`
 reads as the rest of a drift park or an owed report, and the reply a `resolving_conflict` park owing a report is
-answered with. A run that finished on its report is captured as it returns, and the capture moves nothing else: a
+answered with. A run that finished on its report is captured as it returns, where the capture is not refused for that
+report or for room on the comment, and the capture moves nothing else: a
 return a live hold, a lost write, or a restart kept from its disposition settles no baseline, delivered input,
 park, round, or approval merely because the run came back. Its report is handed to the delivery as the capture's
 transfer, which carries none of that input onto the report, and the dispatcher's
@@ -367,16 +371,19 @@ Result routing in `_post_user_content_change_result`:
   hold behind it asks a human for the report. Which run left the commit decides nothing; a reply that IS a report
   publishes it, since a report written over the branch as it stands describes it too;
 - on those same three stages a no-commit reply ending on a report outcome is `"reported"`: the report is recorded and,
-  behind the caller's bookkeeping, bound to the head the pull request already carries, needing no commit, and routed
+  behind the caller's bookkeeping, bound to the head the pull request already carries only where the code-publication
+  receipt and the checkout both name it (`report_settlement._binds_the_delivery`), needing no commit, and routed
   as an ack is. The tree is proved clean first, as every publication's is: a report over loose work describes
   something the pull request does not carry and could never settle, so the run parks on the tree with nothing
   recorded, and the reply resumes the session to finish and report again — the drift prompt
   asks for a report whenever the report has to change to answer the edit, so parking it as a question would stall a
   developer who finished;
-- a no-commit reply is otherwise treated as an ack ONLY when it carries the explicit `ACK: <reason>` marker the resume
-  prompt instructs the dev to emit when existing work already satisfies the edit and nothing its report says has to
-  change;
-- any other no-commit response falls back to `_on_question` and parks awaiting human.
+- a reply that pushes nothing is otherwise treated as an ack ONLY when it carries the explicit `ACK: <reason>` marker
+  the resume prompt instructs the dev to emit when existing work already satisfies the edit and nothing its report
+  says has to change;
+- any other such response falls back to `_on_question` and parks awaiting human. A run that left a tool step unfinished
+  without timing out comes here even if its HEAD moved, since nothing it left is published and its backend hands over
+  [no final message](../architecture.md#agent-subprocess-agentsrunnerrun_agent) to carry the marker.
 
 Whichever of those ends the tick, the reviewer on `workflow:validating` is held until a report recorded there is
 confirmed on the pull request — the report hold in [`_handle_validating`](#_handle_validating-label-workflowvalidating)
@@ -413,9 +420,9 @@ Per-stage specifics:
   unread for the round that owns it.
 - For **`workflow:implementing`** drift, the resume runs only when a `dev_agent` command is pinned and no
   `/orchestrator continue` grant is waiting unspent on the fresh spawn it bought; a `dev_session_id` standing with no
-  `dev_agent` is no session. With recovered unpushed commits but no session the handler parks (the commits were
-  authored against the pre-drift body). With no session, no recovered commits, and `awaiting_human=True`, park flags
-  are cleared so the fresh-spawn branch fires
+  `dev_agent` is no session. With recovered commits past base but no session the handler parks (whoever left them,
+  nothing says they answer the edited body). With no session, no recovered commits, and `awaiting_human=True`, park
+  flags are cleared so the fresh-spawn branch fires
   this tick against the updated body. Clearing that park records NOTHING — not the watermark and not the baseline:
   the pre-session road hands the edit on (`state._EDIT_OWED_BY_THE_SPAWN`) and the fresh spawn settles both, against
   the conversation its own `_build_implement_prompt` quoted and only once that run counts as delivered. So a spawn
@@ -1472,10 +1479,8 @@ because there it is the claim that this stage has already rerouted rather than a
   the record names sits open on the very commit the report is about. What a search did prove and a bare number does
   not is that the work actually got there; that is not lost, because the head read off this object has to *be* the
   recorded commit, which is strictly more than carrying it. The branch and the head repository are asked of the same
-  object, since a fork carries this repository's ref names over somebody else's commits. Every read of that
-  reading sits inside the hold boundary and not just the fetch: the client resolves its repository lazily, and the
-  state, head ref, head repository and head SHA read off the pull request are lazy too, so on a worker that has not
-  completed the object each is a request that can fail.
+  object, since a fork carries this repository's ref names over somebody else's commits. Every read of that reading sits
+  inside the hold boundary and not just the fetch, so a member that will not read holds exactly as a failed fetch does.
 
   **The pull request is read first, past the check that the record names this repository, and that is a correctness rule
   rather than a cost preference.** The terminal that drains a merged or closed pull request runs *inside* a stage
@@ -2428,7 +2433,7 @@ and handed off -- and this is what it guarantees and what stops it.
   standing against its publication is proved before the handoff and the checkout's status read after that proof, so
   the publication proves the tree on the latest reading taken before the report was handed on. A status that did not
   return, during the proof or after it, holds the capture rather than leaving a park or a push behind a report
-  already handed off, and so does any proof that did not return for a run that committed nothing, which is no
+  already handed off, and so does any proof that did not return for a run whose head reads as unmoved, which is no
   evidence there is nothing to publish (`validating/drift_reports`). On `implementing` a report with no commit
   of its own that answers a debt the issue owes publishes the branch only once it is counted ahead of its base, and
   a count that did not return holds the capture the same way rather than retiring it as a question
@@ -3341,10 +3346,10 @@ and handed off -- and this is what it guarantees and what stops it.
        the commands) rather than the nudge — and the result disposes
        through the normal commit / timeout / question paths, with no "issue body changed" notice. If the failed run
        already committed work before parking — an unfinished-command run parked `agent_execution_failed`, or any run
-       an account quota stopped, parked `agent_silent`, either park keeping its floor — its tip moved past
-       `pre_implement_sha` and above any inherited floor;
+       an account quota stopped, parked `agent_silent` — and that park kept its floor, on the terms
+       `parks._mark_retryable_park` sets, its tip must be neither `pre_implement_sha` nor the tip the branch inherited;
        when an intentional retry returns a valid `REPORT: READY` outcome with no HEAD change, that clean ahead-of-base
-       commit attributable to the failed run is published through the normal report, size, push, and PR gates, clearing
+       commit taken as the failed run's is published through the normal report, size, push, and PR gates, clearing
        `pre_implement_sha` and `park_reason`. A park needing a real
        answer (any other `park_reason`) consumes the command and posts a refusal (`_refuse_parked_continue`) once, then
        stays parked (no per-tick loop). The size gate's own `late_measurement_failed` park is answered one step
@@ -3426,8 +3431,8 @@ and handed off -- and this is what it guarantees and what stops it.
      so a HEAD that could not be read spends nothing
      ([what an unread head would otherwise republish](labels-and-state.md#pinned-state)): a baseline stands until
      something SHOWS the branch has moved off it. The road with no baseline is deliberately untouched: there the commits
-     are a previous run's whatever the probe says, and refusing them would buy a second developer over an implementation
-     the first one already finished.
+     are taken as a previous run's whatever the probe says and whoever left them, since refusing them would buy a second
+     developer over an implementation the first one may already have finished.
   4. Else gate the run on the per-issue retry budget (`MAX_RETRIES_PER_DAY`, default 3); a 24h window opens at the first
      counted spawn. Only fresh spawns count. An exhausted budget parks the issue durably as `retry_cap`, and that
      park is asked before the cap and the window both, so the notice that asked for a human is not answered by the
@@ -3470,9 +3475,11 @@ and handed off -- and this is what it guarantees and what stops it.
      requirements, so its road freezes the baseline the issue records, which the run's report is stamped with
      uncaptured too: an edit beside the command stays owed to the drift resume, its report left owed rather than
      published as that edit's answer, and a held return beside it is retired on recovery as past the issue's
-     requirements. The coordinator asks it of every
-     attempt behind that attempt's accounting, quota retirement, and live-pause reading: one that finished on its
-     report is captured whole as the issue's pending `developer_completion`, owning that field alone, so a live hold,
+     requirements. The coordinator asks it of every attempt once that attempt's hold is decided, held or not -- its
+     quota retirement, an accounting left unsettled, and the live-pause reading, each asked only where none before it
+     held the tick: one that finished on its
+     report is captured whole as the issue's pending `developer_completion`, owning that field alone, where the
+     capture is not refused for that report or for room on the comment. Once it lands, a live hold,
      a lost write, or a restart cannot discard it. An incomplete Antigravity exit or a poisoned conversation's failure
      is accounted and never captured, while the continuation or fresh retry behind it is captured on the same road,
      with its own prompt and the command that ran it. A capture sent and never confirmed, or answered over a comment
@@ -3520,18 +3527,18 @@ and handed off -- and this is what it guarantees and what stops it.
        (`AgentResult.unaccounted`) takes this same branch: the coordinator answers it `paused`, with no poisoned-session
        retry or command-recovery continuation behind it, so every developer resume on a later stage holds on it as it
        does on a live pause.
-     - `timed_out` → dispose on whether the run left a commit, which requires command completion
+     - `timed_out` → dispose on whether the head moved onto committed work, which requires command completion
        (`not unfinished_steps`) and two readings (`_timeout_left_commits`): HEAD advanced past the pre-agent SHA
        snapshot **and** the branch carries commits `<remote>/<base>` does not. A clean advance that passes both
        goes through the same committed-work seam — the size gate, and `_on_commits` past it — exactly as a normal
        completion (a clean commit produced just before/around the kill is **not** stranded behind `awaiting_human`);
-       an unfinished command, dirty tree, or run leaving nothing parks (`agent_timeout`) with `pre_implement_sha`
-       persisted for step 1's next-tick recovery — unless an account quota stopped it (`_is_session_limit`), which
-       takes `_on_question`'s session-limit park instead whatever the clock said, as the user-content-change resume's
-       timeout does too. Neither reading answers alone. The `pre_implement_sha`
-       watermark is what tells a
-       commit produced by THIS run apart from commits already carried on the branch, which `_has_new_commits` cannot
-       (it only compares to `<remote>/<base>`, which a branch can arrive at this stage already ahead of). And
+       an unfinished command or a run leaving nothing parks (`agent_timeout`) with `pre_implement_sha` persisted for
+       step 1's next-tick recovery, and a commit over a tree not provably clean takes the tree parks below — unless an
+       account quota stopped it (`_is_session_limit`), which takes `_on_question`'s session-limit park instead whatever
+       the clock said, as the user-content-change resume's timeout does too. Neither reading answers alone. The
+       pre-agent SHA (`prepared.before_sha`) is what tells a head that moved during the run from commits already on the
+       branch, which `_has_new_commits` cannot (it only compares to `<remote>/<base>`, which a branch can arrive at
+       this stage already ahead of); `pre_implement_sha` keeps it for step 1. And
        `_has_new_commits` is what says the head moved onto WORK rather than onto the base — an agent that rebases or
        resets mid-run, its own `git pull`, or another process across an hour-long run moves the checkout with nothing
        written, and read as a difference alone that publishes the base branch as an empty PR. Step 1's recovery asks
@@ -3686,7 +3693,7 @@ and handed off -- and this is what it guarantees and what stops it.
        the worktree is writable while those requests run, and one that moved is parked rather than handed to review,
        with the publication left standing. Both boundaries ask about the TREE as well as the head, because loose work
        can appear with `HEAD` never moving — so every proof about the commit passes over it, while the checkout the
-       handoff passes on is no longer the thing that was measured and nothing past the handoff reads it again. A tree
+       handoff passes on, which the reviewer reads, is no longer the thing that was measured. A tree
        that is dirty, or that `git status` could not report on, is parked as `late_candidate_moved` exactly as a
        moved head is: before the push nothing is published, after it the branch and its pull request stand and only
        the label is withheld. See
@@ -3694,16 +3701,18 @@ and handed off -- and this is what it guarantees and what stops it.
      - new commits + clean tree, past the gate → `_on_commits`: push branch, open PR (or reuse an existing open
        one), comment
        `:sparkles: PR opened: #N`, publish the developer report onto that PR, then set label `workflow:validating`
-       (the docs pass runs only as the final-docs handoff after approval). A new PR's body is `Resolves #N` and the
-       dev session, plus the agent's closing message wherever no developer report of the issue's is owed or settled,
+       (the docs pass runs only as the final-docs handoff after approval). A new PR's body is `Resolves #N`, the pinned
+       dev session, plus the supplied result's message, if any, wherever no report of the issue's is owed or settled,
        since that report is then the authority. A reused PR is only known to be open on the branch — most sharply, an
        issue relabeled out of `discussion` arrives with its plan PR open on the very branch these commits went to —
        and its description is **never rewritten**: GitHub offers no write that cannot overwrite an edit saved a moment
        earlier. It is read again by number before the report is bound and again before the handoff
        (`implementing/pr_description.py`); one that closes this issue (a keyword reference outside literal code,
-       bare or qualified with this repository) and names this dev session stands exactly as it is, legacy
+       bare or qualified with this repository) and carries the attribution line stands exactly as it is, legacy
        `_Last agent message:_` tails and human annotations included; any other parks under `report_undeliverable`
-       with the two lines to add quoted in the notice, and a failed re-read holds silently. Persists `pr_number` /
+       with the two lines to add quoted in the notice. A failed re-read parks nothing itself: before the binding it
+       leaves an owed report unbound, which holds the label, and holds nothing where none is owed; before the handoff
+       it withholds the relabel. Persists `pr_number` /
        `branch` and resets `review_round=0` and `retry_count=0` via `handoff._reset_implementing_counters`.
        The checkout is proven the issue's own on entry and again behind the head's read, immediately before the intent
        is written -- so a tree switched onto another branch while that read ran leaves its commit unrecorded -- again
@@ -3754,13 +3763,14 @@ and handed off -- and this is what it guarantees and what stops it.
        too — then the checkout, which is local, and the description last. A report edited or removed since, or one
        answering moved requirements, parks the same way; a checkout moved or dirtied during those requests parks as
        `late_candidate_moved`. A publication no report covers — the commit a run that never COMPLETED left — has its
-       requirements read afresh all the same, put to the drift check against the revision the run was handed: moved,
+       requirements read afresh all the same, put to the drift check against the revision pinned state records: moved,
        or unread, the handoff is held unparked, and the drift check the next tick opens with resumes the session
        against the edit before the owed handoff is republished.
      - **a report this build cannot deliver parks the issue** under `report_undeliverable`. Before the size gate, with
        nothing published: a report that cannot be RECORDED; a run that COMPLETED with no usable report; and every
        recovery — the restart shortcut and each road republishing a candidate a gate record named — finding committed
-       work no recorded report describes: no delivery, no transaction, and no settled pair about that commit and branch
+       work no recorded report describes: no delivery, no transaction, no `developer_report_owed` debt,
+       and no settled pair about that commit and branch
        on the pull request its receipt names. A pair that DOES match is re-read first with the requirements; an
        unreadable reading holds, and a report edited, deleted or re-headed, or requirements moved, parks. A commit a
        run that never COMPLETED left, or a timeout park's recovery republishes, is recorded as
@@ -3801,8 +3811,9 @@ and handed off -- and this is what it guarantees and what stops it.
        captured where the timeout killed the run, since the runner reports a `-1` sentinel for a process it killed. Both
        tell the operator to reply `/orchestrator continue` once the quota resets. A quota stop may follow commits the
        run made first -- beside an unfinished tool step, or over a tree it left unclean -- so the quota park keeps the
-       run's `pre_implement_sha` floor the way the execution-failure park does, and the continue retry can still publish
-       them. Past it, a run carrying unfinished command diagnostics (`unfinished_steps`) parks retryably as
+       run's `pre_implement_sha` floor as the execution-failure park does, on the terms `_mark_retryable_park` sets,
+       and over it the retry can still publish them. Past the quota stop, a run carrying unfinished command diagnostics
+       (`unfinished_steps`) parks retryably as
        `agent_execution_failed` with an execution-failure notice explaining that cancelled or partial command output was
        not accepted and the operator told to reply `/orchestrator continue`. A transient provider refusal
        (`agents/provider_failures.py`'s `is_transient_provider_failure` — `API Error: 529 Overloaded` and its 5xx
@@ -4378,21 +4389,22 @@ commit it produced carries that work as well.
 
 The replay also writes itself DOWN, because the tick that runs one is not always the tick that publishes it. The
 head it is about to replace, that head's fork point, and the pull request it is being made against go onto the
-pinned comment before the rebase runs — the `conflict_replay_*` group in
+pinned comment before the rebase runs, where all three were read and that head is the one the issue exempts
+(`replay_records._records_the_replay`) — the `conflict_replay_*` group in
 [`labels-and-state.md`](labels-and-state.md#pinned-state) — and the commit it produced is stamped on before the size
 gate is entered. That record is what a crash between the replay and the gate leaves behind, and the tick that finds
 it reads it twice. A replay moves the branch off the head it replayed, so the checkout comes back ahead of the pull
 request AND behind it — the shape `_guard_diverged_worktree` parks, since a stale branch carrying somebody else's
-commit reads the same. The record naming that head, that commit and that pull request is what lets it past, leasing
+commit reads the same. The record matching that head, that commit and that pull request is what lets it past, leasing
 the force-push to the pre-rebase head; then `conflicts/divergence._push_recovered_commits` reads it again for the
 evidence it hands the gate. The [pinned replay record](labels-and-state.md#pinned-state) must match the PR, the head
 covered by the lease and the checkout commit. Matching the head alone would let a repointed `pr_number` transfer the
 permission to another PR.
 
-Nothing else this stage publishes presents evidence, and the reason is that nothing else can say what it is
-publishing. Every other push here carries a commit somebody ELSE made — a resolution an agent authored over
-conflicted files, the unpushed FIX commits the `fixing` dead-lock reroute sends over, a commit made on top of a
-replay — and no reading off the branch tells those from a replay. Being on base tells them apart least of all: that
+Nothing else this stage publishes presents evidence, and nor does a replay with an end nothing could read
+(`evidence._rewritten`), so a push without it says nothing of who made its commit. No reading off the branch tells a
+replay from a resolution an agent authored over conflicted files, the unpushed FIX commits the `fixing` dead-lock
+reroute sends over, or a commit made on top of a replay. Being on base tells them apart least of all: that
 reroute fires on an on-base unpushed commit as readily as on a stale-base one, which is exactly why the record
 rather than a probe is what the recovery turns on. Past the grant the permission takes over: `late_transfer` falls
 back to it when a caller presents nothing and re-asks the whole permit over it. The dev-fix publications, the
@@ -4653,8 +4665,8 @@ hands the gate the remote tip that reading was compared against. Read off the he
 names a publication the pull request cannot be matched to and parks `late_measurement_failed` — and every retry behind
 it parks the same way, so the accumulated code and the report describing it never leave the checkout. Where the probe
 refuses about the REMOTE — a failed fetch, a divergence git would not count, a remote that moved, a checkout that
-moved under the count itself — a run
-that committed falls back to the head it began at, which is the in-sync reading and the one the gate then refuses on
+moved under the count itself — a run that committed falls back to the head it began at, where that one read:
+it is the in-sync reading and the one the gate then refuses on
 if the pull request has moved at all: none of those is evidence against the commit in hand, and the push they produce
 is leased to a head a remote that really moved rejects rather than overwrites. A tree that is not provably clean is
 the refusal that is not about the remote at all, and the disposition stops the publication on it before the push
@@ -5277,10 +5289,11 @@ no such debt.
      one that moved while the push was being made, and a landing finished as a no-op with no approval behind it,
      leave the rewrite finished, since no branch may be left standing mid-rewrite, but the move is held and the
      handoff it leaves is dropped on the next tick — for a fresh reviewer, or for the drift check to answer the
-     edit. An issue with nothing recorded costs one
-     lookup on the pinned comment and a reading of `verification_evidence_current`: evidence an approval's squash
-     carried onto a head it did not run on, whose review subject no longer stands
-     (`verification_current.carry_answers`) or that `review_approved_evidence` no longer names, is invalidated there
+     edit. An issue with nothing recorded is answered off
+     the pinned collapse record, settled handoff, and `verification_evidence_current`: evidence an approval's squash
+     carried onto a head it did not run on, whose review subject no longer stands (`verification_current.carry_answers`)
+     or that the approval no longer rests on (`squash_evidence._rests_on`: `review_approved_evidence` does not name it,
+     a later revision was spent, or its handoff does not describe it), is invalidated there
      (`squash_evidence.carry_unanswered`), and the approval it was carried for with it (`review_approved_subject`
      written `null`; one another road recorded in its place, of another subject, stands), in a
      guarded commit of its own staged on the comment read afresh and held to the bound evidence records, to
@@ -5288,7 +5301,8 @@ no such debt.
      (`developer_report_owed`, an undeliverable `park_reason`, and the report records) -- a claim, an approval, a review
      subject, or a debt another road moved meanwhile, before that reading or under the commit, holds the tick with
      nothing written, and every field the invalidation does not own is kept -- the tick spent on it, ahead of
-     any round it could be handed to —
+     any round it could be handed to, save where the comment has no room to retire the evidence: that then stands, the
+     approval it was carried for goes all the same, and the tick carries on —
      the issue the documenting stage or `in_review` hands back over such a carry arrives here; one carrying only
      the `late_collapse_handoff_sha` a finished handoff left moves the label that handoff
      never got to move (and drops the record behind it), or drops it unspent where the pull request has since moved off
@@ -5333,8 +5347,9 @@ no such debt.
      the `review_subject`, `review_returned_subject`, and `review_approved_subject` the comment carried when the tail
      last read or wrote it, which every proof since was taken over -- the label stays and nothing it holds is
      written, and the next tick answers what moved. Neither road holds a returned
-     verdict — no reviewer ran behind them — so a `review_returned_verdict` waiting beside the handoff, a later
-     round's, is left for the road that finishes it and holds the move, while the handoff record ends.
+     verdict — no reviewer ran behind them — so a `review_returned_verdict` waiting beside the handoff, a later round's
+     or this approval's own where its tick died before ending it, is left for the road that finishes it and holds the
+     move, while the handoff record ends.
   2. Awaiting-human path: resume on the dev's locked spec; on a successful pushed fix, bump `review_round` and stay on
      `workflow:validating`. A park standing over an unanswered requirements edit is the one claim that changes what the
      resume's answer MEANS, since a reply to a park is no drift and this is the road that delivers it. Two parks carry
@@ -5357,9 +5372,11 @@ no such debt.
      **Recovery follow-up** described below before clearing the park. An `agent_timeout` park is answered by the
      BRANCH rather than by the run, whether that run committed or not, and on every road rather than on the
      requirements-drift one alone.
-     `pre_dev_fix_sha` decides ONE thing there: whether the killed run committed at all. It is the head that run
-     began at, which is where the round found the checkout and not where the pull request is — a resume can commit
-     and be interrupted before anything is written, so the round behind it opens on a commit the publication has
+     `pre_dev_fix_sha` decides ONE thing: whether the run is taken to have committed. It is the head that run began
+     at, recorded empty where nobody could read it, and the run is taken to have committed only where the checkout's own
+     head reads now and is another -- so an empty record beside a head that reads counts as a commit, and a head that
+     will not read as none. It is where the round found the checkout and not where the pull request is — a resume can
+     commit and be interrupted before anything is written, so the round behind it opens on a commit the publication has
      never carried. Read as the publication, a clear taken over it hands the next reviewer a checkout the pull
      request is short of, and a push pinned to it names a head the pull request never had and is refused unmeasured,
      parking a human over work the branch is holding. So the reading decides —
@@ -5543,8 +5560,8 @@ no such debt.
        unfinished command, a
        quota stop whatever its message closed on, a commit, loose work, a checkout nobody could read, and every other
        return the road refuses earn none, their accounting alone kept. A launch the run circuit refused and
-       a shutdown kill write nothing and are asked again next tick; a live pause, or a capture never confirmed, writes
-       nothing past the run's accounting and its capture, which the
+       a shutdown kill leave the refresh to be asked again; a live pause, or a capture never confirmed, writes
+       nothing past what the run's own owners landed, such as its accounting and its capture, which the
        [captured-completion recovery](#the-captured-completion-recovery-every-dispatch) finishes once the hold is
        gone, with no developer run. What the run left is read by `report_refresh_outcomes.py`, the checkout's HEAD
        the one the capture names, read as the run returned: a `REPORT: READY` over a checkout still clean on the
@@ -5581,7 +5598,7 @@ no such debt.
        it writes -- a report alone, with no commit -- is published once exactly as written, settles, and pays the
        debt, and the reviewer is handed it, with no later tick posting it again or repeating its settlement; until
        then the tick holds with nothing run. Every refresh tick ends
-       there, a settled one included: the next tick finds the debt paid.
+       there, a settled one included; what a later tick runs is asked then.
      - **Held for nothing.** Anything else -- a claim nobody can read, another pull request or branch than the issue
        pins or the settled report is on, a head somebody pushed over the rewrite, a settled report of neither head
        that no
@@ -5717,7 +5734,7 @@ no such debt.
      that timed out parks `reviewer_timeout`, which the next quiet tick retries. A Codex reviewer its provider
      stopped parks through `provider_stops.parks_a_provider_stop`: one whose last turn failed on the account's usage
      limit (`provider_failures.codex_usage_limit_failure`) parks `reviewer_usage_limit` instead of reading as the
-     crash its empty final message would otherwise be. The stop is read off the
+     crash its empty final message beside a non-zero exit would otherwise be. The stop is read off the
      `codex exec --json` stream on stdout, which that turn leaves beside an empty `-o` file. A review that completed
      and only quoted the provider's words is no stop. The park lands in the run's own guarded commit
      (`review_writes.parks_the_return`) with the correlation fields the timeout park carries, and the run stays the
@@ -5945,9 +5962,9 @@ no such debt.
        (`review_coverage._approval_holds`); an edit or a push during the squash is work nobody reviewed — and unless
        the pinned comment, read last, still carries the report, `pr_number`, `review_returned_verdict`, and
        `verification_evidence_*` records in hand, and the three review subjects as it carried them when the tail last
-       read or wrote it; the next tick answers whatever moved, through step 1's handoff reading. A
-       `review_returned_verdict` still waiting there is a later review than the approval this handoff finishes, so
-       the label is not moved past it and the handoff record ends all the same. That record is ended over the
+       read or wrote it; the next tick answers whatever moved, through step 1's handoff reading. The label is not moved
+       past a `review_returned_verdict` still waiting there, a later review's or this approval's own, and the handoff
+       record ends all the same. That record is ended over the
        comment read again once the label has moved, and only where it still names the commit this handoff
        finished beside the report, `pr_number`, `review_returned_verdict`, and `verification_evidence_*` records the
        move was taken over, and beside the three review subjects as the comment carried them just ahead of the move,
@@ -6026,7 +6043,7 @@ no such debt.
        `agent_execution_failed` without publishing or clearing the reviewer anchor, watermarks or local edits. When
        a fix is committed and published, feedback watermarks are settled and `pre_implement_sha` is
        cleared on return to `workflow:validating`. A run that
-       COMMITTED and handed over no usable report — including one that did not finish, which the engine exempts from
+       COMMITTED and handed over no usable report — including an unfinished one no timeout stopped, exempt from
        the contract because the roads that exemption serves publish
        nothing either way — parks under `report_undeliverable` with nothing pushed, the commit in the worktree and
        the round unspent, in this road's own words rather than the engine's; a run an account quota stopped, there
@@ -6191,7 +6208,7 @@ no such debt.
      resume, and the CHANGES_REQUESTED fix resume) re-checks a FRESHLY fetched issue via `_paused_during_agent_run`.
      On a hit the handler returns WITHOUT running its result handler (`_post_user_content_change_result` /
      `_post_requested_fix_result` / `_handle_dev_fix_result`), so no comment posts, no push, no `review_round` bump,
-     no relabel, and no pinned-state write but the run's charge and accounting -- and, on the CHANGES_REQUESTED fix
+     no relabel, and no pinned-state write but those the run's own owners land, such as its charge -- and, on the third
      resume, the capture of a report the run finished on. The committed work stays on the branch, and the
      CHANGES_REQUESTED path leaves the pre-spawn `workflow:fixing` flip standing, its request still handed. Once the
      label is removed, a capture is finished by the
@@ -6207,7 +6224,8 @@ no such debt.
   pushed fix or a report delivered with no commit) OR `workflow:decomposing` (the size gate held a fix or a
   transient-park recovery push) OR no
   label change with `review_round` bumped (awaiting-human resume, drift, transient-park recovery push — except where
-  an `in_review` hand-back already reset the budget for exactly that publication) OR no label
+  an `in_review` hand-back already reset the budget for exactly that publication, that round is already counted, or
+  an owed report's record carries it) OR no label
   change and no reviewer (a developer report still owed) OR a HITL park.
 
 ## `_handle_in_review` (label `in_review`)
@@ -6421,21 +6439,22 @@ says a mention was posted (the pickup anchors one on every issue it starts, so o
 when the pair has no wording. The outcomes that healed nothing — `stuck`, `unsettled`, and `held`, the
 `_RECOVERY_HOLDS_THE_PARK` set — post nothing at all, so a still-failing retry stays silent poll after poll.
 
-Exactly one lands per park episode, and the receipt for that is the thread rather than pinned state. The post and
+What keeps a second one off a park episode is the thread rather than pinned state. The post and
 the write that clears the park are two operations, so a process that dies between them leaves GitHub holding a
 comment no local record names — any receipt written beside the clear would die with it. So every follow-up carries
 `_RECOVERY_FOLLOWUP_MARKER` (`<!--orchestrator-recovery-followup-->`), and `_episode_already_announced` looks for it
-among the comments past `last_action_comment_id` before wording a new one. That watermark is the park's own mention
-id — the bounded walk every such park takes reaches that mention whenever nothing unread sits under it, and an unread
-reply is what keeps the recovery from firing at all — which scopes the search to this episode: a later park stamps a
-higher one, so an older follow-up sitting below it cannot silence the next recovery. A forged marker costs its author
-the notification they would have been spared anyway.
+among the comments `comments_after` returns past `last_action_comment_id`, none of them quoting the pinned-state marker,
+before wording a new one. That watermark is the park's own mention id where the bounded walk every such park takes
+reached that mention — nothing unread sat under it — and there the search is scoped to this episode, an older follow-up
+sitting below it. A walk that could not re-read the thread leaves the mark where it was
+(`engine/park_watermarks._read_this_far`), so an earlier episode's follow-up can sit above it and this recovery posts
+none. Nothing asks who wrote the marker either, so an episode with a forged one among them gets no follow-up.
 
 The late size gate's `late_owner_unreadable` park heals the same way and by the same rules, from its own owner
 (`late_owner_settlement.py`) and under its own marker (`<!--orchestrator-late-owner-recovery-->`), so a follow-up
-from one mode's episode cannot silence the other's. Two things differ. Its retry hangs off a durable
+from one mode's episode cannot silence the other's. One thing differs. Its retry hangs off a durable
 `late_owner_check_pending` on the generation rather than off the park, since the routes it has to survive skip the
-park entirely; and its follow-up is posted *before* the write that clears the park rather than after, so the crash
+park entirely. Its follow-up is posted *before* the write that clears the park, as theirs is, so the crash
 window loses the write instead of the sentence — which the thread-marker check then makes free to repeat. A park
 whose own notice GitHub refused (`late_park_notice` still owed) heals silently: it told nobody anything, so there is
 no alarming last word to retire and a follow-up would be the first thing the episode said. What that park is and why
@@ -6469,13 +6488,14 @@ reading the thread's tip.
 Each stage takes that batch ONCE per parked tick and hands it on: `workflow:implementing`'s handler freezes it before
 `_handle_parked_continue_command`, whose passthrough hands the same batch to the drift check and the resume, and
 `workflow:validating`'s handler builds `_AwaitingValidation` before its drift check. A command or reply landing after
-that read is in no part of the tick. The drift check on a parked tick measures the requirements by what the park had
-already read — the frozen comments at or below its watermark (`_ReplyBatch.answered`) — so replies to the park are the
+that read is not in the batch; an implementing `retry_cap` park reads the thread for itself. The drift check hashes the
+live thread, and sets a change it finds there aside where what the park had already read — the frozen comments at or
+below its watermark (`_ReplyBatch.answered`) — still matches the recorded baseline: replies to the park are then the
 batch's to deliver rather than an edit that takes the drift road, which would quote those replies inside a
 whole-thread excerpt (control commands included) as the body edit they are not, and settle THAT read once its run is
 back — the reply crossed under a prompt cut at 4000 characters where the batch it belongs to is deliberately
-uncapped so nothing the followup quotes can be recorded as an omission. Only a change the replies do not
-explain — the title, the body, a comment the park had already read — is drift. The batch's delivery record names the
+uncapped so each nonempty reply it may deliver reaches the followup whole. Any other change is
+[drift](#user-content-drift-detection), whenever it landed. The batch's delivery record names the
 requirements revision it answers — the fingerprint of the frozen read through the last reply it delivers — and the
 settlement records it as `user_content_hash`, so a delivered reply never comes back as an edit, on this stage or the one
 a handoff reaches. Every classifier on the thread — the parked-continue classifier, the measurement park's
@@ -6636,8 +6656,7 @@ of those recoverable without telling a human twice
   3. Open issue with no `pr_number` (manual relabel) → park (`missing_pr_number`).
   4. **Everything this issue's report obligation owes**, ahead of the scan below
      (`stages/fixing/report_recovery.py`). The position is the whole point: what a dead tick consumed rides the same
-     record, so a scan running past it reads that feedback as unread, pays a second developer to answer it, and
-     replaces the first developer's report with the second's.
+     record, so the scan reads that feedback as unread until the record is finished.
 
      Three questions, in the order they can be asked. A round whose **hand-back was written and whose relabel never
      landed** is relabelled to `workflow:validating` and nothing more: the hand-back's own write already retired the
@@ -6677,8 +6696,8 @@ of those recoverable without telling a human twice
      since the comment is asked again behind it and the tick's state is withheld rather than written back over that
      road's evidence, verdict or newer record. A record nobody can READ parks
      under `report_undeliverable` with the record untouched, since the debt is claimed by the key alone and reading it
-     as an absence lets the scan through. The two refusals no later poll takes back -- a worktree GONE, and a tree this
-     host proved DIRTY -- announce once and RELEASE the record as they park, with the pairs it froze applied in that
+     as an absence lets the scan through. The two refusals a human answers -- a worktree GONE, and a tree this host
+     proved DIRTY -- announce once and RELEASE the record as they park, with the pairs it froze applied in that
      same write: left there, restoring or cleaning the checkout would publish the report and send the issue to review,
      which is the decision the notice exists to put in front of a human. That write is the park's own guarded commit
      (`engine/report_delivery.parks_the_debt`), owning the delivery and the transaction it superseded beside the park
@@ -6728,7 +6747,7 @@ of those recoverable without telling a human twice
      standing by the next tick, which posts no second notice.
      A cleared anchor an owed launch needs is written back ahead of it in a guarded commit of its own, decided on the
      park's flags too and never made over a reading that shows a park standing, and every write here refused withholds
-     the tick's state.
+     the tick's state where `ReportCommit.withholds` says so.
   5. Rescan unread feedback across all four surfaces, each past the reader or readers it answers to, reading the two
      IssueComment-space surfaces through the same per-surface cursors `_handle_in_review` uses — the issue thread
      past `pr_last_comment_id` with everything the delivered stretch covers dropped, the PR conversation past
@@ -6771,18 +6790,18 @@ of those recoverable without telling a human twice
      the park, and **replay the preserved feedback batch** (`_reconstruct_pending_fix_batch`) — the validating route's
      anchor quoted as posted — carrying the fresh
      feedback that says something (`_carried_fresh_feedback`) — any guidance posted with or beside the command,
-     verbatim — but NEVER the bare command itself: a replay renders what it is handed as PR feedback to implement, so
+     verbatim — less the bare commands in it (one the batch rebuilds stays): a replay renders both as PR feedback, so
      the command line would read as work to do. The rebuilt issue-thread half is cut from the SCAN's own read of that
      surface rather than a second one, for the reason step 9 takes everything else off it: a bookmarked comment
      edited or deleted in between would reach the developer in the prompt while the requirements fingerprint beside
      it never saw it. Dropping the bare command strands nothing, because what the resume settles is the
      replayed batch JOINED with the whole fresh rescan, each item against the reader of the surface it was posted on —
-     so the command is recorded as answered on the surface it was typed into and does not re-fire next tick. Resume
+     so the command is handed to the settlement on the surface it was typed into (step 10 bounds its reach). Resume
      the fresh dev on that batch, skipping the debounce; **refuse** — a content-free continue (every fresh comment is
      a bare command) on a park it cannot retry (an unsafe park needing real human guidance, both `park_reason=None`;
      or an eligible reason with **no reconstructable batch**, e.g. a validating-route park whose reviewer anchor was
-     never recorded or has since been deleted): the command comment is consumed on the surface it was posted on (so
-     the refusal does not re-fire, and a later route reads the answered command as answered) and a note is posted, and
+     never recorded or has since been deleted): the command comment is handed to the settlement the same way (so where
+     the cursor reaches it, no refusal re-fires and a later route reads it as answered) and a note is posted, and
      the issue stays parked; **passthrough** — the command arrived alongside genuine guidance on a park with no
      replayable batch. That one is RESOLVED here rather than left to fall through: the park comes down and the resume
      below is handed the fresh reading minus the bare command itself, skipping the debounce exactly as a replay does.
@@ -6802,18 +6821,20 @@ of those recoverable without telling a human twice
      - **Transient reason** (`push_failed` / `agent_timeout` / `reviewer_timeout` / `reviewer_failed` — the
        `_VALIDATING_TRANSIENT_PARK_REASONS` set) **and a park this road may answer** → call
        `_try_recover_validating_transient_park`. The validating route (`pending_fix_at` unset) always is, and so is
-       one shape of the in_review route: a `push_failed` park with a report still OWED, where both groups the route
-       would mis-account are frozen on that report's record and the default would otherwise hold the issue on a park
-       nothing clears. On `cleared` or `pushed`, post the recovery follow-up (see the
+       one shape of the in_review route: a `push_failed` park with a report still OWED, where a report this route
+       recorded carries the readers and the round on its own record and the default would otherwise hold the issue on a
+       park nothing clears. On `cleared` or `pushed`, post the recovery follow-up (see the
        **Recovery follow-up** note above) and clear the park. With no report owed, clear `pending_fix_*` and flip back
-       to `workflow:validating` (the helper bumps `review_round` on `pushed`). With one owed, nothing is cleared or
-       counted here at all: the report the retry's own push is the publication for goes out first — bound to the
-       commit THAT attempt's receipt names, never the standing value — and the hand-back behind it applies the pairs
-       the record froze and takes the park down with the mark. On `stuck`, fall through to the worktree-drift check
+       to `workflow:validating`; a round the retry's push spends, if any, rides that push's own write
+       (`recovery._publish_recovered_fix`). With one owed, the park's clear goes down with the next write — the
+       report's binding, where one lands — and not with the hand-back. No bookmark is cleared here, and no round
+       counted where the report's record carries it: behind a retry that answered `pushed` the report is bound to the
+       commit the publication receipt then names, where the pull request, read again, stands on it, and its settlement
+       and the hand-back behind it write as step 11 says. On `stuck`, fall through to the worktree-drift check
        below. On `unsettled` — the reading of the BRANCH is what withheld the clear, either because nothing could
        place the checkout against its pull request or because a drift park stands over a commit the pull request has
        not got — the tick stops with the park exactly as it was filed and nothing announced: the reroute below may
-       not re-read that park as a base advance, since reconciling it publishes the checkout with no report debt
+       not re-read that park as a base advance, since reconciling it can publish the checkout with no report debt
        staged for whatever it carries. On `held` — the publication seam held the candidate the retry was about, which
        ends the recovery tick, and the retry has already written the pinned state that hold left — the tick stops
        outright: no follow-up, no clear, no drift reroute, and no relabel, since among others the seam parked the
@@ -6826,20 +6847,22 @@ of those recoverable without telling a human twice
        HITL contract.
 
      **Worktree-drift dead-lock breaker** (`_reconcile_parked_fixing`). Reached only from the
-     stuck-validating-route-transient branch above — an `unsettled` answer stops in the dispatch instead — so the
+     transient-reason branch above — an `unsettled` answer stops in the dispatch instead — so the
      park that arrives is one whose self-recovery could not clear the condition, and whose
-     underlying cause may be a base advance that landed mid-park (the per-tick base sync deliberately stands down on
-     every `awaiting_human` park — `_sync_pr_worktree_to_base` returns at its `awaiting_human` gate — so nobody else
-     will sync this worktree). On a clean worktree the breaker routes to `workflow:resolving_conflict` — seeding
-     `conflict_round` when absent, clearing the park, posting a PR notice, emitting `conflict_round`
-     `action="entered"` (`stage="fixing"`) — in either of two shapes, both reconciled by the conflict handler, which
-     owns rebasing AND publishing a PR branch:
+     underlying cause may be a base advance that landed mid-park (under a park a stage left, as these are, the
+     per-tick base sync starts no rebase — `base_sync/eligibility._auto_rebase_retry_decision` — so nobody else brings
+     this worktree onto it). On a worktree listing no loose path the breaker routes to `workflow:resolving_conflict` —
+     seeding `conflict_round` when absent, clearing the park, posting a PR notice, emitting `conflict_round`
+     `action="entered"` (`stage="fixing"`) — in either of two shapes, both handed to the conflict handler, which owns
+     rebasing AND publishing a PR branch:
        - **behind `<remote>/<base>`** (a local `rev-list HEAD..<remote>/<base>`) → needs a rebase;
-       - **already on base but local HEAD ≠ the live `pr.head.sha`** (a rebase a prior run ran but never pushed) →
-         needs a force-publish (see `_handle_resolving_conflict` below).
+       - **already on base but local HEAD ≠ the live `pr.head.sha`** → only the two SHAs are compared, so an unpushed
+         rebase, an unpushed fix, and a moved remote read the same; whether anything is published over that head or the
+         divergence parks is `conflicts/divergence.py`'s to decide (see `_handle_resolving_conflict` below).
 
-     The routing decision is cheap — no extra fetch, since `pr` was already fetched this tick. With no drift (the
-     worktree is in sync with the PR head), or a dirty worktree, the park is left intact and the issue keeps
+     The routing decision is cheap — no extra fetch, since `pr` was already fetched this tick. With no drift read (the
+     behind count could not be read, or it is zero and the two heads agree or one could not be read), or a loose path
+     listed, the park is left intact and the issue keeps
      awaiting a human. An operator who wants to freeze this reconciliation applies `paused`, which hard-skips the
      issue at dispatch so the breaker never runs. The `pending_fix_*` bookmarks and in_review watermarks are left
      untouched so the eventual in_review re-entry still re-discovers the feedback.
@@ -6874,11 +6897,15 @@ of those recoverable without telling a human twice
      route's record it closes nothing here, and the bounce carries on to spend the round its own push earned. Where
      the branch PROVED it is carrying nothing to publish and the report is still owed, the relabel is held and the
      wait nothing left can end is announced once under `report_undeliverable` rather than kept in silence. That park
-     is taken only on a proof: a reading that REFUSED is answered by the retryable hold below it instead, since the
+     is taken after a failed push and over a checkout not on disk too, but never over a reading that REFUSED, which is
+     answered by the retryable hold below it instead, since the
      report is owed a publication and the refusal is the whole reason there is none -- held as a report no road can
      move, the retry never happens and a reading that comes back a poll later ends nothing.
+     Nor does it replace a park already standing: a quiet retry of that hold whose push
+     fails keeps `stranded_unproved`, and is retried again.
 
-     A worktree that is not on disk and a failed push bounce without pushing and without touching the round — the
+     With no report owed and no frozen pair left uncounted, a worktree that is not on disk and a failed push bounce
+     without pushing and without touching the round — the
      commit stays on the branch for a later push to carry. A probe REFUSAL does not bounce: a tree nobody could read,
      a tree holding loose work, a fetch that failed, a divergence git would not count, a remote that moved, and a
      checkout whose own HEAD read as something other than the tip the counts were taken against are
@@ -6890,13 +6917,13 @@ of those recoverable without telling a human twice
      published, and the hand-back retires the park in the write that relabels — a refusal that comes back the same
      holds again in silence, and a human reply still takes the ordinary resume road. A report owed over such a
      branch rides that same park and that same retry: the record is untouched, so the poll that publishes the commit
-     binds the report to it and hands the round back in one go. Only a
-     branch PROVED to be standing where its publication is lets the relabel through. A candidate the gate HELD stops
+     binds the report to it and hands the round back in one go. No refused reading
+     lets the relabel through. A candidate the gate HELD stops
      the bounce outright. Held for the adjudication, the issue is on `workflow:decomposing` by then, and relabeling
      over it would publish the very question the gate just opened. Held over work no report describes, the label and
      `review_round` stay where they were, and the debt stands until a report retires it.
      This exit is the validating route's LAST chance at that commit: the
-     reviewer feedback that started the round is orchestrator-authored, so the step-4 rescan filters it out and no
+     reviewer feedback that started the round is orchestrator-authored, so the step-5 rescan filters it out and no
      later tick re-runs the dev on it.
   8. **Quiet window**: compute the newest `created_at` (or `submitted_at` for review summaries); if younger than
      `IN_REVIEW_DEBOUNCE_SECONDS`, return.
@@ -6914,7 +6941,8 @@ of those recoverable without telling a human twice
 
      Three outcomes are ignored entirely BEFORE the ACK
      fast path, the stranded-fix check, and the settlement below, and each returns WITHOUT writing pinned state past
-     the run's charge, its accounting, and a capture, so nothing is settled, `awaiting_human` is untouched, and the next
+     what the run's own owners landed -- its charge and accounting, a quota-stopped conversation's retirement, a failed
+     one's drop, a capture, or the `agent_run_limit` park that sets `awaiting_human` -- so nothing settles and a later
      tick re-discovers the same feedback: an `interrupted` resume a shutdown killed, a launch the run circuit never
      invoked (`guards._ignore_if_never_invoked`), and a mid-run `paused` / `backlog` -- on the validating route a report
      the held run finished on captured beside its accounting, the launch having carried the change request's road
@@ -6928,25 +6956,27 @@ of those recoverable without telling a human twice
      request's three readers), for the
      [captured-completion recovery](#the-captured-completion-recovery-every-dispatch) to finish once the hold comes
      off. An `ACK:`, a question, a timeout, or a failure finishes on no report and is captured on neither route, so a
-     held one is accounted and nothing more: the next tick answers the batch afresh. Past them the prompt reached an
+     held one leaves its batch unsettled, for a later tick to answer afresh. Past them the prompt reached an
      agent, so
      the batch it quoted is delivered and is **settled** right there (`_settle_consumed_feedback`), ahead of every
      disposition below, because the size gate's own durable write and a park's both land inside that disposition and a
-     settlement taken afterwards would be lost to a crash in the window a hold's relabel opens. The one outcome that
-     settles nothing is a run that finished on a **report outcome** (`report_outcomes._finished_on_a_report`): a
+     settlement taken afterwards would be lost to a crash in the window a hold's relabel opens. A run that left steps
+     unfinished settles nothing, and neither does one that finished on a **report outcome**
+     (`report_outcomes._finished_on_a_report`): a
      `REPORT: READY` / `REPORT: VERIFIED` reply owes a publication this tick cannot promise, and feedback recorded as
      answered for a report no reviewer has is the reading that fork refuses. Then the two replies this round may act
      on no half of, held for a human ahead of every road below (`stages/fixing/reporting.py`): a message that reached
-     for the report contract and MISSED, and a round that COMMITTED over a report an earlier tick recorded, whose
-     record describes the branch before that commit. The head is read on every finished run for that second one, a
+     for the report contract and MISSED, and a round that COMMITTED with no report of its own over a debt already
+     standing, whose record, if any, describes the branch before it. Either parks as the session limit where an account
+     quota stopped the run. The head is read on every finished run for that second one, a
      timed-out one included: a timeout is a way to commit like any other, and the park it earns has a recovery that
-     PUSHES what the run left -- read as a run that committed nothing, that work reaches the pull request under a
+     PUSHES what the run left -- read as a run that committed nothing, that work can reach the pull request under a
      report written before it existed, since the road that publishes it reads only the debt the earlier report still
      satisfies. A run nobody heard the end of is held to nothing else here: its own park answers it, and the recovery
      behind that park is what a missing-report park would take away.
 
      Then the report contract itself — the report of a commit this
-     run made is recorded ahead of the size gate, and a run that committed with none parks instead, an unfinished one
+     run made is recorded ahead of the size gate, and a run held to it that committed with none parks, an unfinished one
      in this road's own words since the engine exempts it and this road publishes. Every report this round records,
      on either route, is decided on the park the resume answers as the tick read it
      (`stages/fixing/reporting._PARK_FLAGS`), since the write that hands the report on takes that park down: a park
@@ -6999,8 +7029,8 @@ of those recoverable without telling a human twice
      `_on_question` and
      parks awaiting human — a no-ACK reply may be a real dev question, and we cannot tell by inspection (a dirty tree,
      failed fetch, or a remote that moved past the local view also falls back to this park rather than pushing blind).
-  10. **Delivery settlement** (`_settle_consumed_feedback`, applied in step 9 ahead of the disposition): regardless of
-      dev outcome, each reader advances ONLY to the max id consumed on the surface that reader owns, ratcheted forward
+  10. **Delivery settlement** (`_settle_consumed_feedback`, applied in step 9 ahead of the disposition, for the runs it
+      names): each reader advances at MOST to the max id consumed on the surface that reader owns, ratcheted forward
       — tighter than a broad bump so a concurrent human comment that landed mid-handler survives to the next tick.
       Issue-thread items settle `last_action_comment_id` and the delivered stretch's upper end
       `delivered_through_comment_id` beside `pr_last_comment_id`, so moving the issue between `workflow:fixing`,
@@ -7024,32 +7054,33 @@ of those recoverable without telling a human twice
       The `pending_fix_*` bookmarks are NOT touched here:
       an explicit `/orchestrator continue` retry rebuilds its batch from them after these readers have moved past it,
       and what such a retry settles is the batch it REPLAYED joined with the fresh rescan — so the bare
-      `/orchestrator continue` the prompt deliberately drops is still recorded as answered, on the surface it was
+      `/orchestrator continue` the fresh feedback drops is still recorded as answered, on the surface it was
       posted on.
   11. **On a published report**: the write that completes the publication applies the pair the record froze — the
        bookmarks the consumed batch clears, and `review_round` per the route discriminator (in_review route resets to
        0, since the previous approval was for the prior head; validating route bumps by 1, same review cycle) — and
        raises the `fixing_round_settled` mark, the one thing that write cannot do for itself being to move a label.
-       The hand-back behind it retires that mark in a write of its own, takes down the `push_failed` park that
-       publication is the answer to — that one and no other, since an `agent_timeout` park belongs to whichever round
-       left it and a LATER round can leave one over feedback this report says nothing about — and only then flips to
+       The hand-back behind it retires that mark in a write of its own, takes down the park that publication is the
+       answer to — `push_failed` or `stranded_unproved`, no other, since an `agent_timeout` park belongs to the round
+       that left it and a LATER round can leave one over feedback this report does not answer — and only then flips to
        `workflow:validating`: a tick dying between the two has to leave a round nothing can mistake for one that just
        settled. What such a tick does leave -- the mark down, the round stamped handed back, the label unmoved -- is
        the first thing step 4 asks about on the next poll, which takes the relabel again while no reviewer has
-       returned over that round's report. On a round that PUSHED and owes no report, the round and the
-       bookmarks were already closed by the size gate's own receipt write and this exit re-applies the identical
-       frozen pair, which is a no-op rather than a second count. Re-applying is what makes a replayed publication or
+       returned over that round's report. On a round that PUSHED and owes no report, the round and the bookmarks are
+       closed by the size gate's own receipt write wherever it makes one, and this exit applies the identical frozen
+       pair, so nothing is counted twice. Re-applying is what makes a replayed publication or
        handoff safe. Docs do not run on this exit.
 - **Output**: terminal `done` / `rejected`, OR label flipped to `workflow:validating` (a published report, a pushed
   fix owing none, the hand-back a round whose report settled earns -- its own, the recovery's (step 4), or the retry
   that landed a failed push -- the relabel a written hand-back never landed (step 4), OR no-new-feedback bounce),
-  OR label flipped to `workflow:resolving_conflict` (stuck validating-route transient park while the worktree
-  is out of sync with the PR — behind base or an unpushed local rebase), OR label flipped to `workflow:decomposing`
+  OR label flipped to `workflow:resolving_conflict` (a transient park the self-recovery could not clear while the
+  worktree is behind base, or level with it on another head than the PR's), OR label flipped to `workflow:decomposing`
   (the size gate held a fix, a stranded-fix bounce, a transient-park recovery push, or a candidate that recovery
   published), OR label flipped to
   `in_review` (in_review route, ACK fast path on this tick only), OR a HITL park (`report_undeliverable` for a record
   nobody can read, a checkout that refuses for good, a reply that missed the report contract, a run that committed
-  and did not finish, a commit over a standing record, or a report no road left on this issue can move; and
+  and reached the report recorder unfinished, a commit with no report over a standing debt, or a report no road left
+  on this issue can move; the session limit where a quota stopped such a run; and
   `stranded_unproved` where the bounce could not place the branch against its pull request, which is the one park
   here waiting on a READING rather than on a person), OR a no-op
   (quiet-window wait, missing-PR park already set, or a reading this poll could not take).
@@ -7058,8 +7089,8 @@ of those recoverable without telling a human twice
 - **Trigger**: each tick while label is `workflow:resolving_conflict` (set by an operator relabel, by
   `_refresh_base_and_worktrees` when the auto rebase actually left conflicted files — a merely-behind-base PR rebase +
   push lands directly on `workflow:validating` — or by `_handle_fixing`'s worktree-drift dead-lock breaker when a
-  validating-route transient `workflow:fixing` park whose self-recovery returned `"stuck"` is found out of sync with
-  the PR head). Also runs on closed-`workflow:resolving_conflict` issues for terminal handling.
+  transient `workflow:fixing` park whose self-recovery returned `"stuck"` is found behind base or on
+  another head than the PR's). Also runs on closed-`workflow:resolving_conflict` issues for terminal handling.
 - **Input**: pinned `pr_number`, `branch`, `dev_agent` / `dev_session_id`, `conflict_round`. `MAX_CONFLICT_ROUNDS` from
   config.
 - **Internal flow**:
@@ -7104,7 +7135,8 @@ of those recoverable without telling a human twice
      -- and a retry that becomes a fresh spawn, as every retry after an account quota retired the conversation does,
      is re-grounded on the thread less the commands it consumed, and an edit to one of them remains detectable as
      drift --
-     a park needing a real answer refuses, and an auto-rebase park is left to the refresh retry-unpark
+     a park needing a real answer refuses, and on an auto-rebase park, whose retry is the refresh's own, the command is
+     handed to the dev as any other reply is
      (`_continue_command_action` / `_refuse_parked_continue`). A park left by a *reading* rather than a question is
      not answered here at all — see the transient-park note below.
   5. Ensure the PR worktree, refresh the refs, and read the divergence (steps 6–8 below). The **cap check** comes
@@ -7141,21 +7173,22 @@ of those recoverable without telling a human twice
      - `behind > 0` (worktree diverged) → normally park (`diverged_branch`) since force-pushing could clobber the real
        PR head. **Exception — already-rebased-but-unpushed:** when the worktree is also `ahead > 0` AND already sits
        on top of base (`_already_rebased_onto_base` re-fetches base and checks `HEAD..<remote>/<base>` is empty) AND the
-       stale remote head is one the orchestrator itself produced (`_pr_head_orchestrator_produced`:
-       `pr.head.sha == docs_checked_sha` — the only key production code persists for an orchestrator-pushed head,
-       written by `_handle_documenting`'s success exits and, under `PR_REF_IN_SUBJECT`, by a publishing pass that
-       re-anchors it on the commit it hands the size gate; a commit that gate held or failed to push is on no remote,
-       so it is the equality with the pull request's own head that makes the key proof here, not where it was
-       written), the "behind" commits are the orchestrator's own superseded
-       pre-rebase commits — there is nothing external to lose, so fall through to the `ahead > 0` push and
-       force-publish instead of parking. PR heads from earlier in the lifecycle (the initial implementing push, an
-       intermediate fixing push) are not currently recorded anywhere in pinned state, so the exception declines those by
-       design. If either guard fails (not on base, or an unrecognized head that might carry a direct push), keep the
-       `diverged_branch` park. Two RECORDS license the same force-push without either guard: this stage's own replay
+       stale remote head is the one this issue recorded (`_pr_head_orchestrator_produced`:
+       `pr.head.sha == docs_checked_sha` — the only recorded head this exception reads, staged by
+       `_handle_documenting` before a developer runs, by its success exits, and, under `PR_REF_IN_SUBJECT`, by a
+       publishing pass that re-anchors it on the commit it hands the size gate; what counts here is the equality with
+       the pull request's own head, not where the key was written), the "behind" commits are taken to be superseded
+       pre-rebase ones, so fall through to the `ahead > 0` push and force-publish, leased to that recorded head, instead
+       of parking. The equality says the pull request still stands where the record left it, and proves nothing about
+       who wrote the commits there. It is all `_pr_head_orchestrator_produced` asks: a PR head pinned
+       state records only elsewhere (the code-publication receipt, a settled developer report) does not pass it. If
+       either guard fails (not on base, or a head other than `docs_checked_sha`, which might carry a direct push), keep
+       the `diverged_branch` park. Two RECORDS license the same force-push without either guard: this stage's own replay
        record (see the `conflict_replay_*` group), and the publication a body edit's resume recorded beside the report
        it returned (`conflict_resume_*`, `conflicts/resume_records.py`) while the issue still owes that report. Each
-       names the head it replaced, the commit it produced, and the pull request; a remote still standing on that head
-       and a checkout on that commit is a branch whose dropped commits are exactly the ones that rewrite replaced. So
+       is matched on the head it replaced, the commit it produced, and the pull request; where all three name something,
+       a remote still standing on that head and a checkout on that commit is a branch whose dropped commits are the
+       ones that rewrite replaced. So
        a developer's own rebase, cut short by a crash before its push or parked for the report it left out, is
        published without a final-docs pass having vouched for the head.
      - `ahead > 0` (recovered unpushed commits, or the already-rebased fall-through above) → dirty-tree check, then
@@ -7165,9 +7198,9 @@ of those recoverable without telling a human twice
        claim about that one commit and it is the whole of what licenses the force-push: left unnamed, the gate reads
        the pull request for itself and a foreign push landing in between becomes both the head it freezes and the
        lease — so commits an interrupted tick left would be measured, published over somebody else's work, and handed
-       to the reviewer as a resolved round. The already-rebased exception outranks it with the head it validated as
-       orchestrator-produced, which is a stronger claim about the same fact; where NEITHER names a head the push
-       refuses (`unpinnable_recovery`) rather than letting git take its own reading at push time.
+       to the reviewer as a resolved round. A lease the divergence guard above returned outranks that tip: the pull
+       request head it matched on `docs_checked_sha`, the replay record, or the resume record. Where NEITHER names a
+       head the push refuses (`unpinnable_recovery`) rather than letting git take its own reading at push time.
        The commit the recovered push leaves the branch on is read *before* the push and **named** to the gate on
        every road, and a reading that failed parks `unreadable_head`. Naming it is what makes the push and the record
        of it one decision: the gate proves the checkout independently and the worktree is writable in between, so an
@@ -7175,10 +7208,11 @@ of those recoverable without telling a human twice
        to be on — while nothing on this road ever read it. Where the push also leaves the branch **on its base** it
        finishes a round of its own, and the same id is what that round is recorded under, in the audit event and in
        the `conflict_settled_outcome` / `conflict_settled_sha` receipt a size-gate hold leaves behind. That receipt
-       goes down in the push's own durable write, so a crash between it and the tail would come back to
+       goes down in the push's own durable write, so with the id left out a crash before the tail would come back to
        `("recovered_push", "")` — a pair no later tick can prove, on a branch that is in sync by then, so the round a
-       push really landed is reported as the no-op flip instead. Only what the push *owes* turns on the behind-base
-       reading: still behind, it records no round and the rebase behind it owns the round. The report debt is not the
+       push really landed would read as the no-op flip instead. Only what the push *owes* turns on the behind-base
+       reading: still behind, or by a count git could not give, it records no round and the rebase behind it owns the
+       round. The report debt is not the
        round's, though: a recovered push that landed records the debt of the head it published either way, since the
        rebase behind a still-behind push may end the tick without a tail of its own -- and a still-behind push hands
        the gate that head as `conflict_preamble_sha`, so the debt survives a crash before its own write and a hold the
@@ -7218,7 +7252,8 @@ of those recoverable without telling a human twice
       branch unreplayed and nothing posted or relabelled.
   11. **Clean rebase succeeded**: a PROVED clean tree first — a status read that established nothing names no
       paths, exactly as a tree with nothing in it does, so only a reading that happened AND named nothing gets past
-      it, and either failure parks `dirty_worktree`. Then the post-rebase HEAD, proved rather than assumed: one that
+      it, a dirty tree parking `dirty_worktree` and an unread one `unreadable_worktree`. Then the post-rebase HEAD,
+      proved rather than assumed: one that
       would not resolve parks `unreadable_head` rather than reading as "already up-to-date", which would hand the
       round back with nothing having established whether the rebase left a rewritten commit the PR never received.
       If HEAD did not move (already up-to-date), skip the push and flip to `workflow:validating` (`review_round=0`,
@@ -7259,7 +7294,7 @@ of those recoverable without telling a human twice
 
 The rebase path deliberately rewrites the PR branch to keep history linear after other issue PRs land. Every pushed
 rebase resets `review_round`, so the reviewer must re-approve the rewritten head before the in_review ready-ping gate
-can fire, and leaves the report debt that holds that reviewer until a report of the rewritten head settles.
+can fire, and any report debt it leaves holds that reviewer until a report of the rewritten head settles.
 
 ### Content updates onto the pull request this stage already has
 
@@ -7269,10 +7304,11 @@ request](#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr) 
 `conflicts/publication._publish_clean_rebase` for a rebase that produced a new head,
 `conflicts/outcomes._finalize_conflict_resolution` for a resolution an agent wrote (both the fresh conflict and the
 awaiting-human resume behind it), `conflicts/divergence._push_recovered_commits` for commits a crashed tick never
-pushed, and the body-edit resume in `conflicts/resume.py` through the shared dev-fix publication. One of the four
-also hands the gate what it REPLACED, built by `conflicts/evidence`: the rebase is history this stage replayed
-itself, so an adjudicated change may be recognized in the object that replaced it rather than measured past the same
-ceiling twice. The other three hand in nothing, because none of them can say what the commit it is publishing is.
+pushed, and the body-edit resume in `conflicts/resume.py` through the shared dev-fix publication. Two of the four also
+hand the gate evidence of a rewrite where every end of it reads, built by `conflicts/evidence`: the rebase, and a
+recovered push finishing a replay this stage recorded, are history this stage replayed itself, so an adjudicated
+change may be recognized in the object that replaced it rather than measured past the same ceiling twice. The other two
+name the commit they publish and the head they lease against as those do, and hand in no rewrite evidence.
 What the gate counts is what the pull request would **come to** — three-dot from the base the *remote* names to the
 candidate — so the ceiling is cumulative and a two-line resolution onto an already-large branch is held exactly as a
 large one is. Growing a branch past `MAX_ADDED_LINES` one small conflict round at a time is the outcome that
@@ -7280,10 +7316,12 @@ measurement exists to prevent.
 
 - **The lease stays this stage's.** Each of the four reads a head for itself and pins its force-push to it — the
   pre-rebase head for the fresh rebase and the resolution behind it, the tip the pull request was fetched at for the
-  awaiting-human resume, the tip the ahead/behind comparison was taken against for the recovered push — and the gate
+  awaiting-human resume, and for the recovered push the pull request head the divergence guard matched or, where it
+  named none, the tip the ahead/behind comparison was taken against — and the gate
   *checks* that head against the one it reads rather than substituting for it. Two readings of one fact that disagree
   are a pull request somebody moved mid-tick, and the call refuses instead of freezing a tip the branch would not be
-  pushed onto. `DECOMPOSE=off` turns the measurement off and neither the naming nor the lease with it.
+  pushed onto. `DECOMPOSE=off` turns the measurement off and neither the naming nor the lease with it. A push
+  of this issue's own already on record as landed is the one difference the gate finishes instead, leased to that head.
 - **A round is counted only after a push.** `conflict_round`, the `last_conflict_resolved_at` stamp, and the
   `conflict_round` audit event all live on the pushed-round tail (`_hand_resolved_round_to_validating`), so a held
   candidate and a failed push each leave the counter alone — spending one for a push that never happened brings
@@ -7327,16 +7365,19 @@ measurement exists to prevent.
   the same way. An adjudication's accepted push cut short the same way is finished by the settlement's own retry,
   which finds the pull request already on the accepted commit and writes the receipt that push never got to, against
   the head the verdict was measured over. A proved debt the pinned comment has no room for is neither of the
-  refusals above: it parks `unrecorded_report_debt` with nothing counted or relabelled, and every later tick tries
-  the write again -- through the settled round, or the preamble head, the push's own write left -- before anything
-  else runs, handing the round on once it fits. A recovered push that lands still *behind* base records its debt
+  refusals above: it parks `unrecorded_report_debt` with nothing counted or relabelled. A later tick that finds the
+  branch where the push left it tries the write again, through the settled round, or the preamble head, the push's own
+  write left. That comes behind the branch's fetch, a readable divergence, and a handoff still owed its label, any of
+  which can end the tick first, and ahead of every resume and rebase; the round is handed on once the debt fits. A
+  recovered push that lands still *behind* base records its debt
   at once rather than at a tail, since the rebase behind it may end the tick without one -- a no-op flip, a conflict
   the dev cannot finish, a failed push -- and a rebase that does move the head retargets it. That push finishes no
   round, so no settled receipt brings a later tick back for it; what does is `conflict_preamble_sha`, the head it
   hands the gate as its spend, written in the gate's write that carries the receipt on landing and in the one a
-  hold makes ahead of its relabel. `_finished_settled_round` reads it first, ahead of every resume and rebase: once
-  the receipt names that head it is dropped, and the debt is recorded where the pull request was just fetched
-  standing on it -- after a crash before the debt's own write, or once an adjudication has published the held push.
+  hold makes ahead of its relabel. `_finished_settled_round` reads it in that same place: once the receipt names that
+  head, the debt it proves is recorded where the pull request was just fetched standing on it, and the field is dropped
+  unless that debt had no room -- after a crash before the debt's own write, or once an adjudication has published the
+  held push.
   A pull request somebody has moved off it owes that head nothing. The no-op flip, a held candidate, and a push that
   failed record nothing, since no head of this stage's reached the pull request; a held one's debt is recorded by
   the settled round, or the preamble head, the tick after its publication reads. A body edit's round
@@ -7352,7 +7393,7 @@ measurement exists to prevent.
   [reconciliation](#the-developer-report-transaction-every-dispatch). So the reviewer `workflow:validating` spawns
   next is handed that report, settled for the rewritten head: no `report_undeliverable` park over a report about the
   head the rebase replaced, no human reply, and no developer run to write the report again. A run that commits
-  nothing and reports is `"reported"` — the report goes onto the head the pull request already carries, which a
+  nothing and reports with nothing stranded is `"reported"` — the report goes onto the head the PR stands on, which a
   rebase already published, nothing is pushed, no round is spent, and the issue stays here as on an `ACK:` until
   the next tick's no-op flip or rebase hands it on. A finished run that committed with no usable report, a report no
   record can carry, and a commit an incomplete run left all publish nothing and park under `report_undeliverable`,
@@ -7368,10 +7409,12 @@ measurement exists to prevent.
   the head the pull request stood on before the run, which the divergence guard ahead of the resume admitted, so a
   rebase past that head goes out even where the reply commits nothing more: the shared stranded-commit proof reads
   such a branch as a remote that moved, so a lease its caller names is never asked of that proof
-  (`validating/dev_fix._replaced_head`). The body edit's resume names the head it began at the same way. A pull
-  request somebody pushes to while either run is out is therefore refused by the size gate rather than adopted as
-  the head the push replaces, even where the candidate still descends from it. A run that commits
-  nothing and reports — the body edit's or a reply's — writes the head the pull request carries as both ends of the
+  (`validating/dev_fix._replaced_head`). The body edit's resume names the head it began at the same way. A head
+  somebody pushes while either run is out is therefore not adopted as the one this push replaces, even where the
+  candidate still descends from it: git rejects the push on that lease, unless the gate refuses it first or
+  finds the candidate itself already landed (see
+  [the size gate](#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr)). A run that reports
+  with the checkout on that leased head — the body edit's or a reply's — writes it as both ends of the
   `conflict_resume_*` record in the write that saves its report, over the record of an earlier candidate. The
   record holds whatever report is unbound to its head, and nothing retires it while one is — not the settlement of
   an older transaction beside a newer report of the same head — so a crash before its binding leaves the
@@ -7383,8 +7426,8 @@ measurement exists to prevent.
   checkout has moved off that head. A run that reports over a head nothing could read records nothing at all: no
   record could hold that report to a commit, so the issue parks `report_undeliverable` with the run's work marked
   undescribed, the recovered push refuses to carry out whatever the checkout holds by the next tick, and the reply's
-  report is the one published -- save where the run's own capture still holds that report, which names the commit it
-  is about: the capture is kept and the tick held with nothing written or parked, for a reading that returns. A
+  report is the one published -- save where the run's own capture still holds that report: the road answers on the
+  commit the capture names, and a checkout whose status will not read keeps the capture and holds the tick. A
   report written with a tool step still running is no finished run either: it parks
   `agent_execution_failed`, as the question road parks such a run that reports nothing, and nothing is recorded,
   pushed, or published, over the head the run began on or a commit it left. An `ACK:` saves no report and leaves the
@@ -7451,7 +7494,7 @@ measurement exists to prevent.
   `drift_resolved`, with the head it produced. The resumed tick cannot re-derive either: an authorized settlement
   publishes the accepted commit, so the branch the label comes back to already carries its base, which is the no-op
   flip's own reading. A recovered push that leaves the branch still *behind* base records no round — it is the
-  preamble to a rebase that owns the round and leaves its own receipt — only the head it would publish, as
+  preamble to a rebase that owns the round — only the head it would publish, as
   `conflict_preamble_sha`, for the report debt that head is owed once the adjudication publishes it.
 - **One receipt slot, so one outstanding round.** `conflict_settled_outcome` / `conflict_settled_sha` is a single
   pair, and every content update that can be held writes into it — so a tick that starts a *new* resume while a
@@ -7486,13 +7529,13 @@ measurement exists to prevent.
   a write that did not, `unrecorded_report_debt`, name nothing a reply could answer: what clears them is the same
   reading or write taken again. Their reason is recorded durably as `park_reason`, and a tick that finds one standing
   carries on with its ordinary work rather than consuming itself as an awaiting-human resume — which is what would
-  otherwise leave a repaired checkout parked for good, with the thing the notice asked for already done. Because those
-  retries run every poll, each is announced **once** — both fetches included, the base ref's as much as the pull request
+  otherwise leave a repaired checkout parked for good, with the thing the notice asked for already done. Since polls may
+  meet the refusal again, each is announced **once** — both fetches included, the base ref's as much as the pull request
   branch's — and "once" means once per *reason*: an issue already parked for an agent question that then becomes
   externally diverged is told about the divergence, since that is new and it is what now blocks the reply it was waiting
   to give.
-  Diverged is not transient, though, and a transient refusal taken over a park somebody **owes an answer to** records
-  nothing at all: the standing reason is what the next tick reads, so a fetch that failed for one poll while an
+  Diverged is not transient, though, and a transient refusal taken over a park somebody **owes an answer to** leaves no
+  notice or reason: the standing one is what the next tick reads, so a fetch that failed for one poll while an
   agent's question waited would otherwise hand the tick behind it a branch that reads as nobody waiting, and it would
   rebase, push, count the round, and hand `workflow:validating` work the human was asked about — with the reply
   swallowed too, since re-parking ratchets the consumed-comment watermark past everything on the thread.

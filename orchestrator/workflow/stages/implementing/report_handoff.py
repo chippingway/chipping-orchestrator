@@ -2,32 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """From a landed push to the handoff: the report it owes, and the last readings.
 
-Reached once `publication` has pushed a named commit and knows the pull request
-it reached -- the first moment the developer's report has a publication to be
-about. The description is judged first, read afresh by number, because the
+The description is judged first, read afresh by number, because the
 binding has to be told whether it names this implementation: a report verified
 on a description that does not is the one report this stage can neither keep
 nor route around. Then the report is bound and posted, or verified, by the
-engine. A binding or a settlement whose guarded write did not land over the
-comment the tick read withholds the handoff right there and says nothing: the
-tick's state is withheld, so no park any reading below took could be recorded.
+engine.
 
-What follows is asked last, immediately before the relabel, because every one
-of it is a human's to change at any moment: the issue's requirements first --
-whether or not a report exists to hold them to, since a run that never
-completed leaves a commit and no report; then the report -- owed, or settled
-and still standing where it settled -- read after the requirements request
-rather than before it, so an edit landing during that request is still seen;
-then the checkout, which is local and so is read after both of those requests;
-the description, since a human may have named it, or unnamed it, since the
-first reading; and last of all whether the checkout is still the issue's own,
-since a tree switched onto the flat branch at the pushed commit passes the
-head and tree readings -- asked once more by `handoff` between its write and
-the label. Anything short of all of them withholds the handoff, which
-`publication` records as owed; the next tick republishes the same commit onto
-the same pull request with no developer run and nothing new opened. A debt no
-retry can pay parks once for the reply that resumes the developer to write the
-report again.
+What follows is asked last, ahead of the handoff's own write, because all of it
+is a human's to change at any moment: the requirements, the report, the
+checkout, the description, and whether the checkout is still the issue's own.
+
+What each holds on is in `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -97,33 +82,11 @@ def _hands_on(
     """Deliver the report onto the publication, then relabel if all still holds.
 
     True is a handoff made. False is one withheld, for the caller to record as
-    owed: a report still owed, or no longer standing where it settled or under
-    the requirements it answers; requirements that moved under a publication
-    no report covers, or could not be read; a checkout that moved or dirtied
-    after the push -- read after the report's requests, so one that moved
-    during them is seen; a description that does not close this issue and
-    name this session, or one nobody could read; or a checkout at the issue's
-    path no longer proven the issue's own (`checkout_guards._still_its_own`),
-    since a tree switched onto the flat branch at the pushed commit passes the
-    head and tree readings. That is asked ahead of the two checkout guards, so
-    a foreign tree carrying a commit or an edit of its own is held silently
-    rather than parked as this issue's moved checkout -- save one switched
-    while those guards themselves read, which the guard that sees it parks
-    before ownership can be asked again; again behind the description's
-    request; and once more by the handoff between its own write and the label.
+    owed.
 
-    A binding whose guarded write did not land over the comment the tick read
-    -- refused over a comment another road moved since, or sent and never
-    confirmed -- withholds the handoff here, before any of those readings: the
-    tick's state is WITHHELD (`report_commits`), so a park the report reading
-    took behind it -- over an older transaction the delivery supersedes, say
-    -- is a notice no write could record, posted again on every tick. The next
-    tick binds the delivery afresh, or, where the binding landed after all,
-    finds the transaction and publishes it without binding again. A
-    settlement prepared or committed over a comment that moved, or committed
-    unconfirmed, withholds it the same way: the reconciliation ahead of the
-    next handler finds the posted report by its receipt and settles it, or
-    finds nothing owed where the commit landed after all.
+    A state the binding or the settlement left WITHHELD (`report_commits`)
+    withholds the handoff ahead of all the last readings. Whose checkout it is
+    gets asked ahead of the two checkout guards.
     """
     pr = reached.pull_request
     wt = _worktree_paths._worktree_path(spec, issue.number)
@@ -158,22 +121,14 @@ def _remote_readings_hold(
 ) -> bool:
     """Hold the handoff on the report or the requirements; True where it held.
 
-    A report still owed holds: nothing under `validating` comes back for one,
-    so the handoff is refused as a moved checkout's is, and the next tick
-    republishes onto the same pull request with no second developer run --
-    the reconciliation or the binding posting the report on the way.
+    A report still owed holds, and parks only where no retry can pay it: a debt
+    with no record left to publish -- a resumed session that did not finish --
+    or a transaction on this pull request that can never settle as its thread
+    stands (`report_evidence.refuses_for_good`).
 
-    Unless no retry can pay it: a debt with no record left to publish -- a
-    resumed session that did not finish -- or a transaction whose report on
-    this pull request a human edited, removed, or wrote untrusted. Those park
-    for the reply that resumes the developer to write the report again.
-
-    With nothing owed the requirements are read afresh either way. The report
-    settled for this commit on this pull request is held to its own revision
-    and read again where it settled, `_holds_a_moved_settlement`; a
-    publication no report covers -- the commit a run that never completed
-    left -- is held to the revision the run was handed,
-    `_holds_moved_requirements`.
+    With nothing owed the requirements are read afresh either way: against the
+    report settled for this commit on this pull request, or, for a publication
+    no such report covers, against the revision pinned state records.
     """
     number = getattr(reached.pull_request, "number", 0) or 0
     if not _report_delivery.owes_a_report(state):
@@ -214,14 +169,10 @@ def _holds_moved_requirements(
 ) -> bool:
     """Hold a publication no report covers whose issue moved; True where held.
 
-    What a commit with no report was written against is the revision pinned
-    for the run that made it, so the issue is read again and put to the same
-    drift check every tick opens with -- the issue in hand was fetched before
-    that run, and an edit during it or during the publication is invisible
-    there. A moved revision holds UNPARKED: that check, asked again at the top
-    of the next tick, is the road that answers an edit, resuming the session
-    against the requirements as they stand. A read nobody could take holds
-    too, since nobody could say the issue is unchanged.
+    The issue is read again because the one in hand is the snapshot the tick
+    opened with. A moved revision holds UNPARKED: the drift check at the top of
+    the next tick is the road that answers an edit. A read nobody could take
+    holds too.
     """
     try:
         moved = _engine_drift._detect_user_content_change(
@@ -254,8 +205,6 @@ def _holds_a_moved_settlement(
 ) -> bool:
     """Hold a settled report that no longer stands; True where it held.
 
-    Asked last before any handoff -- this publication's and a recovery's --
-    since a human can edit the report or the issue the moment after it settled.
     The requirements are read afresh first and the report where it settled
     second, so an edit to the report landing while the issue is read is still
     seen. A reading nobody could take holds silently; a definite refusal parks

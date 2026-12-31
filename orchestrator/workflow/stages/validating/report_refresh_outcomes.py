@@ -4,72 +4,17 @@
 
 The run was asked for one thing: a fresh, complete report of the head this
 orchestrator rewrote the pull request onto, with nothing committed and nothing
-left in the checkout. So the checkout is read first, since it is the part of
-the answer the report cannot vouch for: a run that committed, or left loose
-work, handed back a report of something the pull request does not carry. That
-parks, and commits it made are recorded as work no report describes, so the
-reply that answers the park is held to a report written over the branch as it
-stands.
+left in the checkout. So the checkout is read ahead of the outcome, since it is
+what the report cannot vouch for: a run that committed, or left loose work,
+handed back a report of something the pull request does not carry.
 
-A report READY for publication is the only answer that pays. It is recorded
-through the same delivery every developer report goes through -- stamped with
-the requirements the refresh froze, and with no round or feedback riding on it,
-since answering a rewrite answers nobody's words -- and then bound to the
-publication the receipt names and settled through the reconciliation, whose
-receipt is what lets a lost post response or an interrupted settlement finish
-on a later tick without a second comment. The base refresh rebases nothing
-while the report is captured and not yet handed on, or recorded and unsettled
-(`git/base_sync/frozen.py`), so it finishes about the head it was written for.
-Before anything is recorded the pull request's head and the requirements are
-read again: a head somebody moved, or an issue edited, while the agent was out
-makes the report one about a world that is gone, so it is dropped unrecorded
-and the next tick asks its own road -- the reviewer road's refusal of a head
-the debt does not explain, or the drift resume that answers the edit. A read
-nobody could take records nothing either, and holds for the next tick.
-
-A run launched on the refresh's road that finished on that report, no quota
-stopping it and the checkout left clean on the head, is captured as it returns
-(`refresh_road`), so the recording is the capture's transfer into the delivery
-(`implementing/captured_report`), minted from what the capture kept and handed
-off in the very commit that records it, and recorded from the run as ever where
-no capture of it stands. A quota stop, a commit, or loose work the run returned
-over earns no capture at all, and parks below as ever -- on the checkout as the
-road read it returning, so a reset or a cleanup since publishes nothing of it
-(`refresh_road.RefreshRoad.returned_over`). A park that hands a
-captured report to nobody -- loose work the tree carries by the time the
-disposition reads it again, a world that moved under the run -- withdraws the
-capture first, so the reply answering the park is captured afresh. A reading
-that did not return -- the checkout's tree, the pull request, the requirements
--- keeps it instead, the tick held with nothing written, for the dispatcher's
-recovery to take that reading again with no developer run
-(`captured_refresh`), which disposes a held capture here as well, on a result
-rebuilt from it. The checkout's HEAD is the one the capture names, read as the
-run returned.
-
-A report VERIFIED where it already stood is refused. The report the pull
-request carried when the rewrite landed is the account of the head before it,
-so accepting a pointer to it would carry that account forward on nobody's
-proof -- which is the one thing the debt exists to stop. A timeout parks the
-same way, rather than taking the transient park a fix round's timeout takes:
+A timeout parks for a human, not under the transient park of a fix round's timeout:
 that park clears itself once the branch reads level, and the debt behind it
 would put the refresh straight back out on the next tick, one timeout after
 another.
 
-Everything else a finished run can leave -- a question, a silent exit, a
-provider refusal, an unfinished command -- is an agent failure, and takes the
-park that failure always takes (`implementing/parks.py`), so the
-session-rotation streak and `/orchestrator continue` behave exactly as on
-every other developer road. A quota stop takes it too, and is asked ahead of
-the checkout and the timeout alike, since either refusal would name neither
-the quota nor its reset and refuse the bare continue that retries the run.
-An unfinished command is read ahead of the message: a run whose tool step
-was still active when it ended -- what the AGY recovery behind the resume
-hands back once its one retry is spent -- verified nothing it
-claims, so a report block it wrote is no report, and it parks as the execution
-failure it is rather than being published and settled. The debt of the report rides that park as
-`developer_report_owed`, and that is what makes the reply to it a report
-rather than a question: `awaiting_resume` reads a reply as the report a park
-owes wherever that flag stands, and its report pays the debt when it settles.
+What each answer records, withdraws, or keeps is in
+`docs/state-machine.md#_handle_validating-label-workflowvalidating`.
 """
 from __future__ import annotations
 
@@ -100,8 +45,7 @@ from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")
 
-# Why a checkout is not the clean rewritten head, in the words either notice
-# below quotes.
+# Why a checkout is not the clean rewritten head, in the words a park quotes.
 _OFF_THE_HEAD = "it stands on another commit"
 
 _LOOSE_WORK = "it carries uncommitted work the pull request does not"
@@ -129,10 +73,8 @@ _VERIFIED = (
 def _checkout_refusal(worktree: Path, head: str, standing: str = "") -> str | None:
     """Why the checkout is not a clean `head`: "" where it is, None where nobody could read it.
 
-    The HEAD first and the tree behind it, each a reading that can fail, and
-    one nobody could take holds rather than refuses: the next tick is as
-    likely to read it. `standing` is a HEAD already read as the run returned
-    -- the one its capture names -- and is answered on rather than read again.
+    `standing` is a HEAD already read as the run returned -- the one its
+    capture names -- and is answered on rather than read again.
     """
     standing = standing or _verification_probes._head_sha(worktree)
     if not standing:
@@ -150,24 +92,16 @@ def _disposes_the_refresh(
 ) -> None:
     """Record and settle the fresh report the run wrote, or park what it left instead.
 
-    Called for a run that finished, in the order the module note gives: the
-    timeout, then the checkout, and only then the outcome the run ended on --
-    which a run that left a command unfinished has none of, whatever its
-    message says, so it takes the execution-failure park instead. A run an
-    account quota stopped is asked about ahead of all three
-    (`_parks_a_quota_stop`). The checkout's HEAD is the one the run's own
+    A quota stop is asked about first, then the timeout, then the checkout, and only
+    then the outcome, which a run that left a command unfinished has none of,
+    whatever its message says. The checkout's HEAD is the one the run's own
     capture names where one stands, read as it returned, so a HEAD that will
     not read again is never taken for a checkout nobody could read.
     `returned` is why the checkout refused the refresh as the run returned
     over it, as its road read it (`refresh_road.RefreshRoad.returned_over`):
-    a refusal there, or a reading that did not return, stands as this
-    disposition's own, so no cleanup or reset since makes such a run a
-    refresh; "" -- nothing refused, or no reading taken -- reads the checkout
+    a refusal there, or a reading that did not return, is answered on as it
+    stands; "" -- nothing refused, or no reading taken -- reads the checkout
     here, where a later reading may still refuse what the return did not.
-
-    Called by the dispatcher's recovery of a held capture too
-    (`captured_refresh`), on a result rebuilt from it: no timeout, no quota,
-    no unfinished step, and the READY report it was captured on.
     """
     head = refresh.head
     if _session_read._is_session_limit(agent_result):
@@ -198,10 +132,7 @@ def _parks_a_quota_stop(
 
     The quota is what a human has to wait out, so it outranks the timeout and
     the checkout refusals alike, whose `report_undeliverable` park would name
-    neither the quota nor the reset. What those would have kept is kept: a
-    commit the run left off the head is recorded as work no report describes,
-    loose work stays in the checkout, and the report the refresh owed stays
-    owed (`_parks_the_failure`) for the run the continue buys.
+    neither the quota nor the reset.
     """
     if _checkout_refusal(worktree, refresh.head) == _OFF_THE_HEAD:
         refresh.state.set(_report_delivery.UNREPORTED_WORK, True)
@@ -211,15 +142,12 @@ def _parks_a_quota_stop(
 def _left_the_head(refresh: _models._ReportRefresh, refusal: str | None, agent_result: AgentResult) -> None:
     """Park a run that committed or left loose work, with what it committed owed a report; hold over an unread one.
 
-    Neither hands the run's report to anybody, so the run's own capture,
-    where the run returned clean on the head and its tree reads otherwise
-    now, is settled first (`implementing/captured_report.parks_beside_the_capture`):
+    The run's own capture, where one stands, is settled first
+    (`implementing/captured_report.parks_beside_the_capture`):
     a checkout nobody could read (`refusal` None) keeps it, the tick held
-    with nothing written, for the recovery to read it again with no
-    developer run; a checkout carrying loose work withdraws it, so the reply
-    answering the park is captured afresh, and a withdrawal that does not
+    with nothing written; loose work withdraws it, and a withdrawal that does not
     settle parks nothing. With no capture, an unread checkout holds with what
-    the tick staged written, as it always did.
+    the tick staged written.
     """
     state = refresh.state
     if not _captured_report.parks_beside_the_capture(
@@ -241,10 +169,10 @@ def _left_the_head(refresh: _models._ReportRefresh, refusal: str | None, agent_r
 def _parks_the_failure(
     refresh: _models._ReportRefresh, agent_result: AgentResult,
 ) -> None:
-    """Park a run that wrote no report the way an agent failure always parks, the debt beside it.
+    """Park a run this refresh takes no report from the way an agent failure always parks, the debt beside it.
 
     No run parked here was captured: the refresh's road takes no quota stop,
-    whatever its message closed on, and no return without a READY report.
+    whatever its message closed on, and no return that did not finish on a READY report.
     """
     refresh.state.set(_report_delivery.OWED_REPORT, True)
     _dev_parks._on_question(
@@ -263,11 +191,9 @@ def _records_the_report(
 
     Nothing is recorded over a world that moved while the agent was out, and
     a recording this build refuses parks where it is made. The run's own
-    capture, where one stands, is what is recorded: handed to the delivery
-    in the commit that records it (`implementing/captured_report`). A world
-    that moved withdraws it, since its report is about a world that is gone,
-    and one nobody could read keeps it, the tick held with nothing written,
-    for the recovery to read again.
+    capture, where one stands pending, is withdrawn over a world that moved and
+    kept over one nobody could read, the tick held there with nothing written.
+    With none pending, what the tick staged is written either way.
     """
     moved = _moved_under_the_run(refresh)
     if moved is not False:
@@ -288,12 +214,7 @@ def _records_the_report(
 
 
 def _moved_under_the_run(refresh: _models._ReportRefresh) -> bool | None:
-    """Whether the pull request's head or the requirements moved while the agent was out; None where unread.
-
-    A read nobody could take records nothing either, since a report recorded
-    over a world nobody could see would be bound and published onto whatever
-    it is -- but it proves nothing moved, so it is told apart from a move.
-    """
+    """Whether the pull request's head or the requirements moved while the agent was out; None where unread."""
     head = _review_report._pull_request_head(refresh.gh, refresh.issue, refresh.debt.pr_number)
     if head is None:
         return None

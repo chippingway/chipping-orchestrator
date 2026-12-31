@@ -3,21 +3,9 @@
 """What the pinned state says about the dev session, and what a run's text says
 about its health.
 
-`_read_dev_session` is the read every spawn and resume starts from: the
-developer's pins handed to `engine/locked_session.py`, which returns the full
-configured agent command string as the durable role identity, so a `DEV_AGENT`
-flip between ticks cannot retarget an in-flight issue at a backend that never
-ran on it. `_pinned_session_id` reads the pinned conversation off
-the comment whatever command that read resolves, for the retirement guard that
-must name every pin it clears, and `_recovered_dev_result` stands in for the
-run whose commits a restarted tick finds unpublished. The three classifiers beside them read the other
-direction -- the CLI's own words -- and each answers exactly one recovery
-question: was the session GC'd, did its transcript outgrow the context window,
-is the account out of quota. The last is asked of both places a quota stop
-arrives: the final message a Claude notice takes, and the failure record a
-backend that keeps one classified its failure channels into. They sit with the reads because all are
-about the same session and none of them may act: each returns a verdict its
-caller disposes.
+None of these may act: each returns a value or a verdict its caller disposes.
+Each of the three classifiers looks in what the run returned for the marks of one
+failure: a session GC'd, a transcript past the context window, an account out of quota.
 """
 from __future__ import annotations
 
@@ -35,27 +23,13 @@ _DEV_PINS = _locked_session.SessionPins(
 
 
 def _read_dev_session(state: PinnedState) -> _locked_session.LockedSession:
-    """Return the dev session an issue is locked to.
+    """Return the dev session an issue is locked to: its pinned command, parsed, and the conversation it resumes.
 
-    `spec` is the full configured agent command string the next run
-    will use -- callers persist it verbatim BEFORE invoking `run_agent`
-    so the recorded role identity survives a spawn that returns no
-    session id (CLI hiccup, missing output file, etc.). Without that,
-    a fresh spawn that nevertheless commits would leave `dev_agent`
-    unset and a later `DEV_AGENT` flip would silently retarget the next
-    resume at a backend that never ran on this issue.
-
-    The pinned `dev_agent` field stores that spec -- e.g. `"codex"`,
-    `"claude"`, or `"codex -m gpt-5.5 -c 'model_reasoning_effort=\"xhigh\"'"`
-    -- as the durable role identity, re-parsed on every read so in-flight
-    resumes use the same backend AND args the fresh spawn used, even after
-    a `DEV_AGENT` env flip between ticks. Any pinned session id but None is
-    kept.
-
-    When no `dev_agent` is pinned -- the issue has never been spawned, or a
-    late restart dropped the pin with its cycle -- this returns the current
-    `DEV_AGENT` command with no session id for the imminent fresh spawn to
-    use AND persist, whatever else the comment carries.
+    Any pinned session id but None is kept. With no `dev_agent` pinned -- the issue has
+    never been spawned, or a late restart dropped the pin with its cycle -- this is the
+    current `DEV_AGENT` command with no session id, whatever else the comment carries.
+    What pinning the full command protects is in
+    `docs/workflow.md#in-flight-session-lock--pinned-full-spec-until-the-session-ends`.
     """
     return _locked_session.read_locked_session(
         state, _DEV_PINS, _locked_session.configured_developer(),
@@ -66,16 +40,14 @@ def _pinned_session_id(state: PinnedState) -> str | None:
     """The conversation id `dev_session_id` holds, whether or not `_read_dev_session` resolves it.
 
     That read resolves the pin only under a pinned `dev_agent`, so a pin
-    standing without one would be hidden from it while still on the comment;
-    the retirement guard reads the field itself, so no pin it clears goes
-    unnamed.
+    standing without one would be hidden from it while still on the comment.
     """
     pinned = state.get(_state._DEV_SESSION_ID)
     return str(pinned) if pinned else None
 
 
 def _recovered_dev_result(state: PinnedState) -> AgentResult:
-    """The result unpublished commits of an earlier run are handed on under: its dev session's, invoking nothing."""
+    """The result commits a tick takes up in place of a run are handed on under: the dev session's, invoking nothing."""
     return AgentResult(
         session_id=_read_dev_session(state).session_id,
         last_message="(orchestrator restart: pushing previously committed work)",
@@ -90,11 +62,11 @@ def _recovered_dev_result(state: PinnedState) -> AgentResult:
 def _is_stale_session_failure(
     backend: str, agent_result: AgentResult,
 ) -> bool:
-    """True iff `agent_result` is a deterministic stale-session failure.
+    """Whether a claude run's stderr carries a stale-session marker.
 
     Only claude is matched today: codex's resume CLI does not expose a
     comparable stable stderr marker, so codex still relies on the silent-
-    park-count fallback. If/when codex grows one, add it here.
+    park-count fallback.
     """
     if backend != "claude":
         return False
@@ -107,10 +79,10 @@ def _is_stale_session_failure(
 def _is_context_overflow_failure(
     backend: str, agent_result: AgentResult,
 ) -> bool:
-    """True iff `agent_result` is a Claude context-overflow resume failure.
+    """Whether a claude run's last message or stderr carries a context-overflow marker.
 
-    Only claude is matched today: codex's resume CLI does not expose a
-    comparable stable marker. The marker is checked as a PREFIX of the
+    Whether the run resumed anything is not asked here (`fresh_retry.FreshRetry.needed`). Only claude is matched, as
+    for a stale session (`_is_stale_session_failure`). The marker is checked as a PREFIX of the
     stripped, lowercased last agent message -- so an agent that merely
     mentions the phrase mid-answer is not misclassified -- and as a substring
     of stderr, where the CLI may print the same diagnostic when it produces
@@ -126,13 +98,12 @@ def _is_context_overflow_failure(
 
 
 def _is_session_limit(agent_result: AgentResult) -> bool:
-    """True iff the run stopped on an exhausted account quota.
+    """Whether the run is recognized as stopped on an exhausted account quota.
 
-    Two channels carry that stop. A backend that keeps a failure record names
-    it there (`terminal_failure.quota_exhausted`): Antigravity's arrives on
-    its terminal error and stderr diagnostics with the final message left
-    empty, so no reading of `last_message` could find it, and the record is
-    trusted whatever the run left beside it -- an unfinished tool step
+    Two channels are read, and a Codex stream's own failure event is neither. A
+    backend that keeps a failure record names it there
+    (`terminal_failure.quota_exhausted`), which is trusted whatever the run left
+    beside it -- an empty final message or an unfinished tool step
     included. Otherwise the stop is a Claude session-, usage-, weekly-, or
     five-hour-quota notice ("You've hit your session limit ...", "You've hit
     your 5-hour limit ...") returned as the final message, matched as a PREFIX
@@ -140,9 +111,6 @@ def _is_session_limit(agent_result: AgentResult) -> bool:
     mid-answer is not caught -- backend-agnostic on purpose, since the
     phrasings are distinctive enough that a non-Claude backend echoing them
     would still be a quota stop.
-
-    Neither is a real agent question: the only recovery is to wait for the
-    reset and retry, however far away that reset is.
     """
     failure = agent_result.terminal_failure
     if failure is not None and failure.quota_exhausted:
