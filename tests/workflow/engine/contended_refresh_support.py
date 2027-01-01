@@ -14,11 +14,11 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from orchestrator.git.ref_transport import _RefRead
-from tests.git.base_sync import refresh_test_support as support
-from tests.git.base_sync.gate_reads_support import _gate_reads
-from tests.git.base_sync.refresh_scenarios import _landed_recovery_scenario
 from tests.git.base_sync.sync_test_support import _git_result, _patch_base_sync
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
+from tests.workflow.auto_rebase import refresh_test_support as support
+from tests.workflow.auto_rebase.gate_reads_support import _gate_reads
+from tests.workflow.auto_rebase.refresh_scenarios import _landed_recovery_scenario
 
 ANCHORED = support.ISSUE
 

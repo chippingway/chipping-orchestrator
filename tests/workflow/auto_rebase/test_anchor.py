@@ -7,20 +7,20 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock
 
-from tests.git.base_sync.anchor_assertions import (
+from tests.workflow.auto_rebase.anchor_assertions import (
     _assert_hardened_calls,
     _assert_not_called,
     _assert_parked_without_anchor,
 )
-from tests.git.base_sync.candidate_reads_support import _checkout_carries
-from tests.git.base_sync.gate_reads_support import _gate_candidates
-from tests.git.base_sync.refresh_scenarios import (
+from tests.workflow.auto_rebase.candidate_reads_support import _checkout_carries
+from tests.workflow.auto_rebase.gate_reads_support import _gate_candidates
+from tests.workflow.auto_rebase.refresh_scenarios import (
     PUSH_PATCH,
     REBASE_PATCH,
     _clean_rebase_scenario,
     _scenario,
 )
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     REBASED_SHA,
     _diverged,

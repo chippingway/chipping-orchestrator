@@ -18,8 +18,8 @@ from orchestrator import config
 from orchestrator.git.measurement import additions as _measurement
 from orchestrator.git.measurement.models import AdditionMeasurement, MeasurementFailure
 from orchestrator.workflow.engine import comments as _comments, content_hash as _content_hash
-from tests.git.base_sync import refresh_test_support as _base
-from tests.git.base_sync.gate_reads_support import _oversized_count
+from tests.workflow.auto_rebase import refresh_test_support as _base
+from tests.workflow.auto_rebase.gate_reads_support import _oversized_count
 from tests.workflow.engine import rewrite_publication_test_support as _world
 
 # The attempt's anchor and the replay it recorded making, and the replay a

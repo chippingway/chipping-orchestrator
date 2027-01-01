@@ -22,8 +22,8 @@ from tests.git.base_sync import journey_adjudication_support as _adjudication, j
 from tests.git.base_sync.exemption_git_support import BASE_EDIT, SHARED_FILE, _shared_body, events_of
 from tests.git.base_sync.journey_assertions import ADJUDICATOR, KEY_REWRITE_DEBT, JourneyAssertions
 from tests.git.base_sync.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest
-from tests.git.base_sync.real_git_test_support import ADD_COMMAND, ORIGIN_REMOTE, PR_BRANCH, PR_NUMBER
 from tests.support.git import run_git
+from tests.workflow.auto_rebase.real_git_test_support import ADD_COMMAND, ORIGIN_REMOTE, PR_BRANCH, PR_NUMBER
 from tests.workflow.fixtures import LABEL_DECOMPOSING, LABEL_VALIDATING, _agent
 
 # Who holds the replay: the attempt's anchor and its record of the replay, and

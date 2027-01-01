@@ -11,15 +11,15 @@ this owner importing the one that answers it.
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
 from orchestrator.git import commands as _commands
-from orchestrator.git.base_sync import state as _state
 from orchestrator.git.verification import status as _worktree_status
 
-log = _state.log
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _rebase_base_into_worktree(

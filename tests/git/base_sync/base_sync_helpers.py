@@ -12,7 +12,6 @@ from unittest.mock import patch
 
 from orchestrator.config import models as _config_models
 from orchestrator.git.base_sync import attempt_records as _attempt_records, models
-from tests.git.base_sync.refresh_test_support import GATE_CANDIDATE_SHA
 from tests.support.fakes import (
     FakeComment,
     FakeGitHubClient,
@@ -21,6 +20,7 @@ from tests.support.fakes import (
     FakeUser,
     make_issue,
 )
+from tests.workflow.auto_rebase.refresh_test_support import GATE_CANDIDATE_SHA
 
 ISSUE = 7
 

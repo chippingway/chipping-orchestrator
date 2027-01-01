@@ -4,9 +4,9 @@
 
 from __future__ import annotations
 
-from tests.git.base_sync import refresh_test_support as support
-from tests.git.base_sync.refresh_scenarios import PUSH_PATCH, REBASE_PATCH
 from tests.git.base_sync.report_debt_test_support import KEY_REWRITE_DEBT, owed
+from tests.workflow.auto_rebase import refresh_test_support as support
+from tests.workflow.auto_rebase.refresh_scenarios import PUSH_PATCH, REBASE_PATCH
 
 
 def _assert_clean_publication(test_case, fixture, scenario) -> None:

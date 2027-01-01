@@ -8,7 +8,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import branch_transport
-from tests.git.base_sync.real_git_test_support import _RefreshBaseRealGitFixture
 from tests.support.fakes import (
     FakeGitHubClient,
     FakePR,
@@ -17,6 +16,7 @@ from tests.support.fakes import (
 )
 from tests.support.git import run_git
 from tests.support.git_sandbox import LocalTransport
+from tests.workflow.auto_rebase.real_git_test_support import _RefreshBaseRealGitFixture
 from tests.workflow.fixtures import (
     LABEL_IN_REVIEW,
     LABEL_RESOLVING_CONFLICT,

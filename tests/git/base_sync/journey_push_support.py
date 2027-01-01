@@ -26,8 +26,8 @@ from orchestrator.workflow.stages.implementing import (
     late_push as _late_push,
     late_transfer_telemetry as _transfer_telemetry,
 )
-from tests.git.base_sync.real_git_test_support import PR_NUMBER
 from tests.support.git_sandbox import LocalTransport
+from tests.workflow.auto_rebase.real_git_test_support import PR_NUMBER
 
 PUSH_BRANCH = "_push_branch"
 

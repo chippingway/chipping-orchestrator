@@ -11,11 +11,13 @@ beside it is in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
+import logging
+
 from github.PullRequest import PullRequest
 
 from orchestrator import config
 from orchestrator.git import commands
-from orchestrator.git.base_sync import attempts, checkout_proof, conflicts, persistence, pre_pr
+from orchestrator.git.base_sync import attempts, checkout_proof, persistence, pre_pr
 from orchestrator.git.base_sync.models import _AutoRebaseContext, _ConflictRouteContext
 from orchestrator.git.base_sync.state import (
     _PENDING_PUSH_SHA,
@@ -23,11 +25,13 @@ from orchestrator.git.base_sync.state import (
     _PENDING_REWRITE_PR,
     _PENDING_REWRITE_STAGE,
     _REASON_AUTO_BASE_REBASE_FAILED,
-    log,
 )
 from orchestrator.git.publication import probes as publication_probes
 from orchestrator.git.verification import probes
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import conflicts
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_unreadable_pre_rebase_head(context: _AutoRebaseContext) -> None:
@@ -82,7 +86,7 @@ def _record_auto_rebase_attempt(
 def _frozen_base(context: _AutoRebaseContext) -> str:
     """The commit `<remote>/<base>` names in `context`'s checkout now, or "" where it reads as none.
 
-    Resolved by the reading `rewrite_facts` counts a replay against its base with
+    Resolved by the reading `git/base_sync/rewrite_facts` counts a replay against its base with
     (`publication.probes._branch_divergence`), so the tip frozen here and the
     one a landed head is counted against are spelled by one owner.
     """
@@ -101,7 +105,7 @@ def _handle_failed_auto_rebase(
     park taken behind it all the same.
 
     Over a checkout no longer proven the issue's own, nothing is aborted, routed,
-    or parked, and the anchor stands (`checkout_proof`).
+    or parked, and the anchor stands (`git/base_sync/checkout_proof`).
     """
     if not checkout_proof._still_its_checkout(
         context.spec, context.issue.number, context.worktree, "aborting the rebase",

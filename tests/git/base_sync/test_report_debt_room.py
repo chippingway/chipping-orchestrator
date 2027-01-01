@@ -19,16 +19,6 @@ from unittest.mock import patch
 
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from tests.git.base_sync.journey_push_support import LosesTheMark
-from tests.git.base_sync.refresh_scenarios import PUSH_PATCH, _clean_rebase_scenario, _landed_recovery_scenario
-from tests.git.base_sync.refresh_test_support import (
-    AFTER_SHA,
-    BEFORE_SHA,
-    ISSUE,
-    LABEL_VALIDATING,
-    PR_NUMBER,
-    _pending_attempt,
-    _SyncWorktreeWithBaseFixture,
-)
 from tests.git.base_sync.report_debt_test_support import (
     KEY_REWRITE_DEBT,
     DurableAtTheRelabel,
@@ -37,6 +27,16 @@ from tests.git.base_sync.report_debt_test_support import (
     stands_on,
 )
 from tests.support.fakes import FakeComment, FakeGitHubClient, FakeUser
+from tests.workflow.auto_rebase.refresh_scenarios import PUSH_PATCH, _clean_rebase_scenario, _landed_recovery_scenario
+from tests.workflow.auto_rebase.refresh_test_support import (
+    AFTER_SHA,
+    BEFORE_SHA,
+    ISSUE,
+    LABEL_VALIDATING,
+    PR_NUMBER,
+    _pending_attempt,
+    _SyncWorktreeWithBaseFixture,
+)
 
 KEY_PARK_REASON = "park_reason"
 KEY_AWAITING_HUMAN = "awaiting_human"

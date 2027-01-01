@@ -155,8 +155,9 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
 - Stage-private helpers stay in the stage package that owns them. Shared helpers are read from their defining
   owner; copying or re-exporting one creates a second patch target that can drift from the running call.
 - Each owner declares its own `log = logging.getLogger("orchestrator.workflow")` with the channel spelled
-  literally (`workflow/transition_guard.py` owns `orchestrator.state_machine`). Operator filters select on those names,
-  so never derive one from `__name__`; `tests/workflow/test_imports.py` walks the package and checks it.
+  literally (`workflow/transition_guard.py` owns `orchestrator.state_machine`, and the `workflow/auto_rebase/` owners
+  report on `orchestrator.base_sync`). Operator filters select on those names, so never derive one from `__name__`;
+  `tests/workflow/test_imports.py` walks the package and checks it.
 - Preserve the current formats verbatim across a refactor: workflow labels, pinned-state JSON keys,
   comment marker text, watermark fields, event-emission shape. Live issues already carry these, so a
   "harmless rename" is a deliberate format change, not a refactor. Make one only when the issue asks for it, and

@@ -17,6 +17,7 @@ and what a lost answer comes to, is in
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
@@ -28,7 +29,8 @@ from orchestrator.git.base_sync.rewrite_handoffs import (
     _RewriteCandidate,
     _RewriteRefusal,
 )
-from orchestrator.git.base_sync.state import log
+
+log = logging.getLogger("orchestrator.base_sync")
 
 # The refusals a candidate's own readings may give that are read again before
 # the push rather than answered off the preparation: none at all, and a remote

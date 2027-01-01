@@ -12,10 +12,10 @@ from orchestrator.workflow.stages.implementing import (
     checkout_recovery as _checkout_recovery,
     disposition as _disposition,
 )
-from tests.git.base_sync.real_git_test_support import (
+from tests.support.git import run_git
+from tests.workflow.auto_rebase.real_git_test_support import (
     _RefreshBaseRealGitFixture,
 )
-from tests.support.git import run_git
 
 EXTRA_FILENAME = "extra.txt"
 FEATURE_SUBJECT = "feat: add feature"

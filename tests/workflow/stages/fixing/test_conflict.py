@@ -8,11 +8,11 @@ import unittest
 from unittest.mock import MagicMock
 
 from orchestrator.workflow.engine import base_refresh as _base_refresh
-from tests.git.base_sync.refresh_test_support import (
-    AFTER_SHA as REBASED_HEAD_SHA,
-)
 from tests.git.base_sync.sync_test_support import _patch_base_sync
 from tests.workflow import fixtures
+from tests.workflow.auto_rebase.refresh_test_support import (
+    AFTER_SHA as REBASED_HEAD_SHA,
+)
 from tests.workflow.stages.fixing import (
     fixing_routing_test_support as support,
 )

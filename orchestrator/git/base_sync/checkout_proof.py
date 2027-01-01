@@ -9,14 +9,16 @@ steps ask it, and what a refusal leaves standing, are in
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync.state import log
 from orchestrator.git.worktrees import evidence as _evidence
 from orchestrator.git.worktrees.models import ProbeAnswer
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _still_its_checkout(

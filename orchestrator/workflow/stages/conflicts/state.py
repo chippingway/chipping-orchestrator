@@ -4,7 +4,7 @@
 
 What each group records, what writes it, and what drops it is in
 `docs/state-machine.md#pinned-state` ("Pinned state", under conflict rounds).
-The key of the head a counted round hands on is `git/base_sync/handed_claim`'s.
+The key of the head a counted round hands on is `auto_rebase/handed_claim`'s.
 """
 from __future__ import annotations
 

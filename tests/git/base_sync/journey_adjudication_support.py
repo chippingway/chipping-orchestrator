@@ -28,8 +28,8 @@ from orchestrator.workflow.stages.implementing import (
 from orchestrator.workflow.state import WorkflowLabel
 from tests.git.base_sync.journey_git_support import OPERATOR
 from tests.git.base_sync.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest
-from tests.git.base_sync.real_git_test_support import PR_BRANCH
 from tests.support.fakes import FakeComment, FakeUser
+from tests.workflow.auto_rebase.real_git_test_support import PR_BRANCH
 from tests.workflow.fixtures import _agent
 
 # The verdict the adjudicator reaches, in the fence the reply owner parses --

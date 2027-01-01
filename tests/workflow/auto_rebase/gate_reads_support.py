@@ -26,13 +26,13 @@ from orchestrator.git.measurement.models import (
 )
 from orchestrator.git.verification import status as _worktree_status
 from tests.git.auth_session_test_support import _SESSIONS
-from tests.git.base_sync.candidate_reads_support import _candidate_reads
-from tests.git.base_sync.refresh_test_support import (
+from tests.support.checkout_identity import stated_identity
+from tests.workflow.auto_rebase.candidate_reads_support import _candidate_reads
+from tests.workflow.auto_rebase.refresh_test_support import (
     GATE_BASE_SHA,
     GATE_CANDIDATE_SHA,
     _patched,
 )
-from tests.support.checkout_identity import stated_identity
 
 # What the switch, the ceiling, and the count are named as here.
 _DECOMPOSE = "DECOMPOSE"

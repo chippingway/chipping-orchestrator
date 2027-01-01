@@ -24,9 +24,9 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.git import commands
-from orchestrator.git.base_sync import startup
 from orchestrator.git.base_sync.models import _AutoRebaseContext
 from orchestrator.git.verification import probes as _probes
+from orchestrator.workflow.auto_rebase import startup
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.git import run_git
 from tests.workflow.engine import refresh_anchor_support as _anchored

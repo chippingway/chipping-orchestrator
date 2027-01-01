@@ -15,10 +15,10 @@ import copy
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync import handed_claim as _handed_claim
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import handed_claim as _handed_claim
 from orchestrator.workflow.engine import record_admission as _record_admission, terminals as _terminals
 from orchestrator.workflow.stages.validating import (
     awaiting_resume as _awaiting_resume,

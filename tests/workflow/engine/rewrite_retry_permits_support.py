@@ -31,7 +31,7 @@ from tests.git.base_sync import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )
-from tests.git.base_sync.gate_reads_support import _gate_reads
+from tests.workflow.auto_rebase.gate_reads_support import _gate_reads
 
 
 class _Gated:

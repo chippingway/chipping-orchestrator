@@ -119,13 +119,19 @@ _GUARD_NAMES = ("IllegalTransition", "guard_transition", "is_allowed_transition"
 
 # The operator-facing log channels this package reports on. Every engine and
 # stage owner spells the first literally, and the owners named below the rest:
-# the transition guard its own, and the base refresh the one every git
-# base-sync owner its routes run through reports on.
+# the transition guard its own, and the base refresh and the auto-rebase
+# protocol's owners the one every git base-sync owner their routes run through
+# reports on.
 _WORKFLOW_CHANNEL = "orchestrator.workflow"
+
+_BASE_SYNC_CHANNEL = "orchestrator.base_sync"
+
+_AUTO_REBASE = "orchestrator.workflow.auto_rebase"
 
 _OWNER_CHANNELS = MappingProxyType({
     "orchestrator.workflow.transition_guard": "orchestrator.state_machine",
-    "orchestrator.workflow.engine.base_refresh": "orchestrator.base_sync",
+    "orchestrator.workflow.engine.base_refresh": _BASE_SYNC_CHANNEL,
+    **{f"{_AUTO_REBASE}.{owner}": _BASE_SYNC_CHANNEL for owner in package_owners(_AUTO_REBASE)},
 })
 
 
@@ -238,7 +244,9 @@ class DeliveryOwnerDirectionTest(unittest.TestCase):
 class EngineImportGraphTest(unittest.TestCase):
     """The engine's owners import one way, and none the dispatcher runs is reached from a stage it calls.
 
-    The command readers load alone, and the verify-failure notices name no stage.
+    The auto-rebase protocol's owners are read with them, since each package
+    imports the other. The command readers load alone, and the verify-failure
+    notices name no stage.
 
     A ring among the owners is a dependency whichever scope closes it: bound at
     module scope it decides whether an owner imports at all, and deferred into
@@ -249,8 +257,8 @@ class EngineImportGraphTest(unittest.TestCase):
     """
 
     def test_no_owner_reaches_itself_back(self) -> None:
-        graph = self._engine_imports()
-        self.assertTrue(any(graph.values()), msg="read no import between engine owners")
+        graph = self._owner_imports()
+        self.assertTrue(any(graph.values()), msg="read no import between the owners")
         for owner in sorted(graph):
             with self.subTest(owner=owner):
                 self.assertNotIn(owner, self._reached_from(owner, graph))
@@ -271,9 +279,9 @@ class EngineImportGraphTest(unittest.TestCase):
                 self.assertEqual(sorted(staged), [])
 
     def test_no_stage_reaches_a_dispatch_only_owner(self) -> None:
-        # An engine owner that reaches one of them is held off too, since a
-        # stage importing it closes the same cycle.
-        graph = self._engine_imports()
+        # An owner that reaches one of them is held off too, since a stage
+        # importing it closes the same cycle.
+        graph = self._owner_imports()
         self.assertLessEqual(_DISPATCH_ONLY, graph.keys())
         closing = _DISPATCH_ONLY.union(
             owner for owner in graph if self._reached_from(owner, graph) & _DISPATCH_ONLY
@@ -285,13 +293,13 @@ class EngineImportGraphTest(unittest.TestCase):
             with self.subTest(stage=str(source.relative_to(stages))):
                 self.assertEqual(sorted(self._named_in(source) & closing), [])
 
-    def _engine_imports(self) -> dict[str, frozenset[str]]:
-        directory = Path(importlib.import_module(_ENGINE).__file__).parent
-        sources = {
-            f"{_ENGINE}.{leaf}": directory / f"{leaf}.py" for leaf in package_owners(_ENGINE)
-        }
+    def _owner_imports(self) -> dict[str, frozenset[str]]:
+        owners = [
+            f"{package}.{leaf}" for package in (_ENGINE, _AUTO_REBASE) for leaf in package_owners(package)
+        ]
         return {
-            owner: self._named_in(source).intersection(sources) for owner, source in sources.items()
+            owner: self._named_in(Path(importlib.import_module(owner).__file__)).intersection(owners)
+            for owner in owners
         }
 
     def _named_in(self, source: Path) -> frozenset[str]:

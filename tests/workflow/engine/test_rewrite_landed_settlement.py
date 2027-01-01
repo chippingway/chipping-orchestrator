@@ -26,7 +26,7 @@ from tests.git.base_sync import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )
-from tests.git.base_sync.gate_reads_support import _gate_reads
+from tests.workflow.auto_rebase.gate_reads_support import _gate_reads
 from tests.workflow.engine.rewrite_retry_permits_support import gated
 
 _LANDED = _recovery_cases._snapshot(remote_head=seed.REPLAYED_SHA)

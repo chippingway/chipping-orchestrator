@@ -1,8 +1,8 @@
 # Workflow modules
 
-This page maps `orchestrator/workflow/`: the state and transition owners, the `engine/` owners one tick is
-composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages the label dispatch
-routes into. It is split out of
+This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that start and
+refuse the rebase of a published branch, the `engine/` owners one tick is composed of, the `late_split/` domain the
+late size gate is defined by, and the stage subpackages the label dispatch routes into. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
@@ -40,24 +40,28 @@ see, and is called out as such.
   `run_limit_dispatch.py`, `cleanup_observation.py`, and `contended_closes.py` run only under the dispatcher, so they
   import the stage owners they call at module scope and read each member off its module when they call it.
   `tests/workflow/test_imports.py` reads every import statement under `stages/` and fails on one naming any of the
-  six, or an engine owner whose own imports lead to one.
-- **The engine's owners import one way.** No module under `engine/` reaches itself back through the engine owners its
-  import statements name, whether the statement sits at module scope or inside a function: a helper whose call closes
-  a ring moves to the owner the call ends on. `tests/workflow/test_imports.py` reads every import statement in the
-  package's modules and fails on a cycle; an owner loaded by name through `importlib` is outside what it reads.
+  six, or an `engine/` or `auto_rebase/` owner whose own imports lead to one.
+- **The engine's owners import one way.** No module under `engine/` or `auto_rebase/` reaches itself back through the
+  owners of the two packages its import statements name, whether the statement sits at module scope or inside a
+  function: a helper whose call closes a ring moves to the owner the call ends on. `tests/workflow/test_imports.py`
+  reads every import statement in the two packages' modules and fails on a cycle; an owner loaded by name through
+  `importlib`, and a ring closed through a git owner's call, are outside what it reads.
 - **The hand-off stages import one way.** Of the four stage packages a branch is handed between — `implementing/`,
   `validating/`, `fixing/`, and `conflicts/` — no two import each other, at any scope. What two of them both need sits
-  below them: the retirement of a counted conflict round's handed claim on `git/base_sync/handed_claim.py`, beside its
+  below them: the retirement of a counted conflict round's handed claim on `auto_rebase/handed_claim.py`, beside its
   one key, and the wording of a failed verify run on `engine/verify_failure_notices.py`. That owner names no stage,
   and neither does `engine/rewrite_finish_notices.py`, which words a landed rewrite's failed verification through it.
   `tests/workflow/stages/test_imports.py` reads every import statement in the four packages and fails on a pair, and
   `tests/workflow/test_imports.py` holds the two notice owners to naming no stage owner.
+- **A stage reads the handed claim without the route.** `tests/workflow/auto_rebase/test_imports.py` reads which
+  `auto_rebase/` owners the stages name off their source, and holds a fresh import of each to loading no engine or
+  stage module and none of the owners an attempt is started and refused through.
 - **Operator log channels, spelled literally.** The engine, `late_split/`, and stage owners report on
   `orchestrator.workflow`, `workflow/transition_guard.py` on `orchestrator.state_machine`, and
-  `engine/base_refresh.py` on `orchestrator.base_sync`, the channel of every git base-sync owner a refresh route runs
-  through — save a refused pinned record, which the refresh says on `engine/record_admission.py`'s line as dispatch
-  does. A module moved between packages does not take its channel with it — `tests/workflow/test_imports.py`
-  walks the package and checks every owner that declares a logger.
+  `engine/base_refresh.py` and the `auto_rebase/` owners on `orchestrator.base_sync`, the channel of every git
+  base-sync owner a refresh route runs through — save a refused pinned record, which the refresh says on
+  `engine/record_admission.py`'s line as dispatch does. A module moved between packages does not take its channel
+  with it — `tests/workflow/test_imports.py` walks the package and checks every owner that declares a logger.
 - **Nothing sits flat beside the package.** The retired spellings — `orchestrator.state_machine`,
   `orchestrator.workflow_drift`, `orchestrator.workflow_messages`, and the export and dependency manifests — resolve
   to nothing: `tests/repository/test_package_layout.py` holds the package root to an exact inventory, and its
@@ -69,11 +73,11 @@ see, and is called out as such.
 
 ## The map
 
-`engine/`, `late_split/`, and every stage package publish nothing, so naming one costs no owner behind it. Each
-stage package is listed with the labels its handlers answer for: eight own one label each, and `decomposition/` owns
-four — `run.py` for `workflow:decomposing`, `blocked.py` for both `workflow:ready` and `workflow:blocked` (the
-`workflow:ready` handler reading the claimed record and handing it to `ready.py`), and `umbrella.py` for
-`workflow:umbrella`. That is twelve of the dispatch table's thirteen targets; the thirteenth is the
+`auto_rebase/`, `engine/`, `late_split/`, and every stage package publish nothing, so naming one costs no owner behind
+it. Each stage package is listed with the labels its handlers answer for: eight own one label each, and
+`decomposition/` owns four — `run.py` for `workflow:decomposing`, `blocked.py` for both `workflow:ready` and
+`workflow:blocked` (the `workflow:ready` handler reading the claimed record and handing it to `ready.py`), and
+`umbrella.py` for `workflow:umbrella`. That is twelve of the dispatch table's thirteen targets; the thirteenth is the
 unlabeled entry, which `engine/pickup.py` answers rather than a stage package.
 
 ```
@@ -86,6 +90,14 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the rewrite evidence read
   transition_guard.py       the same-label allowance and off/warn/enforce write guard, with strict rejection details and
                             the literal `orchestrator.state_machine` channel operators filter on
+  auto_rebase/              one attempt at rebasing a published branch, from its anchor to a refusal ahead of its push
+    startup.py              the pre-rebase HEAD guard, and the anchor, the attempt's terms, and the base tip the rebase
+                            will replay onto, persisted before git runs
+    conflicts.py            the counter, notice, event, and relabel that hand a genuinely conflicted rebase to its stage
+    handed_claim.py         the head a counted conflict round hands to `validating` (`conflict_handed_sha`), and the
+                            write the conflict and validating stages both retire it with
+    guards.py               the no-op completion and the unreadable-HEAD, dirty-tree, and failed-push refusals the
+                            engine's publication ends an attempt with
   engine/                   what every stage is driven by
     agent_diagnostics.py    what a park comment and a WARNING say about a run that left no usable message: its stderr,
                             exit code, and the provider's own words for a quota or usage-limit stop
@@ -552,7 +564,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
     base_refresh.py         the per-tick base refresh: the fetch of `<remote>/<base>`, the worktree walk under the
                             issue's writer claim, and the route to the `pre_pr` rebase or the base-rewrite coordinator
     base_rewrite.py         the base-rewrite coordinator for a PR-having worktree: the order the git `base_sync` gates,
-                            the rebase, the publication, and an anchor's recovery are asked in, writing nothing itself
+                            the `auto_rebase/` startup, the publication, and an anchor's recovery are asked in, writing
+                            nothing itself
     rewrite_publication.py  the ordinary publication of a clean rebase, from the candidate the git owner reads to the
                             shared finish, through the size gate and the leased push (`CandidatePush`)
     rewrite_recovery.py     the recovery an interrupted attempt is owed: the decision the coordinator takes ahead of any

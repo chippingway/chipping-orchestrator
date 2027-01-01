@@ -31,13 +31,13 @@ from orchestrator.git.measurement.models import (
     FrozenCommit,
 )
 from orchestrator.workflow.late_split import exemption as _exemption
-from tests.git.base_sync.refresh_test_support import (
+from tests.support.authorization import _authorize
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     BEFORE_SHA,
     ISSUE,
     _patched,
 )
-from tests.support.authorization import _authorize
 
 SHA_LENGTH = 40
 DIGEST_LENGTH = 64

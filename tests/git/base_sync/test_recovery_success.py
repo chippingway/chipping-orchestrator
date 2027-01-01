@@ -16,23 +16,6 @@ from functools import partial
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from tests.git.base_sync.refresh_scenarios import (
-    PUSH_PATCH,
-    REBASE_PATCH,
-    _clean_rebase_scenario,
-    _landed_recovery_scenario,
-    _scenario,
-)
-from tests.git.base_sync.refresh_test_support import (
-    AFTER_SHA,
-    NEW_REBASED_SHA,
-    REBASED_SHA,
-    _diverged,
-    _git_result,
-    _pending_attempt,
-    _RemoteHeadGit,
-    _SyncWorktreeWithBaseFixture,
-)
 from tests.git.base_sync.report_debt_test_support import (
     EARLIER_SHA,
     FOREIGN_SHA,
@@ -44,6 +27,23 @@ from tests.git.base_sync.report_debt_test_support import (
     stands_on,
 )
 from tests.support.fakes import FakeGitHubClient, FakePRRef
+from tests.workflow.auto_rebase.refresh_scenarios import (
+    PUSH_PATCH,
+    REBASE_PATCH,
+    _clean_rebase_scenario,
+    _landed_recovery_scenario,
+    _scenario,
+)
+from tests.workflow.auto_rebase.refresh_test_support import (
+    AFTER_SHA,
+    NEW_REBASED_SHA,
+    REBASED_SHA,
+    _diverged,
+    _git_result,
+    _pending_attempt,
+    _RemoteHeadGit,
+    _SyncWorktreeWithBaseFixture,
+)
 from tests.workflow.interleaving import _RacesPastTheCall
 
 ISSUE = 7

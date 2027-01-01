@@ -14,8 +14,8 @@ from dataclasses import replace
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import report_rewrite_debt as _rewrite_debt
-from tests.git.base_sync.refresh_scenarios import PUSH_PATCH
-from tests.git.base_sync.refresh_test_support import ISSUE, PR_BRANCH, PR_NUMBER
+from tests.workflow.auto_rebase.refresh_scenarios import PUSH_PATCH
+from tests.workflow.auto_rebase.refresh_test_support import ISSUE, PR_BRANCH, PR_NUMBER
 from tests.workflow.published_reports import publishes_the_report
 
 KEY_REWRITE_DEBT = "developer_report_rewrite_debt"

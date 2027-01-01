@@ -27,7 +27,7 @@ from orchestrator.workflow.engine import (
     rewrite_retry as _rewrite_retry,
 )
 from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.git.base_sync.refresh_test_support import MOVED_CHECKOUT_SHA
+from tests.workflow.auto_rebase.refresh_test_support import MOVED_CHECKOUT_SHA
 
 FETCH_SNAPSHOT = "_fetch_recovery_snapshot"
 COMPLETE_SNAPSHOT = "_complete_recovery_snapshot"

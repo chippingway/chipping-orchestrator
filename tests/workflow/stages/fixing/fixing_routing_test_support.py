@@ -8,9 +8,9 @@ import subprocess
 from pathlib import Path
 
 from orchestrator.config import models as _config_models
-from tests.git.base_sync.gate_reads_support import _gate_reads
 from tests.support import fakes
 from tests.workflow import fixtures
+from tests.workflow.auto_rebase.gate_reads_support import _gate_reads
 
 BACKEND_CLAUDE = "claude"
 STAGE_FIXING = "fixing"
