@@ -2250,7 +2250,7 @@ repository, and every entry sharing its clone, back to `REPOS`.
 
 ## Continuous integration
 
-[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs three jobs on every push to `main` and every
+[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs four jobs on every push to `main` and every
 pull request. The `lint` job runs Ruff and WPS once, on Python 3.14: their verdict is a fact about the tree rather than
 the interpreter, so no matrix leg repeats it. The `repository` job runs the tests under `tests/repository/` once, on
 Python 3.14: they check the repository's own files — Compose files, shell scripts, workflows, Dockerfiles, docs, and
@@ -2261,20 +2261,26 @@ wheel and sdist smoke installs. Each job installs Poetry 2.5.1 with `pipx`, chec
 with `poetry sync --no-interaction`. `poetry run` executes the checks without changing the environment. The coverage
 report sets no minimum threshold.
 
-Both jobs run their tests with [`python -m tests.support.parallel`](../development.md#running-the-tests), which splits
-the test files over several pytest processes and runs one per processor of the runner at a time. In the `ci` job each
-process measures its own coverage, and the one report covers the data of all of them, as if one process had run every
-test.
+The `dashboard` job syncs with `poetry sync --with dashboard --no-interaction` instead, and runs
+`tests/observability/dashboard` and the analytics page's render test under `tests/apps` once, on Python 3.14. The
+matrix legs run the same paths on the default install, where the tests that need Plotly or pandas skip. In the
+`dashboard` job a skip fails the step, whatever its reason, except one for the headless browser the job does not
+supply. What no job runs is listed under [checks run by hand](../development.md#checks-run-by-hand).
 
-A job that runs on one interpreter, in any workflow, runs on the newest the matrix tests: `lint`, `repository`, the
-documentation `build`, and the vulnerability scan run on Python 3.14. Running `tests/repository/` there and nowhere
-else leaves two things unproven on older interpreters. `test_clean_imports.py`, the sweep that imports every module in
-a fresh process, and `test_fuzz_targets.py`, which replays the fuzz seeds, could in principle answer differently on
-another interpreter, and run on neither 3.12 nor 3.13. The tests of the scripts the container image runs —
-`test_polling_start_checks.py` and `test_agent_bootstrap.py` for its start checks and `test_reachability_probes.py`
-for its probes — do not run on the image's Python, which is 3.12. Two checks keep Python 3.12, the oldest interpreter
-the distribution supports, proven: the `ci (3.12)` leg runs the rest of the suite on it, and Ruff reads that floor from
-`requires-python` and refuses newer syntax on whatever interpreter it runs.
+The three testing jobs run their tests with
+[`python -m tests.support.parallel`](../development.md#running-the-tests), which splits the test files over several
+pytest processes and runs one per processor of the runner at a time. In the `ci` job each process measures its own
+coverage, and the one report covers the data of all of them, as if one process had run every test.
+
+A job that runs on one interpreter, in any workflow, runs on the newest the matrix tests: `lint`, `repository`,
+`dashboard`, the documentation `build`, and the vulnerability scan run on Python 3.14. Running `tests/repository/`
+there and nowhere else leaves two things unproven on older interpreters. `test_clean_imports.py`, the sweep that
+imports every module in a fresh process, and `test_fuzz_targets.py`, which replays the fuzz seeds, could in principle
+answer differently on another interpreter, and run on neither 3.12 nor 3.13. The tests of the scripts the container
+image runs — `test_polling_start_checks.py` and `test_agent_bootstrap.py` for its start checks and
+`test_reachability_probes.py` for its probes — do not run on the image's Python, which is 3.12. Two checks keep Python
+3.12, the oldest interpreter the distribution supports, proven: the `ci (3.12)` leg runs the rest of the suite on it,
+and Ruff reads that floor from `requires-python` and refuses newer syntax on whatever interpreter it runs.
 
 The `ci` job runs its set on Python 3.12, 3.13, and 3.14. These are the versions CI verifies within the range
 [`../../pyproject.toml`](../../pyproject.toml) admits: `requires-python = ">=3.12"` names a floor and no ceiling, so a
@@ -2284,7 +2290,7 @@ which `poetry env use "$(command -v python)"` selects explicitly. `fail-fast: fa
 when one fails. Every leg's pytest step sets `COVERAGE_CORE=sysmon`, so coverage.py measures lines with its
 `sys.monitoring` core on every interpreter rather than with the C tracer it defaults to below 3.14. Where it cannot
 use that core it prints a warning with the slug `no-sysmon` and falls back to its default. Branch protection must
-require `lint`, `repository`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)`
+require `lint`, `repository`, `dashboard`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)`
 ([`../security.md#required-checks`](../security.md#required-checks)).
 
 The packaging steps prove the distribution independently of the editable checkout. `poetry build` uses poetry-core
@@ -2302,8 +2308,8 @@ template owner imports no configuration at all.
 builds both artifacts with `poetry build` into temporary storage and checks that each carries the two templates with
 the text the checkout holds.
 
-The `ci` job declares `timeout-minutes: 30`, the `repository` job `timeout-minutes: 15`, and the `lint` job
-`timeout-minutes: 10`, each above what a green run of the job takes and far under the six-hour default GitHub would
+The `ci` job declares `timeout-minutes: 30`, the `repository` job `timeout-minutes: 15`, and the `lint` and `dashboard`
+jobs `timeout-minutes: 10`, each above what a green run of the job takes and far under the six-hour default GitHub would
 otherwise cancel it at; the reasoning that ceiling serves is the same one the scans below are bounded by. The workflow
 also declares a `concurrency` group of
 `${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}` with
@@ -2320,8 +2326,9 @@ block, the interpreter matrix and its floor against `requires-python`, `lint` as
 commands, on the matrix's last entry, the pytest step's coverage core, the packaging steps, and this page's versions
 against the matrix that proves them.
 [`../../tests/repository/test_ci_test_jobs.py`](../../tests/repository/test_ci_test_jobs.py) reads the test commands,
-each `--ignore` included, and holds every directory under `tests/` to one of the two jobs: `tests/repository/` to
-`repository`, and every other to the matrix. It refuses a step that runs plain `pytest`.
+each `--ignore` included, and holds every directory under `tests/` to one of two jobs: `tests/repository/` to
+`repository`, and every other to the matrix. It refuses a step that runs plain `pytest`. It also holds the paths the
+`dashboard` job runs, and runs that job's step over stand-in output to check which skips fail it.
 [`../../tests/repository/test_workflow_interpreters.py`](../../tests/repository/test_workflow_interpreters.py) holds
 every workflow to the one-interpreter rule: only a job's `strategy:` section can name several versions, and a
 `python-version` anywhere else in a job has to be the last entry of the `ci` matrix, as does the only version a job's

@@ -1,7 +1,7 @@
 ---
 description: >-
-  Developer-only source checkout setup, the test command, direct launch commands, the restart wrapper, optional
-  analytics tools, and the parser fuzz targets.
+  Developer-only source checkout setup, the test command, the checks run by hand, direct launch commands, the restart
+  wrapper, optional analytics tools, and the parser fuzz targets.
 ---
 # Developer guide
 
@@ -83,6 +83,70 @@ test a single `pytest tests` runs. Use pytest itself for one test by its ID, for
 The processes of one run import each probed module once between them: the first guard to ask for a module records the
 import, and the others read that recording. The recordings live in a directory made for the run and removed with it, so
 none is ever read by a later run.
+
+### Checks run by hand
+
+Some tests skip unless something a default checkout lacks is installed or running, and the run's summary names what.
+The `dashboard` job of CI runs those needing the `dashboard` group, and the documentation workflow those needing the
+`docs` group. No workflow runs the ones below, so run them by hand. The [contract register](contracts.md) notes the
+registered checks among them: the deployment containment and lifecycle suites under
+[C-11](contracts.md#c-11-credentials-and-execution-boundaries), and the Atheris run of the fuzz targets under
+[C-04](contracts.md#c-04-authentic-state-and-trusted-input) and [C-08](contracts.md#c-08-agent-reply-protocols).
+
+- **Image builds, and the deployments started from the images:** set `IMAGE_BUILD_TESTS=1`, with a Docker daemon with
+  BuildKit, and the Docker CLI's Buildx and Compose plugins. A cold build downloads the base image, the Python packages,
+  and the agent CLI releases.
+- **The Atheris run in `test_fuzz_targets.py`:** sync the `fuzz` group, which
+  [installs on Linux x86_64 alone](#toolchain-and-installation). No variable.
+- **The live analytics database, `test_live_*.py`:** set `ANALYTICS_TEST_DB_URL` to the libpq URL of a running,
+  disposable Postgres.
+- **The analytics service, its backup and migration, and its network:** have a Docker daemon that already holds
+  `postgres:16`, and the Compose CLI. No variable.
+- **Chart layout in a browser, `test_lifecycle_layout.py`:** set `DASHBOARD_TEST_BROWSER` to the path of a headless
+  Chrome or Chromium, with the `dashboard` group installed.
+
+The registered deployment suites build their own images. The other image suites are listed under
+[checking the images](configuration/operations.md#check-the-images) and
+[checking the service](configuration/operations.md#check-the-service):
+
+```sh
+IMAGE_BUILD_TESTS=1 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest \
+  tests/repository/test_deployment_containment.py tests/repository/test_deployment_lifecycle.py
+```
+
+The Atheris run replays the committed seeds through each target's entry point. The
+[CI fuzz runs](#fuzzing-in-ci) fuzz the same targets, but do not run this test:
+
+```sh
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync --with fuzz
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests/repository/test_fuzz_targets.py
+```
+
+The live database suite applies the schema to the database the URL names and empties its events table, so never name
+one whose records matter. Its modules share that database: run them in one pytest process, as here, not with the
+parallel command. This starts a database in memory and removes it afterwards, and runs nothing where the container does
+not start, as when the port is taken:
+
+```sh
+database=$(docker run --rm -d -e POSTGRES_PASSWORD=analytics-tests \
+  -p 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql/data postgres:16) && {
+  until docker exec "$database" pg_isready -q -h 127.0.0.1; do sleep 1; done
+  ANALYTICS_TEST_DB_URL=postgresql://postgres:analytics-tests@127.0.0.1:55432/postgres \
+    env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests/observability/analytics/sync
+  docker stop "$database"
+}
+```
+
+The suites over the analytics service start disposable containers of their own, and skip rather than pull the image, so
+pull it first. `test_analytics_sync_live.py` also replays into a database from the built image, which needs
+`IMAGE_BUILD_TESTS=1` as well:
+
+```sh
+docker pull postgres:16
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests/repository/test_analytics_compose.py \
+  tests/repository/test_analytics_migration_refusals.py tests/repository/test_analytics_restore_rehearsal.py \
+  tests/repository/test_analytics_sync_live.py
+```
 
 ## Direct launch commands
 

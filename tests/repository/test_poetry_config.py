@@ -73,6 +73,12 @@ _INSTALL_ORDERS = (
         re.escape("poetry export --all-groups --without-hashes -f requirements.txt"),
     )),
 )
+# Each job that ends on a sync of its own in place of its workflow's, with that
+# sync: the one job of `ci.yml` whose tests need the optional `dashboard` group.
+_DASHBOARD_JOB = "dashboard"
+_OWN_SYNCS = (
+    (_DASHBOARD_JOB, re.escape("poetry sync --with dashboard --no-interaction")),
+)
 # A workflow whose first job, `lint`, installs Poetry in order; the reading
 # test below varies only the steps of the `ci` job that follows it.
 _INSTALL_STEP = '      - run: pipx install "poetry==2.5.1"\n'
@@ -146,6 +152,11 @@ _FLUSH_STEPS = _IN_ORDER.replace("      - ", "    - ")
 _FLOW_SYNC = _IN_ORDER.replace(_CHECK_STEP, f"      - {{run: poetry sync --no-root}}\n{_CHECK_STEP}")
 # The same workflow with a comment after the second job's id.
 _COMMENTED_JOB = _FIRST_JOB.replace("  ci:\n", "  ci:  # the matrix\n")
+# The same workflow with the job that takes a sync of its own in place of the
+# second, and the steps that install the group it needs.
+_GROUP_JOB = _FIRST_JOB.replace("  ci:\n", f"  {_DASHBOARD_JOB}:\n")
+_GROUP_IN_ORDER = _IN_ORDER.replace("poetry sync", "poetry sync --with dashboard")
+_GROUP_SYNC_FIRST = _SYNC_FIRST.replace("poetry sync", "poetry sync --with dashboard")
 
 
 def _toml(name: str) -> dict:
@@ -184,14 +195,18 @@ def _misordered_jobs(workflow: str, steps: tuple[str, ...]) -> list[str]:
     with any flags, or behind anything else in its command, ahead of the lock
     check misorders the job even when the expected sync follows the check. A
     job naming Poetry in any command is held to `steps`, so one installing it
-    other than by the pinned `pipx install` misses the first.
+    other than by the pinned `pipx install` misses the first. A
+    job in `_OWN_SYNCS` is held to its own sync in place of the last of `steps`.
     """
     misordered = []
     for job, block in jobs(workflow).items():
         commands = "\n".join(run_commands(block))
         positions = [
             len(re.split(rf"(?m)^(?:{step})", commands, maxsplit=1)[0])
-            for step in steps
+            for step in (
+                *steps[:-1],
+                dict(_OWN_SYNCS).get(job, steps[-1]),
+            )
         ]
         if _RUNS_POETRY.search(commands) and (
             len(commands) in positions or positions != sorted(positions)
@@ -304,6 +319,22 @@ class PoetryWorkflowTest(unittest.TestCase):
         for unread in (_FLUSH_STEPS, _FLOW_SYNC):
             with self.subTest(second_job=unread), self.assertRaises(ValueError):
                 _misordered_jobs(f"{_FIRST_JOB}{unread}", steps)
+
+    def test_the_dashboard_job_takes_its_own_sync(self) -> None:
+        """The job is held to the order every other is, with its own sync in place of theirs.
+
+        A sync is matched from the start of its command, so options written
+        after it, `--with dashboard` among them, are not read.
+        """
+        cases = (
+            (f"{_GROUP_JOB}{_GROUP_IN_ORDER}", []),
+            (f"{_GROUP_JOB}{_GROUP_SYNC_FIRST}", [_DASHBOARD_JOB]),
+            (f"{_GROUP_JOB}{_IN_ORDER}", [_DASHBOARD_JOB]),
+            (f"{_FIRST_JOB}{_GROUP_IN_ORDER}", ["ci"]),
+        )
+        for workflow, misordered in cases:
+            with self.subTest(workflow=workflow):
+                self.assertEqual(_misordered_jobs(workflow, _INSTALL_ORDERS[0][1]), misordered)
 
     def test_audit_reads_all_pins(self) -> None:
         workflow = workflow_text(_AUDIT_WORKFLOW)

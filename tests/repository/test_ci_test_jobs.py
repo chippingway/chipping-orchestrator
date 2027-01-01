@@ -10,6 +10,12 @@ nowhere, while every job stays green. The directories are read off disk and off
 the commands themselves, each `--ignore` included, so a directory added under
 `tests/` has a job the day it lands.
 
+The `dashboard` job runs no directory the matrix leaves out. It runs again,
+with the optional `dashboard` group installed, the paths whose tests skip
+without it, and its step fails on every skip the run names but a missing
+browser's: a group that did not install, or a test that skips although it did,
+would otherwise leave the job green over tests nothing ran.
+
 Nothing in the tree runs the workflow -- GitHub does -- so a test command
 written in a form this reader cannot follow is refused rather than guessed at.
 A plain `pytest`, which would run the same tests in one process, is one of
@@ -18,8 +24,12 @@ those forms.
 from __future__ import annotations
 
 import re
+import shlex
+import subprocess
+import textwrap
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from tests.repository.layout_test_support import TESTS_ROOT, module_directories
 from tests.repository.workflow_jobs_test_support import jobs, run_commands, step_lines, workflow_text
@@ -27,8 +37,10 @@ from tests.repository.workflow_jobs_test_support import jobs, run_commands, step
 _REPO_ROOT = TESTS_ROOT.parent
 _REPOSITORY_TESTS = TESTS_ROOT / "repository"
 _GIT_TESTS = TESTS_ROOT / "git"
+_WORKFLOW = "ci.yml"
 _REPOSITORY_JOB = "repository"
 _MATRIX_JOB = "ci"
+_DASHBOARD_JOB = "dashboard"
 
 # The repository job's pytest step, line for line, so nothing beside the
 # command can narrow it or forgive its failure.
@@ -37,6 +49,24 @@ _REPOSITORY_STEP = (
     f"name: {_REPOSITORY_STEP_NAME}",
     "        run: poetry run python -m tests.support.parallel tests/repository",
 )
+# The dashboard job's pytest step up to its script, `shell: bash` included: that
+# is what has GitHub run the script with `pipefail`.
+_DASHBOARD_STEP_NAME = "Dashboard tests (pytest)"
+_DASHBOARD_STEP = (
+    f"name: {_DASHBOARD_STEP_NAME}",
+    "        shell: bash",
+    "        run: |",
+)
+_DASHBOARD_RUN = (
+    "poetry run python -m tests.support.parallel"
+    " tests/observability/dashboard tests/apps/test_analytics_dashboard_render.py"
+)
+# How GitHub runs a `shell: bash` script, and the lines a run names its skips in.
+_BASH = ("bash", "--noprofile", "--norc", "-e", "-o", "pipefail")
+_NO_BROWSER = "SKIPPED [2] unittest.py:521: DASHBOARD_TEST_BROWSER names no headless Chrome or Chromium"
+_NO_PLOTLY = "SKIPPED [59] tests/observability/dashboard/charts/test_usage.py:55: plotly not installed"
+_NO_PANDAS = "SKIPPED [1] tests/apps/test_analytics_dashboard_render.py:184: pandas not installed"
+_PASSED = "===== 572 passed, 2 skipped in 9.55s ====="
 _REPEAT = re.compile(r"^ +strategy:", re.MULTILINE)
 # A key that would skip a job or one of its steps, or let it pass over a
 # failing one.
@@ -109,8 +139,8 @@ class CiTestJobsTest(unittest.TestCase):
         own = set(module_directories(_REPOSITORY_TESTS))
         testing = {
             job: directories
-            for job, block in jobs(workflow_text("ci.yml")).items()
-            if (directories := _run_directories(block))
+            for job, block in jobs(workflow_text(_WORKFLOW)).items()
+            if job != _DASHBOARD_JOB and (directories := _run_directories(block))
         }
         self.assertEqual(testing, {
             _REPOSITORY_JOB: own,
@@ -118,17 +148,59 @@ class CiTestJobsTest(unittest.TestCase):
         })
 
     def test_no_testing_job_is_skipped(self) -> None:
-        ci_jobs = jobs(workflow_text("ci.yml"))
-        for job in (_REPOSITORY_JOB, _MATRIX_JOB):
+        ci_jobs = jobs(workflow_text(_WORKFLOW))
+        for job in (_REPOSITORY_JOB, _MATRIX_JOB, _DASHBOARD_JOB):
             with self.subTest(job=job):
                 self.assertNotRegex(ci_jobs[job], _SKIP)
 
     def test_the_repository_tests_run_once(self) -> None:
-        job = jobs(workflow_text("ci.yml"))[_REPOSITORY_JOB]
+        job = jobs(workflow_text(_WORKFLOW))[_REPOSITORY_JOB]
         # The job's last step, so the blank line before the next job is its last line.
         step = tuple(filter(None, step_lines(job, _REPOSITORY_STEP_NAME)))
         self.assertEqual(step, _REPOSITORY_STEP)
         self.assertNotRegex(job, _REPEAT)
+
+
+class DashboardJobTest(unittest.TestCase):
+    """The job that runs the tests needing the optional group, and what its step lets skip."""
+
+    def setUp(self) -> None:
+        self.job = jobs(workflow_text(_WORKFLOW))[_DASHBOARD_JOB]
+
+    def test_it_runs_the_paths_needing_the_group_once(self) -> None:
+        tested = [command for command in run_commands(self.job) if _TESTING.search(command)]
+        self.assertEqual(tested, [_DASHBOARD_RUN])
+        self.assertNotRegex(self.job, _REPEAT)
+
+    def test_only_a_missing_browser_may_skip(self) -> None:
+        """The step's own script, over a stand-in for the run, ends as GitHub would end it."""
+        cases = (
+            ((_PASSED,), 0, True),
+            ((_NO_BROWSER, _PASSED), 0, True),
+            ((_NO_BROWSER, _NO_PLOTLY, _PASSED), 0, False),
+            ((_NO_PANDAS, _PASSED), 0, False),
+            ((_NO_BROWSER, _PASSED), 1, False),
+        )
+        for printed, status, passes in cases:
+            with self.subTest(printed=printed, status=status):
+                self.assertIs(self._step_passes(printed, status), passes)
+
+    def _step_passes(self, printed: tuple[str, ...], status: int) -> bool:
+        """Whether the step passes where the tests print `printed` and exit with `status`."""
+        lines = step_lines(self.job, _DASHBOARD_STEP_NAME)
+        opening = len(_DASHBOARD_STEP)
+        self.assertEqual(tuple(lines[:opening]), _DASHBOARD_STEP)
+        script = textwrap.dedent("\n".join(lines[opening:]))
+        with TemporaryDirectory() as scratch:
+            ended = subprocess.run(
+                _BASH,
+                input=f"RUNNER_TEMP={scratch}\npoetry() {{\nprintf '%s\\n' {shlex.join(printed)}\n"
+                f"return {status}\n}}\n{script}",
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        return ended.returncode == 0
 
 
 class TestCommandReadingTest(unittest.TestCase):
