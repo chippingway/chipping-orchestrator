@@ -1,7 +1,7 @@
 ---
 description: >-
-  Developer-only source checkout setup, direct launch commands, the restart wrapper, optional analytics tools, and the
-  parser fuzz targets.
+  Developer-only source checkout setup, the test command, direct launch commands, the restart wrapper, optional
+  analytics tools, and the parser fuzz targets.
 ---
 # Developer guide
 
@@ -68,8 +68,10 @@ each run by a pytest process of its own, `--processes` of them at a time (one pe
 test a single `pytest tests` runs. Use pytest itself for one test by its ID, for a `-k` expression, or to debug.
 
 - It takes directories and files under `tests/`, all of it where none is given, and leaves out each `--ignore=PATH`.
-- It exits non-zero when any process fails, errors, or is killed. The log of each process that failed is printed, and
-  the output ends on every skip with its reason, then every failed and errored test ID.
+- It exits non-zero when any process fails, errors, or is killed, and when no test was collected. The log of each
+  process that failed is printed, and the output ends on every skip with its reason, every failed and errored test ID,
+  then each process that was killed, with the last test it started, or that failed naming no test.
+- It writes no pytest cache, so `--lf` knows nothing of its failures: run those again by the IDs it names.
 - Its first line names the directory the logs are kept in, one `process-<n>.log` per process. The `process-<n>.share`
   beside each lists the files it ran, so `python -m pytest @<directory>/process-<n>.share` runs them again the same way.
 - `--cov=SOURCE` measures a package in every process, prints one missing-line report over all of them, and leaves the

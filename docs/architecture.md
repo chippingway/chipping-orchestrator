@@ -282,8 +282,9 @@ its own that refuses Plotly and Streamlit, and reads its subjects off disk like 
 owners shows up only where no earlier import populated `sys.modules`, so a module is never probed on top of another.
 That one run answers whether the module imports standalone and whether it asked for either refused package. The package
 guards read the planted sets their layering and cost rules ask about through the same cached probe, so a module the
-sweep has run costs them no interpreter; whether an import asked for Plotly or Streamlit is read off the refused
-attempts, since a refused package is never planted.
+sweep has run costs them no interpreter, even where another process of a
+[parallel run](development.md#running-the-tests) ran it; whether an import asked for Plotly or Streamlit is read off
+the refused attempts, since a refused package is never planted.
 
 The test tree mirrors this one, and two more checks hold it there: every package above has a mirrored tests package,
 and every directory the suite collects from carries an initializer of its own, with nothing at the tests root but the
