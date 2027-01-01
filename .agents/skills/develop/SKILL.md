@@ -17,7 +17,7 @@ The repo targets Python 3.12+ and installs from the lockfile with
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync                                   # create .venv/ with runtime + dev deps
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run ruff check orchestrator tests fuzz .github/scripts
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run flake8 orchestrator tests fuzz .github/scripts --select=WPS
-env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run pytest tests                       # run the test suite
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m tests.support.parallel    # run the test suite, one process per CPU
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m orchestrator run --once  # one polling tick then exit
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m orchestrator run --log-level DEBUG
 ```
@@ -89,7 +89,10 @@ Before committing, run each of these and fix what they report:
 - `git diff --check` — catches whitespace errors in unstaged changes.
 - `git diff --cached --check` — catches whitespace errors in staged changes.
 - `git diff --check origin/main...HEAD` — catches whitespace errors in committed branch changes.
-- `.venv/bin/python -m pytest` — full suite must pass. Do not assume any "known" failure is
+- `.venv/bin/python -m tests.support.parallel` — full suite must pass. This command is the full-suite evidence: it runs
+  every test one `pytest` runs, one process per CPU at a time
+  ([running the tests](../../../docs/development.md#running-the-tests)). Run the serial
+  `.venv/bin/python -m pytest tests` as well only when the issue names it. Do not assume any "known" failure is
   acceptable; if a test fails on your branch, first reproduce it on `origin/main` at the same SHA
   you branched from, and only then call it out in the PR as a baseline failure with the reproduction
   steps. Otherwise fix it.
@@ -106,6 +109,10 @@ Before committing, run each of these and fix what they report:
   the producer short.
 - Once focused checks pass, run the complete [pre-push checklist](#pre-push-checklist) on the final tree.
   Rerun the full suite whenever the tree changes after it passed.
+- The full-suite command prints the log of each process that failed and every failed test ID last, and keeps every
+  process's log in the directory its first line names. Where a test fails there and passes alone, run again what its
+  process ran with `.venv/bin/python -m pytest @<directory>/process-<n>.share`, and fix what it depends on: a test that
+  fails only in parallel is never left out of the run.
 
 For example, a focused run that retains its diagnostics and returns pytest's actual exit status (replace the
 placeholder node ID with the failing test):

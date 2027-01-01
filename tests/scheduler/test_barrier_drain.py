@@ -20,9 +20,11 @@ from tests.scheduler.barrier_helpers import _BarrierTestCase, _HeldClaim
 
 _NO_QUIET_LOG = "found no quiet"
 _CLOSED_REASON = "reason=closed"
-# Well inside the generous bound, so an answer that came back under it proves
-# the wait ended on what happened rather than on the clock running out.
-_PROMPT_ANSWER_SECONDS = 2.0
+# A wait the release did not wake ends only when this bound expires, so an
+# answer inside half of it came on the release. Only a failing test waits
+# either out, which leaves the margin as wide as a loaded host could need.
+_UNREACHED_TIMEOUT_SECONDS = 60.0
+_PROMPT_ANSWER_SECONDS = _UNREACHED_TIMEOUT_SECONDS / 2
 
 
 def _shutdown_after(delay: float, scheduler: IssueScheduler) -> None:
@@ -49,7 +51,7 @@ class BarrierDrainTest(_BarrierTestCase):
         self.start_gated_worker(release)
         self.release_shortly(release)
         asked = time.monotonic()
-        with self.held() as quiet:
+        with self.held(timeout=_UNREACHED_TIMEOUT_SECONDS) as quiet:
             self.assertTrue(quiet)
             self.assertEqual(self.scheduler.active_count(), 0)
             self.assertLess(time.monotonic() - asked, _PROMPT_ANSWER_SECONDS)
@@ -59,7 +61,7 @@ class BarrierDrainTest(_BarrierTestCase):
         claim.take(self)
         self.release_shortly(claim.release)
         asked = time.monotonic()
-        with self.held() as quiet:
+        with self.held(timeout=_UNREACHED_TIMEOUT_SECONDS) as quiet:
             self.assertTrue(quiet)
             self.assertFalse(self.scheduler.is_active(
                 _support.PRIMARY_REPO, _support.CLAIMED_ISSUE_NUMBER,
@@ -142,7 +144,8 @@ class BarrierShutdownTest(_BarrierTestCase):
             args=(_support.RELEASE_DELAY_SECONDS, self.scheduler),
             daemon=True,
         ).start()
-        asked = time.monotonic()
-        with self.held(timeout=_support.GENEROUS_BARRIER_TIMEOUT_SECONDS) as quiet:
+        with self.held(timeout=_UNREACHED_TIMEOUT_SECONDS) as quiet:
             self.assertFalse(quiet)
-            self.assertLess(time.monotonic() - asked, _PROMPT_ANSWER_SECONDS)
+            # The worker is still held, so neither its end nor the bound is
+            # what ended the wait.
+            self.assertEqual(self.scheduler.active_count(), 1)

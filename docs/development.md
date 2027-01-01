@@ -55,6 +55,33 @@ when the change needs those optional groups, and `--with fuzz` for the [fuzz tar
 `VIRTUAL_ENV` and `CONDA_PREFIX` for every manual Poetry command; the
 [dependency tooling reference](configuration/operations.md#dependency-tooling) explains why.
 
+## Running the tests
+
+```sh
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m tests.support.parallel                # the whole suite
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m tests.support.parallel tests/git      # the paths given
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests/git/test_credentials.py  # one pytest process
+```
+
+The first command is the full-suite command, which CI and the agent skills use. It deals the test files into shares,
+each run by a pytest process of its own, `--processes` of them at a time (one per CPU unless given), and runs every
+test a single `pytest tests` runs. Use pytest itself for one test by its ID, for a `-k` expression, or to debug.
+
+- It takes directories and files under `tests/`, all of it where none is given, and leaves out each `--ignore=PATH`.
+- It exits non-zero when any process fails, errors, or is killed. The log of each process that failed is printed, and
+  the output ends on every skip with its reason, then every failed and errored test ID.
+- Its first line names the directory the logs are kept in, one `process-<n>.log` per process. The `process-<n>.share`
+  beside each lists the files it ran, so `python -m pytest @<directory>/process-<n>.share` runs them again the same way.
+- `--cov=SOURCE` measures a package in every process, prints one missing-line report over all of them, and leaves the
+  combined data in `.coverage`, as `pytest --cov` does. An error in combining the data or reporting on it fails the
+  run, and is named after the failed tests. Where no process leaves any data, as with `PYTEST_ADDOPTS=--no-cov`, the
+  run says so and makes no report, but does not fail over it.
+- `--collect-only` names every test and runs none.
+
+The processes of one run import each probed module once between them: the first guard to ask for a module records the
+import, and the others read that recording. The recordings live in a directory made for the run and removed with it, so
+none is ever read by a later run.
+
 ## Direct launch commands
 
 Run from the checkout with its Poetry environment:
@@ -157,7 +184,7 @@ restart the wrapper so its shell functions come from the updated `run.sh`.
 For verification of this repository, update `VERIFY_COMMANDS` too. Fresh issue worktrees need a sync before checks:
 
 ```dotenv
-VERIFY_COMMANDS=env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync --no-interaction && env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest -q;env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run ruff check orchestrator tests
+VERIFY_COMMANDS=env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync --no-interaction && env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m tests.support.parallel;env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run ruff check orchestrator tests
 ```
 
 Add optional groups to the sync when checks need them. Venv-based targets need absolute executable paths or explicit

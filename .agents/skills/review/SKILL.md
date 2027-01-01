@@ -64,8 +64,10 @@ Reject (or request fixes) if any of these are red:
   complexity, consistency, bug-prevention, refactoring, and OOP findings are rejection criteria.
 - `git diff --check origin/main...HEAD` — trailing whitespace and blank lines at EOF. Check it even
   if everything else looks clean.
-- The full `.venv/bin/python -m pytest tests` passes on the reviewed commit — run it, or use current verification
-  evidence the orchestrator handed you for exactly this subject (see [Verification evidence](#verification-evidence)).
+- The full suite, `.venv/bin/python -m tests.support.parallel`, passes on the reviewed commit — run it, or use current
+  verification evidence the orchestrator handed you for exactly this subject (see
+  [Verification evidence](#verification-evidence)). It runs every test one `pytest` runs, so ask for the serial
+  `.venv/bin/python -m pytest tests`, or run it, only when the issue names it.
   Reject "known failure" hand-waves; if the PR claims a baseline failure, the report must include a reproduction on
   `origin/main` at the branch point. Otherwise the developer must fix it.
 - Every source file the PR adds (`*.py`, `*.sh`, `pyproject.toml`) places the `# Copyright 2026 Geser Dugarov` /

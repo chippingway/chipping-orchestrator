@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import time
 import unittest
 
 from tests.runtime import (
@@ -30,17 +29,17 @@ class AsyncPollingDispatchTest(unittest.TestCase):
             _execution.released(poll_probe.alpha_release),
         ):
             poll_probe.current_pass = 1
-            started_at = time.monotonic()
             dispatch.run(poll_probe.tick)
-            first_pass_elapsed = time.monotonic() - started_at
-
+            self.assertFalse(
+                poll_probe.alpha_done.is_set(),
+                "pass 1 returned only once alpha's handler had ended",
+            )
             self.assertTrue(
                 poll_probe.alpha_started.wait(
                     timeout=_support.FAST_WAIT_SECONDS,
                 ),
                 "alpha worker should have started during pass 1",
             )
-            self.assertLess(first_pass_elapsed, _support.FAST_WAIT_SECONDS)
 
             poll_probe.current_pass = 2
             dispatch.run(poll_probe.tick)

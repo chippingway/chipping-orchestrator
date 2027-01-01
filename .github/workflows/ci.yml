@@ -90,7 +90,7 @@ jobs:
         run: poetry sync --no-interaction
 
       - name: Repository tests (pytest)
-        run: poetry run python -m pytest tests/repository
+        run: poetry run python -m tests.support.parallel tests/repository
 
   ci:
     runs-on: ubuntu-latest
@@ -128,6 +128,9 @@ jobs:
       - name: Install from lock
         run: poetry sync --no-interaction
 
+      # The command splits the files over several pytest processes, one per
+      # processor at a time, and prints one coverage report over all of them.
+      #
       # Below 3.14 coverage.py traces with its C tracer unless told otherwise,
       # and the `sys.monitoring` core costs a fraction of that tracer's
       # overhead. coverage.py refuses the core only for what this run does not
@@ -137,7 +140,7 @@ jobs:
       - name: Tests (pytest)
         env:
           COVERAGE_CORE: sysmon
-        run: poetry run python -m pytest tests --ignore=tests/repository --cov=orchestrator --cov-report=term-missing
+        run: poetry run python -m tests.support.parallel tests --ignore=tests/repository --cov=orchestrator
 
       - name: Build distributions
         run: poetry build
