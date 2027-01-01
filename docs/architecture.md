@@ -223,11 +223,12 @@ orchestrator/
                         bounded pass that spends one, re-reading every proven
                         tip immediately before the mutation it gates and
                         leaving whatever it did not reach for the next
-                        discovery to find, the per-tick base sync, branch
-                        publication, verify runs, the added-line measurement
-                        of a committed candidate and the digest naming which
-                        contribution it carries, and the immutable ref namespace
-                        one is preserved under when a split supersedes it
+                        discovery to find, the git half of the per-tick base
+                        sync, branch publication, verify runs, the added-line
+                        measurement of a committed candidate and the digest
+                        naming which contribution it carries, and the immutable
+                        ref namespace one is preserved under when a split
+                        supersedes it
   observability/        the four surfaces that watch a run without steering
                         it: the analytics sink and everything downstream of
                         it, the parser that meters one finished agent run, the
