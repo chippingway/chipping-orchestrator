@@ -4,36 +4,15 @@
 
 from __future__ import annotations
 
-import pathlib
 import subprocess
-from unittest import mock
+from pathlib import Path
 
 from orchestrator.config import models as _config_models
 from tests.git.base_sync.gate_reads_support import _gate_reads
 from tests.support import fakes
-from tests.workflow import fixtures, git_owners
+from tests.workflow import fixtures
 
-Path = pathlib.Path
-MagicMock = mock.MagicMock
-patch = mock.patch
-seam_patch = git_owners.seam_patch
-FakeGitHubClient = fakes.FakeGitHubClient
-FakePR = fakes.FakePR
-FakePRRef = fakes.FakePRRef
-make_issue = fakes.make_issue
-_PatchedWorkflowMixin = fixtures._PatchedWorkflowMixin
-_TEST_SPEC = fixtures._TEST_SPEC
-_agent = fixtures._agent
-_issue_branch = fixtures._issue_branch
 BACKEND_CLAUDE = "claude"
-KEY_AWAITING_HUMAN = "awaiting_human"
-LABEL_DONE = "done"
-LABEL_FIXING = "workflow:fixing"
-LABEL_IMPLEMENTING = "workflow:implementing"
-LABEL_IN_REVIEW = "in_review"
-LABEL_REJECTED = "rejected"
-LABEL_RESOLVING_CONFLICT = "workflow:resolving_conflict"
-LABEL_VALIDATING = "workflow:validating"
 STAGE_FIXING = "fixing"
 STATE_CLOSED = "closed"
 STATE_OPEN = "open"
@@ -89,7 +68,7 @@ class _FixingConflictFixtureMixin:
             base_branch="main",
         )
         self.wt = Path("/tmp/refresh-wt-fixing")
-        self.gh = FakeGitHubClient()
+        self.gh = fakes.FakeGitHubClient()
         # The rebase this refresh would push is measured before it goes out,
         # and this fixture has no checkout on disk for the reading to be taken
         # in. These tests are about what the relabel preserves, so the gate
@@ -105,11 +84,11 @@ class _FixingConflictFixtureMixin:
         )
 
     def _seed_fixing_with_pending_feedback(self) -> None:
-        self.gh.add_issue(make_issue(CONFLICT_FIXTURE_ISSUE, label=LABEL_FIXING))
-        pr = FakePR(
+        self.gh.add_issue(fakes.make_issue(CONFLICT_FIXTURE_ISSUE, label=fixtures.LABEL_FIXING))
+        pr = fakes.FakePR(
             number=CONFLICT_FIXTURE_PR,
             head_branch="orchestrator/acme__widget/issue-7",
-            head=FakePRRef(sha=PR_HEAD_SHA),
+            head=fakes.FakePRRef(sha=PR_HEAD_SHA),
             state=STATE_OPEN,
         )
         self.gh.add_pr(pr)

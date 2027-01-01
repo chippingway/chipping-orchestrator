@@ -27,6 +27,7 @@ from orchestrator.git.measurement.models import (
     FrozenCommit,
     MeasurementFailure,
 )
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
@@ -35,16 +36,6 @@ from tests.workflow.stages.fixing.test_late_dispatch import (
     MOVED_CANDIDATE,
     _FrozenPairMixin,
 )
-
-ISSUE = fixing.ISSUE
-VALIDATING = fixing.VALIDATING
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-PUSH_BRANCH = fixing.PUSH_BRANCH
-
-KEY_SOURCE_STAGE = support.KEY_SOURCE_STAGE
-KEY_RECEIPT_SHA = support.KEY_RECEIPT_SHA
-KEY_APPROVED_SHA = support.KEY_APPROVED_SHA
-KEY_APPROVED_LEASE = support.KEY_APPROVED_LEASE
 
 # The prefix every field one generation owns is spelled with: dropping them is
 # what the write that approves a small candidate does.
@@ -61,7 +52,7 @@ LEASE = "force_with_lease"
 
 def _pinned(github) -> dict:
     """The pinned comment this issue carries, read back after a tick."""
-    return github.pinned_data(ISSUE)
+    return github.pinned_data(fixing.ISSUE)
 
 
 def _assert_the_approval_stands(test_case, github) -> None:
@@ -72,10 +63,10 @@ def _assert_the_approval_stands(test_case, github) -> None:
     the remote.
     """
     pinned = _pinned(github)
-    test_case.assertTrue(pinned[fixing.AWAITING_HUMAN])
-    test_case.assertEqual(pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
-    test_case.assertEqual(pinned[KEY_APPROVED_LEASE], fixing.PR_HEAD_SHA)
-    test_case.assertIsNone(pinned.get(KEY_RECEIPT_SHA))
+    test_case.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+    test_case.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+    test_case.assertEqual(pinned[support.KEY_APPROVED_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
+    test_case.assertIsNone(pinned.get(support.KEY_RECEIPT_SHA))
 
 
 class _ValidatingTickMixin(_FrozenPairMixin):
@@ -84,8 +75,8 @@ class _ValidatingTickMixin(_FrozenPairMixin):
     def _route_validating(self, github, **run_options):
         """Route the tick the way the dispatcher does for that stage."""
         return self._route(
-            github, github.get_issue(ISSUE),
-            handled=VALIDATING, **run_options,
+            github, github.get_issue(fixing.ISSUE),
+            handled=fixtures.LABEL_VALIDATING, **run_options,
         )
 
 
@@ -107,9 +98,9 @@ class ReconciledPublicationTest(unittest.TestCase, _ValidatingTickMixin):
 
         dispatched, mocks = self._route_validating(github)
 
-        pushed = mocks[PUSH_BRANCH].call_args
-        self.assertEqual(pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pushed.kwargs[LEASE], fixing.PR_HEAD_SHA)
+        pushed = mocks[fixing.PUSH_BRANCH].call_args
+        self.assertEqual(pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
         dispatched.assert_called_once()
 
     def test_a_retry_leaves_a_squashable_branch(self) -> None:
@@ -122,8 +113,8 @@ class ReconciledPublicationTest(unittest.TestCase, _ValidatingTickMixin):
         self._route_validating(github)
 
         pinned = _pinned(github)
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertIsNone(pinned[KEY_APPROVED_SHA])
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertIsNone(pinned[support.KEY_APPROVED_SHA])
 
     def test_a_push_that_missed_stops_the_stage(self) -> None:
         # Settled and unpublished is the one shape the stage may not run
@@ -138,16 +129,16 @@ class ReconciledPublicationTest(unittest.TestCase, _ValidatingTickMixin):
 
         dispatched.assert_not_called()
         pinned = _pinned(github)
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
-        self.assertEqual(pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pinned[KEY_APPROVED_LEASE], fixing.PR_HEAD_SHA)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
     def _frozen_on_validating(self):
         """A pair the crashed tick froze while the issue was under review."""
-        github = self._frozen(label=VALIDATING)[0]
+        github = self._frozen(label=fixtures.LABEL_VALIDATING)[0]
         pinned = _pinned(github)
-        pinned[KEY_SOURCE_STAGE] = VALIDATING
-        github.seed_state(ISSUE, **pinned)
+        pinned[support.KEY_SOURCE_STAGE] = fixtures.LABEL_VALIDATING
+        github.seed_state(fixing.ISSUE, **pinned)
         return github
 
 
@@ -175,9 +166,9 @@ class ApprovedDebtReconciliationTest(
 
         dispatched, mocks = self._route_validating(github)
 
-        pushed = mocks[PUSH_BRANCH].call_args
-        self.assertEqual(pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pushed.kwargs[LEASE], fixing.PR_HEAD_SHA)
+        pushed = mocks[fixing.PUSH_BRANCH].call_args
+        self.assertEqual(pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
         dispatched.assert_called_once()
 
     def test_a_paid_debt_leaves_a_receipt(self) -> None:
@@ -189,9 +180,9 @@ class ApprovedDebtReconciliationTest(
         self._route_validating(github)
 
         pinned = _pinned(github)
-        self.assertIsNone(pinned[KEY_APPROVED_SHA])
-        self.assertIsNone(pinned[KEY_APPROVED_LEASE])
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertIsNone(pinned[support.KEY_APPROVED_SHA])
+        self.assertIsNone(pinned[support.KEY_APPROVED_LEASE])
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_a_checkout_that_cannot_pay_stops(self) -> None:
         # An approval is a claim about ONE commit, so the only checkout it can
@@ -211,12 +202,12 @@ class ApprovedDebtReconciliationTest(
                     github, **evidence,
                 )
 
-                mocks[PUSH_BRANCH].assert_not_called()
+                mocks[fixing.PUSH_BRANCH].assert_not_called()
                 dispatched.assert_not_called()
                 pinned = _pinned(github)
-                self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+                self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
                 self.assertEqual(
-                    pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA,
+                    pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA,
                 )
 
     def test_a_head_moved_between_the_reads_stops(self) -> None:
@@ -231,12 +222,12 @@ class ApprovedDebtReconciliationTest(
         dispatched, mocks = self._route_validating(
             github,
             candidate_commit=(
-                FrozenCommit(sha=MEASURED_CANDIDATE_SHA),
+                FrozenCommit(sha=fixtures.MEASURED_CANDIDATE_SHA),
                 FrozenCommit(sha=MOVED_CANDIDATE),
             ),
         )
 
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
         dispatched.assert_not_called()
         _assert_the_approval_stands(self, github)
 
@@ -247,11 +238,11 @@ class ApprovedDebtReconciliationTest(
         github = self._owing_a_push()
         moved = {"candidate_commit": FrozenCommit(sha=MOVED_CANDIDATE)}
         self._route_validating(github, **moved)
-        posted = len(github.get_issue(ISSUE).comments)
+        posted = len(github.get_issue(fixing.ISSUE).comments)
 
         self._route_validating(github, **moved)
 
-        self.assertEqual(len(github.get_issue(ISSUE).comments), posted)
+        self.assertEqual(len(github.get_issue(fixing.ISSUE).comments), posted)
 
     def test_a_debt_that_missed_stops_the_stage(self) -> None:
         # Allowed and unpublished is the one shape the stage may not run
@@ -268,13 +259,13 @@ class ApprovedDebtReconciliationTest(
 
     def _owing_a_push(self):
         """The pinned comment a crash past the approval write left behind."""
-        github = self._frozen(label=VALIDATING)[0]
+        github = self._frozen(label=fixtures.LABEL_VALIDATING)[0]
         pinned = {
             key: recorded
             for key, recorded in _pinned(github).items()
             if not key.startswith(LATE_PREFIX)
         }
-        pinned[KEY_APPROVED_SHA] = MEASURED_CANDIDATE_SHA
-        pinned[KEY_APPROVED_LEASE] = fixing.PR_HEAD_SHA
-        github.seed_state(ISSUE, **pinned)
+        pinned[support.KEY_APPROVED_SHA] = fixtures.MEASURED_CANDIDATE_SHA
+        pinned[support.KEY_APPROVED_LEASE] = fixtures.DEFAULT_PR_HEAD_SHA
+        github.seed_state(fixing.ISSUE, **pinned)
         return github

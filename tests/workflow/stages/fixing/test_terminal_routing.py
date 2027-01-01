@@ -7,52 +7,21 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.workflow.engine import issue_processing as _issue_processing
+from tests.support import fakes
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_routing_test_support as support,
 )
 
-AUTO_MERGE_ISSUE = support.AUTO_MERGE_ISSUE
-AUTO_MERGE_PR = support.AUTO_MERGE_PR
-BACKEND_CLAUDE = support.BACKEND_CLAUDE
-CLOSED_POLLABLE_ISSUE = support.CLOSED_POLLABLE_ISSUE
-CLOSED_WITHOUT_PR_ISSUE = support.CLOSED_WITHOUT_PR_ISSUE
-DEV_SESSION = support.DEV_SESSION
-FakeGitHubClient = support.FakeGitHubClient
-FakePR = support.FakePR
-FakePRRef = support.FakePRRef
-IDEMPOTENT_PARK_ISSUE = support.IDEMPOTENT_PARK_ISSUE
-INITIAL_COMMENT_WATERMARK = support.INITIAL_COMMENT_WATERMARK
-ISSUE_FEEDBACK_ID = support.ISSUE_FEEDBACK_ID
-KEY_AWAITING_HUMAN = support.KEY_AWAITING_HUMAN
-LABEL_DONE = support.LABEL_DONE
-LABEL_FIXING = support.LABEL_FIXING
-LABEL_IMPLEMENTING = support.LABEL_IMPLEMENTING
-LABEL_IN_REVIEW = support.LABEL_IN_REVIEW
-LABEL_REJECTED = support.LABEL_REJECTED
-MERGED_ISSUE = support.MERGED_ISSUE
-MERGED_PR = support.MERGED_PR
-MISSING_PR_ISSUE = support.MISSING_PR_ISSUE
-OPEN_POLLABLE_ISSUE = support.OPEN_POLLABLE_ISSUE
-PENDING_FIX_AT = support.PENDING_FIX_AT
-PR_HEAD_SHA = support.PR_HEAD_SHA
-STATE_CLOSED = support.STATE_CLOSED
-UNMERGED_ISSUE = support.UNMERGED_ISSUE
-UNMERGED_PR = support.UNMERGED_PR
-_PatchedWorkflowMixin = support._PatchedWorkflowMixin
-_TEST_SPEC = support._TEST_SPEC
-_agent = support._agent
-_issue_branch = support._issue_branch
-make_issue = support.make_issue
-
 
 def _assert_missing_pr_park_event(test_case, github) -> None:
     test_case.assertTrue(
-        github.pinned_data(MISSING_PR_ISSUE).get(KEY_AWAITING_HUMAN),
+        github.pinned_data(support.MISSING_PR_ISSUE).get(fixtures.KEY_AWAITING_HUMAN),
     )
     events_for_issue = [
         event
         for event in github.recorded_events
-        if event.get("issue") == MISSING_PR_ISSUE and event.get("event") == "park_awaiting_human"
+        if event.get("issue") == support.MISSING_PR_ISSUE and event.get("event") == "park_awaiting_human"
     ]
     test_case.assertEqual(len(events_for_issue), 1)
     test_case.assertEqual(
@@ -62,23 +31,23 @@ def _assert_missing_pr_park_event(test_case, github) -> None:
     test_case.assertEqual(github.label_history, [])
 
 
-class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
+class FixingTerminalRoutingTest(unittest.TestCase, fixtures._PatchedWorkflowMixin):
     def test_missing_pr_parks_awaiting_human(self) -> None:
         # A manual relabel directly to `fixing` without a recorded
         # `pr_number` cannot drive the dev-resume path (no PR to push
         # against). Park once, surfacing the misconfiguration to a
         # human; the label is left in place so the operator can fix
         # the relabel.
-        gh = FakeGitHubClient()
-        issue = make_issue(MISSING_PR_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(support.MISSING_PR_ISSUE, label=fixtures.LABEL_FIXING)
         gh.add_issue(issue)
 
-        _issue_processing._process_issue(gh, _TEST_SPEC, issue)
+        _issue_processing._process_issue(gh, fixtures._TEST_SPEC, issue)
 
         self.assertEqual(len(gh.posted_comments), 1)
         issue_number, body = gh.posted_comments[0]
-        self.assertEqual(issue_number, MISSING_PR_ISSUE)
-        self.assertIn(LABEL_IN_REVIEW, body)
+        self.assertEqual(issue_number, support.MISSING_PR_ISSUE)
+        self.assertIn(fixtures.LABEL_IN_REVIEW, body)
         self.assertIn("pr_number", body)
         _assert_missing_pr_park_event(self, gh)
 
@@ -88,12 +57,12 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
         # A second tick on an already-parked no-PR fixing issue must
         # not re-post the parking comment -- otherwise every polling
         # tick would spam the issue.
-        gh = FakeGitHubClient()
-        issue = make_issue(IDEMPOTENT_PARK_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(support.IDEMPOTENT_PARK_ISSUE, label=fixtures.LABEL_FIXING)
         gh.add_issue(issue)
-        gh.seed_state(IDEMPOTENT_PARK_ISSUE, awaiting_human=True)
+        gh.seed_state(support.IDEMPOTENT_PARK_ISSUE, awaiting_human=True)
 
-        _issue_processing._process_issue(gh, _TEST_SPEC, issue)
+        _issue_processing._process_issue(gh, fixtures._TEST_SPEC, issue)
 
         self.assertEqual(gh.posted_comments, [])
         self.assertEqual(gh.write_state_calls, 0)
@@ -104,12 +73,12 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
         # PR-state arcs. The handler must NOT park (parking a closed issue
         # would spam a parking comment on a terminated thread); it leaves
         # the label alone and lets the operator relabel manually.
-        gh = FakeGitHubClient()
-        issue = make_issue(CLOSED_WITHOUT_PR_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(support.CLOSED_WITHOUT_PR_ISSUE, label=fixtures.LABEL_FIXING)
         issue.closed = True
         gh.add_issue(issue)
 
-        _issue_processing._process_issue(gh, _TEST_SPEC, issue)
+        _issue_processing._process_issue(gh, fixtures._TEST_SPEC, issue)
 
         self.assertEqual(gh.posted_comments, [])
         self.assertEqual(gh.write_state_calls, 0)
@@ -122,32 +91,35 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
         # finalize to `done`, stamp `merged_at`, close (already closed),
         # and run branch cleanup -- otherwise the issue sits closed +
         # `fixing` forever.
-        gh = FakeGitHubClient()
-        issue = make_issue(MERGED_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(support.MERGED_ISSUE, label=fixtures.LABEL_FIXING)
         issue.closed = True
         gh.add_issue(issue)
-        pr = FakePR(
-            number=MERGED_PR,
-            head_branch=_issue_branch(MERGED_ISSUE),
-            head=FakePRRef(sha=PR_HEAD_SHA),
+        pr = fakes.FakePR(
+            number=support.MERGED_PR,
+            head_branch=fixtures._issue_branch(support.MERGED_ISSUE),
+            head=fakes.FakePRRef(sha=support.PR_HEAD_SHA),
             merged=True,
-            state=STATE_CLOSED,
+            state=support.STATE_CLOSED,
         )
         gh.add_pr(pr)
-        gh.seed_state(MERGED_ISSUE, pr_number=pr.number, branch=_issue_branch(MERGED_ISSUE))
-
-        mocks = self._run(
-            lambda: _issue_processing._process_issue(gh, _TEST_SPEC, issue),
-            run_agent=_agent(),
+        gh.seed_state(
+            support.MERGED_ISSUE, pr_number=pr.number,
+            branch=fixtures._issue_branch(support.MERGED_ISSUE),
         )
 
-        self.assertIn((MERGED_ISSUE, LABEL_DONE), gh.label_history)
-        self.assertIn("merged_at", gh.pinned_data(MERGED_ISSUE))
+        mocks = self._run(
+            lambda: _issue_processing._process_issue(gh, fixtures._TEST_SPEC, issue),
+            run_agent=fixtures._agent(),
+        )
+
+        self.assertIn((support.MERGED_ISSUE, fixtures.LABEL_DONE), gh.label_history)
+        self.assertIn("merged_at", gh.pinned_data(support.MERGED_ISSUE))
         mocks["_cleanup_terminal_branch"].assert_called_once_with(
             gh,
-            _TEST_SPEC,
-            MERGED_ISSUE,
-            branch=_issue_branch(MERGED_ISSUE),
+            fixtures._TEST_SPEC,
+            support.MERGED_ISSUE,
+            branch=fixtures._issue_branch(support.MERGED_ISSUE),
         )
 
     def test_closed_unmerged_pr_finalizes_issue(
@@ -156,47 +128,50 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
         # Mirror branch: PR was closed without merging while the issue
         # was in `fixing`. Handler must flip to `rejected`, stamp
         # `closed_without_merge_at`, and run branch cleanup.
-        gh = FakeGitHubClient()
-        issue = make_issue(UNMERGED_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(support.UNMERGED_ISSUE, label=fixtures.LABEL_FIXING)
         issue.closed = True
         gh.add_issue(issue)
-        pr = FakePR(
-            number=UNMERGED_PR,
-            head_branch=_issue_branch(UNMERGED_ISSUE),
-            head=FakePRRef(sha=PR_HEAD_SHA),
+        pr = fakes.FakePR(
+            number=support.UNMERGED_PR,
+            head_branch=fixtures._issue_branch(support.UNMERGED_ISSUE),
+            head=fakes.FakePRRef(sha=support.PR_HEAD_SHA),
             merged=False,
-            state=STATE_CLOSED,
+            state=support.STATE_CLOSED,
         )
         gh.add_pr(pr)
-        gh.seed_state(UNMERGED_ISSUE, pr_number=pr.number, branch=_issue_branch(UNMERGED_ISSUE))
-
-        mocks = self._run(
-            lambda: _issue_processing._process_issue(gh, _TEST_SPEC, issue),
-            run_agent=_agent(),
+        gh.seed_state(
+            support.UNMERGED_ISSUE, pr_number=pr.number,
+            branch=fixtures._issue_branch(support.UNMERGED_ISSUE),
         )
 
-        self.assertIn((UNMERGED_ISSUE, LABEL_REJECTED), gh.label_history)
-        self.assertIn("closed_without_merge_at", gh.pinned_data(UNMERGED_ISSUE))
+        mocks = self._run(
+            lambda: _issue_processing._process_issue(gh, fixtures._TEST_SPEC, issue),
+            run_agent=fixtures._agent(),
+        )
+
+        self.assertIn((support.UNMERGED_ISSUE, fixtures.LABEL_REJECTED), gh.label_history)
+        self.assertIn("closed_without_merge_at", gh.pinned_data(support.UNMERGED_ISSUE))
         mocks["_cleanup_terminal_branch"].assert_called_once_with(
             gh,
-            _TEST_SPEC,
-            UNMERGED_ISSUE,
-            branch=_issue_branch(UNMERGED_ISSUE),
+            fixtures._TEST_SPEC,
+            support.UNMERGED_ISSUE,
+            branch=fixtures._issue_branch(support.UNMERGED_ISSUE),
         )
 
     def test_closed_issue_is_in_pollable_sweep(self) -> None:
         # The closed-issue sweep has to include `fixing` so the handler
         # can finalize an externally-merged PR to `done` even when
         # `Resolves #N` already closed the issue.
-        gh = FakeGitHubClient()
-        open_impl = make_issue(OPEN_POLLABLE_ISSUE, label=LABEL_IMPLEMENTING)
-        closed_fixing = make_issue(CLOSED_POLLABLE_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        open_impl = fakes.make_issue(support.OPEN_POLLABLE_ISSUE, label=fixtures.LABEL_IMPLEMENTING)
+        closed_fixing = fakes.make_issue(support.CLOSED_POLLABLE_ISSUE, label=fixtures.LABEL_FIXING)
         closed_fixing.closed = True
         for pollable_issue in (open_impl, closed_fixing):
             gh.add_issue(pollable_issue)
 
         numbers = {issue.number for issue in gh.list_pollable_issues()}
-        self.assertEqual(numbers, {OPEN_POLLABLE_ISSUE, CLOSED_POLLABLE_ISSUE})
+        self.assertEqual(numbers, {support.OPEN_POLLABLE_ISSUE, support.CLOSED_POLLABLE_ISSUE})
 
     def test_auto_merge_skips_fixing_label(self) -> None:
         # Headline merge-safeguard contract: an approved + mergeable PR
@@ -205,37 +180,37 @@ class FixingTerminalRoutingTest(unittest.TestCase, _PatchedWorkflowMixin):
         # client has no merge call -- and the dispatcher routes `fixing`
         # to `_handle_fixing` (not `_handle_in_review`), so the in_review
         # ready path never runs here.
-        gh = FakeGitHubClient()
-        issue = make_issue(AUTO_MERGE_ISSUE, label=LABEL_FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(support.AUTO_MERGE_ISSUE, label=fixtures.LABEL_FIXING)
         gh.add_issue(issue)
-        pr = FakePR(
-            number=AUTO_MERGE_PR,
-            head_branch=_issue_branch(AUTO_MERGE_ISSUE),
-            head=FakePRRef(sha=PR_HEAD_SHA),
+        pr = fakes.FakePR(
+            number=support.AUTO_MERGE_PR,
+            head_branch=fixtures._issue_branch(support.AUTO_MERGE_ISSUE),
+            head=fakes.FakePRRef(sha=support.PR_HEAD_SHA),
             mergeable=True,
             check_state="success",
             approved=True,
         )
         gh.add_pr(pr)
         gh.seed_state(
-            AUTO_MERGE_ISSUE,
+            support.AUTO_MERGE_ISSUE,
             pr_number=pr.number,
-            branch=_issue_branch(AUTO_MERGE_ISSUE),
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=DEV_SESSION,
-            pr_last_comment_id=INITIAL_COMMENT_WATERMARK,
+            branch=fixtures._issue_branch(support.AUTO_MERGE_ISSUE),
+            dev_agent=support.BACKEND_CLAUDE,
+            dev_session_id=support.DEV_SESSION,
+            pr_last_comment_id=support.INITIAL_COMMENT_WATERMARK,
             pr_last_review_comment_id=0,
             pr_last_review_summary_id=0,
             # Pending feedback recorded by the prior in_review tick.
-            pending_fix_at=PENDING_FIX_AT,
-            pending_fix_issue_max_id=ISSUE_FEEDBACK_ID,
+            pending_fix_at=support.PENDING_FIX_AT,
+            pending_fix_issue_max_id=support.ISSUE_FEEDBACK_ID,
         )
 
         self._run(
-            lambda: _issue_processing._process_issue(gh, _TEST_SPEC, issue),
-            run_agent=_agent(),
+            lambda: _issue_processing._process_issue(gh, fixtures._TEST_SPEC, issue),
+            run_agent=fixtures._agent(),
         )
 
         # No flip to done -- the dispatcher routed to fixing, so the
         # in_review ready path never ran.
-        self.assertNotIn((AUTO_MERGE_ISSUE, LABEL_DONE), gh.label_history)
+        self.assertNotIn((support.AUTO_MERGE_ISSUE, fixtures.LABEL_DONE), gh.label_history)

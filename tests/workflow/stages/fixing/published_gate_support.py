@@ -17,6 +17,9 @@ package boundary for it.
 from __future__ import annotations
 
 import importlib
+from unittest.mock import MagicMock, patch
+
+from orchestrator import config
 
 # The frozen commit and the worktree status a case seeds the gate with.
 # Every case names this module `support` and reads them off it, so the
@@ -27,19 +30,18 @@ from orchestrator.git.measurement.models import (
     MeasurementFailure as MeasurementFailure,
 )
 from orchestrator.git.verification.status import _WorktreeStatus as _WorktreeStatus
-from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     issue_processing as _issue_processing,
     stage_targets as _stage_targets,
 )
 from orchestrator.workflow.late_split import (
+    models as _late_models,
     phases as _late_phases,
     publication as _publication_context,
     state as _late_state,
 )
-from orchestrator.workflow.late_split.models import LateGeneration
-from tests.workflow import fixtures
+from tests.workflow import fixtures, git_owners
 
 # The four things a case can have happen to the pull request while the dev
 # run is out, reached off this module through the same door.
@@ -50,14 +52,6 @@ from tests.workflow.mid_run_effects import (
     _RelabelsTheIssue as _RelabelsTheIssue,
 )
 from tests.workflow.stages.fixing import fixing_test_support as support
-
-MEASURED_BASE_SHA = fixtures.MEASURED_BASE_SHA
-MEASURED_CANDIDATE_SHA = fixtures.MEASURED_CANDIDATE_SHA
-LABEL_DECOMPOSING = fixtures.LABEL_DECOMPOSING
-
-# A state with an edge to the adjudication and no pull request behind it,
-# for the human relabel that lands while an agent is out.
-LABEL_READY = fixtures.LABEL_READY
 
 # The pinned keys a generation the size gate froze round-trips through, and
 # the four the publication group is read back off.
@@ -169,7 +163,7 @@ GROWN_CANDIDATES = tuple(
 )
 
 
-def recorded_generation(*, stage: str = support.FIXING, **overrides) -> dict:
+def recorded_generation(*, stage: str = fixtures.LABEL_FIXING, **overrides) -> dict:
     """The pinned fields a post-publication generation is retried from.
 
     Written through the domain's own writer rather than spelled as a dict, so
@@ -186,21 +180,21 @@ def recorded_generation(*, stage: str = support.FIXING, **overrides) -> dict:
     recorded = PinnedState(state_data={})
     _late_state.write_late_generation(
         recorded,
-        LateGeneration(**{
+        _late_models.LateGeneration(**{
             "cycle_id": 1,
             "generation": 1,
             "root_issue": support.ISSUE,
             "current_issue": support.ISSUE,
             "lineage_depth": 0,
-            "candidate_sha": MEASURED_CANDIDATE_SHA,
-            "base_sha": MEASURED_BASE_SHA,
+            "candidate_sha": fixtures.MEASURED_CANDIDATE_SHA,
+            "base_sha": fixtures.MEASURED_BASE_SHA,
             "threshold": CEILING,
             "phase": _late_phases.LatePhase.MEASURING,
             **overrides,
             "publication": _publication_context.PublicationContext.enter(
                 stage=stage,
                 pr_number=support.PR_NUMBER,
-                published_sha=support.PR_HEAD_SHA,
+                published_sha=fixtures.DEFAULT_PR_HEAD_SHA,
             ),
         }),
     )
@@ -227,7 +221,7 @@ class _RecordAtNotice:
 
     def held(self):
         """Patch the comment this records, for the duration of one tick."""
-        return support.patch.object(self._github, "comment", self)
+        return patch.object(self._github, "comment", self)
 
 
 class _SizeGateAssertionsMixin:
@@ -256,8 +250,8 @@ class _SizeGateAssertionsMixin:
         moved it between the freeze and here.
         """
         pushed = self._assert_pushed_once(mocks)
-        self.assertEqual(pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pushed.kwargs[LEASE], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[LEASE], fixtures.MEASURED_CANDIDATE_SHA)
 
     def _assert_unmeasured(self, mocks) -> None:
         """No reading was taken -- the candidate was decided about already."""
@@ -267,20 +261,20 @@ class _SizeGateAssertionsMixin:
         """Nothing pushed, and the issue not handed on for another review."""
         self._assert_unpushed(mocks)
         self.assertNotIn(
-            (support.ISSUE, support.VALIDATING), scenario.github.label_history,
+            (support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history,
         )
 
     def _assert_parked(self, scenario) -> None:
         pinned = self._pinned(scenario)
-        self.assertTrue(pinned[support.AWAITING_HUMAN])
-        self.assertEqual(pinned[support.PARK_REASON], PARK_MEASUREMENT_FAILED)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], PARK_MEASUREMENT_FAILED)
         self.assertEqual(scenario.github.label_history, [])
 
 
 class _SizeGateFixtureMixin(support._FixingFixtureMixin, _SizeGateAssertionsMixin):
     """The seed and the run one fix round through the gate is driven by."""
 
-    def _seed_fix_round(self, *, pr_head: str = support.PR_HEAD_SHA, **extra_state):
+    def _seed_fix_round(self, *, pr_head: str = fixtures.DEFAULT_PR_HEAD_SHA, **extra_state):
         """One fix round, with the head its pull request is standing on.
 
         `pr_head` is a parameter because a pull request already standing on
@@ -288,17 +282,15 @@ class _SizeGateFixtureMixin(support._FixingFixtureMixin, _SizeGateAssertionsMixi
         push there would move nothing, so what a tick can still owe it is the
         bookkeeping behind a publication that has already happened.
         """
-        long_ago = support.datetime.now(support.timezone.utc) - support.timedelta(
-            hours=1,
-        )
-        feedback = support.FakeComment(
+        long_ago = support.now_utc() - support.timedelta(hours=1)
+        feedback = support.fakes.FakeComment(
             id=support.TRIGGER_ID,
             body=support.FIX_FEEDBACK,
-            user=support.FakeUser(support.ALICE),
+            user=support.fakes.FakeUser(support.ALICE),
             created_at=long_ago,
         )
-        return support.IssueScenario(*self._seed(
-            pr=self._open_pr(head=support.FakePRRef(sha=pr_head)),
+        return support.stage_cases.IssueScenario(*self._seed(
+            pr=self._open_pr(head=support.fakes.FakePRRef(sha=pr_head)),
             issue_comments=[feedback],
             extra_state=extra_state or None,
         ))
@@ -306,16 +298,16 @@ class _SizeGateFixtureMixin(support._FixingFixtureMixin, _SizeGateAssertionsMixi
     def _run_fix_round(self, scenario, **run_options):
         run_options.setdefault(
             "run_agent",
-            support._agent(
+            fixtures._agent(
                 session_id=support.DEV_SESSION,
                 last_message=support.PUSHED_FIX_MESSAGE,
             ),
         )
         run_options.setdefault(
-            "head_shas", (support.SHA_BEFORE, support.SHA_AFTER),
+            "head_shas", (fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
         )
-        with support.patch.object(
-            support.config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS,
+        with patch.object(
+            config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS,
         ):
             return self._run_fixing(
                 scenario.github, scenario.issue, **run_options,
@@ -336,13 +328,13 @@ class _SizeGateFixtureMixin(support._FixingFixtureMixin, _SizeGateAssertionsMixi
         and the head it replaces is what the publication carries.
         """
         stranded = {
-            "run_agent": support._agent(
+            "run_agent": fixtures._agent(
                 session_id=support.DEV_SESSION,
                 last_message=_REPLY_WITHOUT_A_REPORT,
             ),
-            "head_shas": (MEASURED_CANDIDATE_SHA, MEASURED_CANDIDATE_SHA),
+            "head_shas": (fixtures.MEASURED_CANDIDATE_SHA, fixtures.MEASURED_CANDIDATE_SHA),
             "branch_ahead_behind": (1, 0),
-            "fetched_branch_tip": support.PR_HEAD_SHA,
+            "fetched_branch_tip": fixtures.DEFAULT_PR_HEAD_SHA,
             **run_options,
         }
         return _SizeGateFixtureMixin._run_fix_round(self, scenario, **stranded)
@@ -357,12 +349,12 @@ class _SizeGateFixtureMixin(support._FixingFixtureMixin, _SizeGateAssertionsMixi
         over it. So the handler is mocked out and the first half of the answer
         is whether it was reached at all.
         """
-        run_options.setdefault("run_agent", support._agent())
-        owner_name, named = _stage_targets._STAGE_HANDLER_TARGETS[support.FIXING]
-        with support.patch.object(
+        run_options.setdefault("run_agent", fixtures._agent())
+        owner_name, named = _stage_targets._STAGE_HANDLER_TARGETS[fixtures.LABEL_FIXING]
+        with patch.object(
             importlib.import_module(owner_name), named,
-        ) as dispatched, support.patch.object(
-            _worktree_paths, WORKTREE_PATH, return_value=support.TEMP_ROOT,
+        ) as dispatched, git_owners.seam_patch(
+            WORKTREE_PATH, MagicMock(return_value=support.TEMP_ROOT),
         ):
             mocks = self._run(
                 lambda: _issue_processing._route_issue_to_handler(

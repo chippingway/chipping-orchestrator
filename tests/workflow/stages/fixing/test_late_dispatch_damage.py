@@ -20,6 +20,7 @@ import unittest
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow import state as _workflow_state
 from orchestrator.workflow.stages.implementing import late_claims as _claims
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
@@ -27,15 +28,6 @@ from tests.workflow.stages.fixing import (
 from tests.workflow.stages.fixing.test_late_dispatch import (
     _FrozenPairMixin,
 )
-
-ISSUE = fixing.ISSUE
-AWAITING_HUMAN = fixing.AWAITING_HUMAN
-PARK_REASON = fixing.PARK_REASON
-PARK_MEASUREMENT_FAILED = support.PARK_MEASUREMENT_FAILED
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-PUSH_BRANCH = fixing.PUSH_BRANCH
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-UNDER_THE_CEILING = support.UNDER_THE_CEILING
 
 KEY_POST_PUBLICATION = "late_post_publication"
 KEY_SOURCE_STAGE = "late_source_stage"
@@ -131,31 +123,31 @@ class DamagedPublicationDispatchTest(unittest.TestCase, _FrozenPairMixin):
         # every poll would be a mention nobody can answer any faster.
         github = self._damaged(**{KEY_SOURCE_STAGE: None})
         self._routed(github)
-        posted = len(github.get_issue(ISSUE).comments)
+        posted = len(github.get_issue(fixing.ISSUE).comments)
 
         self._routed(github)
 
-        self.assertEqual(len(github.get_issue(ISSUE).comments), posted)
+        self.assertEqual(len(github.get_issue(fixing.ISSUE).comments), posted)
 
     def _damaged(self, **overrides):
         """The pinned comment a hand edit or an older binary left behind."""
         github = self._frozen()[0]
-        pinned = github.pinned_data(ISSUE)
+        pinned = github.pinned_data(fixing.ISSUE)
         pinned.update(overrides)
-        github.seed_state(ISSUE, **pinned)
+        github.seed_state(fixing.ISSUE, **pinned)
         return github
 
     def _routed(self, github):
         """Route the tick the dispatcher takes over this issue."""
-        return self._route(github, github.get_issue(ISSUE))
+        return self._route(github, github.get_issue(fixing.ISSUE))
 
     def _assert_refused(self, github, dispatched, mocks) -> None:
         """Nothing run, nothing pushed, and a human asked for."""
         dispatched.assert_not_called()
-        mocks[PUSH_BRANCH].assert_not_called()
-        pinned = github.pinned_data(ISSUE)
-        self.assertTrue(pinned[AWAITING_HUMAN])
-        self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED)
         self.assertEqual(github.label_history, [])
 
 
@@ -231,7 +223,7 @@ class DamagedEvidenceDispatchTest(unittest.TestCase, _FrozenPairMixin):
         # taken over a pair, and a record that cannot show the base it was
         # measured from cannot defend the answer it carries.
         github = self._damaged(
-            **{KEY_BASE_SHA: None, KEY_ADDITIONS: UNDER_THE_CEILING},
+            **{KEY_BASE_SHA: None, KEY_ADDITIONS: support.UNDER_THE_CEILING},
         )
 
         missing, missing_mocks = self._routed(github)
@@ -246,9 +238,9 @@ class DamagedEvidenceDispatchTest(unittest.TestCase, _FrozenPairMixin):
 
         unfrozen, unfrozen_mocks = self._routed(github)
 
-        unfrozen_mocks[COUNT_ADDED_LINES].assert_called_once()
+        unfrozen_mocks[support.COUNT_ADDED_LINES].assert_called_once()
         unfrozen.assert_called_once()
-        self.assertNotIn(AWAITING_HUMAN, github.pinned_data(ISSUE))
+        self.assertNotIn(fixtures.KEY_AWAITING_HUMAN, github.pinned_data(fixing.ISSUE))
 
     def test_a_damaged_spend_stops_the_stage(self) -> None:
         # What a hold owed is one claim, and half of it is worse than none:
@@ -270,7 +262,7 @@ class DamagedEvidenceDispatchTest(unittest.TestCase, _FrozenPairMixin):
         damaged, damaged_mocks = self._routed(github)
 
         damaged.assert_called_once()
-        damaged_mocks[PUSH_BRANCH].assert_called_once()
+        damaged_mocks[fixing.PUSH_BRANCH].assert_called_once()
 
     _damaged = DamagedPublicationDispatchTest._damaged
     _routed = DamagedPublicationDispatchTest._routed
@@ -318,8 +310,8 @@ class DamagedApprovalDispatchTest(unittest.TestCase, _FrozenPairMixin):
 
         dispatched.assert_called_once()
         self.assertEqual(
-            mocks[PUSH_BRANCH].call_args.kwargs["revision"],
-            MEASURED_CANDIDATE_SHA,
+            mocks[fixing.PUSH_BRANCH].call_args.kwargs["revision"],
+            fixtures.MEASURED_CANDIDATE_SHA,
         )
 
     def test_an_initial_approval_is_left_to_its_stage(self) -> None:
@@ -332,15 +324,15 @@ class DamagedApprovalDispatchTest(unittest.TestCase, _FrozenPairMixin):
         github = self._owing(lease=None, label=IMPLEMENTING)
 
         dispatched, _mocks = self._route(
-            github, github.get_issue(ISSUE), handled=IMPLEMENTING,
+            github, github.get_issue(fixing.ISSUE), handled=IMPLEMENTING,
         )
 
         dispatched.assert_called_once()
-        pinned = github.pinned_data(ISSUE)
-        self.assertNotIn(AWAITING_HUMAN, pinned)
-        self.assertEqual(pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertNotIn(fixtures.KEY_AWAITING_HUMAN, pinned)
+        self.assertEqual(pinned[KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
-    def _owing(self, *, approved=_WHOLE, lease=_WHOLE, label=fixing.FIXING):
+    def _owing(self, *, approved=_WHOLE, lease=_WHOLE, label=fixtures.LABEL_FIXING):
         """An approval left standing after the write that granted it.
 
         Both halves default to the pair a whole debt carries; a case names the
@@ -350,16 +342,16 @@ class DamagedApprovalDispatchTest(unittest.TestCase, _FrozenPairMixin):
         github = self._frozen(label=label)[0]
         pinned = {
             key: recorded
-            for key, recorded in github.pinned_data(ISSUE).items()
+            for key, recorded in github.pinned_data(fixing.ISSUE).items()
             if not key.startswith(_LATE_PREFIX)
         }
         pinned[KEY_APPROVED_SHA] = (
-            MEASURED_CANDIDATE_SHA if approved is _WHOLE else approved
+            fixtures.MEASURED_CANDIDATE_SHA if approved is _WHOLE else approved
         )
         pinned[KEY_APPROVED_LEASE] = (
-            fixing.PR_HEAD_SHA if lease is _WHOLE else lease
+            fixtures.DEFAULT_PR_HEAD_SHA if lease is _WHOLE else lease
         )
-        github.seed_state(ISSUE, **pinned)
+        github.seed_state(fixing.ISSUE, **pinned)
         return github
 
     _routed = DamagedPublicationDispatchTest._routed
@@ -391,10 +383,10 @@ class DamagedTransferNoteDispatchTest(unittest.TestCase, _FrozenPairMixin):
         # park it earned has already said so, and the stage stays held.
         github = self._damaged(**{KEY_REWRITE_PROOF: NOT_A_PHASE})
         self._routed(github)
-        posted = len(github.get_issue(ISSUE).comments)
+        posted = len(github.get_issue(fixing.ISSUE).comments)
 
         self._assert_refused(github, *self._routed(github))
-        self.assertEqual(len(github.get_issue(ISSUE).comments), posted)
+        self.assertEqual(len(github.get_issue(fixing.ISSUE).comments), posted)
 
     def test_the_adjudication_is_asked_it_too(self) -> None:
         # A note the adjudication did not write is one it cannot repair.
@@ -436,16 +428,16 @@ class MovedStageDebtDispatchTest(unittest.TestCase, _FrozenPairMixin):
         # poll would be one nobody can answer any faster.
         stranded = self._owing(label=READY)
         self._routed_from(READY, github=stranded)
-        announced = len(stranded.get_issue(ISSUE).comments)
+        announced = len(stranded.get_issue(fixing.ISSUE).comments)
 
         self._routed_from(READY, github=stranded)
 
-        self.assertEqual(len(stranded.get_issue(ISSUE).comments), announced)
+        self.assertEqual(len(stranded.get_issue(fixing.ISSUE).comments), announced)
 
     def _routed_from(self, label, github=None):
         """One dispatched tick over a debt standing on `label`."""
         stranded = self._owing(label=label) if github is None else github
-        issue = stranded.get_issue(ISSUE)
+        issue = stranded.get_issue(fixing.ISSUE)
         dispatched, mocks = self._route(stranded, issue, handled=label)
         return stranded, dispatched, mocks
 
@@ -476,13 +468,13 @@ class UnpublishedSourceStageDispatchTest(unittest.TestCase, _FrozenPairMixin):
                 github = self._entered_from(named)
 
                 stage, seams = self._route(
-                    github, github.get_issue(ISSUE), handled=named,
+                    github, github.get_issue(fixing.ISSUE), handled=named,
                 )
 
-                seams[COUNT_ADDED_LINES].assert_not_called()
-                seams[PUSH_BRANCH].assert_not_called()
+                seams[support.COUNT_ADDED_LINES].assert_not_called()
+                seams[fixing.PUSH_BRANCH].assert_not_called()
                 self.assertEqual(github.label_history, [])
-                self.assertNotIn(AWAITING_HUMAN, github.pinned_data(ISSUE))
+                self.assertNotIn(fixtures.KEY_AWAITING_HUMAN, github.pinned_data(fixing.ISSUE))
                 stage.assert_called_once()
 
     def _entered_from(self, named):
@@ -495,7 +487,7 @@ class UnpublishedSourceStageDispatchTest(unittest.TestCase, _FrozenPairMixin):
         what leave this shape behind.
         """
         github = self._frozen(label=named)[0]
-        pinned = github.pinned_data(ISSUE)
+        pinned = github.pinned_data(fixing.ISSUE)
         pinned[KEY_SOURCE_STAGE] = str(named)
-        github.seed_state(ISSUE, **pinned)
+        github.seed_state(fixing.ISSUE, **pinned)
         return github

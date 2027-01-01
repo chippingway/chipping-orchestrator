@@ -5,41 +5,14 @@
 from __future__ import annotations
 
 import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock, patch
 
+from orchestrator import config
+from tests.support import fakes
+from tests.workflow import fixtures
+from tests.workflow.stages import implementing_fixing_test_cases as stage_cases
 from tests.workflow.stages.fixing import fixing_test_support as support
-
-IssueScenario = support.IssueScenario
-
-ALICE = support.ALICE
-AWAITING_HUMAN = support.AWAITING_HUMAN
-CONTINUE_WORD = support.CONTINUE_WORD
-DEBOUNCE_CONFIG = support.DEBOUNCE_CONFIG
-DEBOUNCE_SECONDS = support.DEBOUNCE_SECONDS
-DEV_SESSION = support.DEV_SESSION
-FakeComment = support.FakeComment
-FakeUser = support.FakeUser
-IN_REVIEW = support.IN_REVIEW
-ISSUE = support.ISSUE
-MagicMock = support.MagicMock
-NOTHING_TO_DO_MESSAGE = support.NOTHING_TO_DO_MESSAGE
-PARK_PUSH_FAILED = support.PARK_PUSH_FAILED
-PARK_REASON = support.PARK_REASON
-PENDING_FIX_AT = support.PENDING_FIX_AT
-PR_LAST_COMMENT_ID = support.PR_LAST_COMMENT_ID
-PUSH_BRANCH = support.PUSH_BRANCH
-REVIEW_ROUND = support.REVIEW_ROUND
-SHA_BEFORE = support.SHA_BEFORE
-SHA_SAME = support.SHA_SAME
-TRIGGER_ID = support.TRIGGER_ID
-VALIDATING = support.VALIDATING
-_StrandedFixingFixtureMixin = support._StrandedFixingFixtureMixin
-_agent = support._agent
-config = support.config
-datetime = support.datetime
-patch = support.patch
-timedelta = support.timedelta
-timezone = support.timezone
-PR_NUMBER = support.PR_NUMBER
 
 # A pull request somebody else pushed to while the resume was out, and the
 # commit a checkout something moved mid-reading is standing on.
@@ -80,14 +53,14 @@ UNPROVED_SHAPES = (
         "checkout moved under the count",
         {
             AHEAD_BEHIND: IN_SYNC,
-            "fetched_branch_tip": SHA_SAME,
-            "head_shas": (SHA_SAME, SHA_SAME, MOVED_PR_HEAD),
+            "fetched_branch_tip": fixtures.MEASURED_CANDIDATE_SHA,
+            "head_shas": (fixtures.MEASURED_CANDIDATE_SHA, fixtures.MEASURED_CANDIDATE_SHA, MOVED_PR_HEAD),
         },
     ),
 )
 
 
-class _StrandedResumeMixin(_StrandedFixingFixtureMixin):
+class _StrandedResumeMixin(support._StrandedFixingFixtureMixin):
     """The one tick every case here is, with a single fact moved.
 
     Each stranded case asks what a resume does when the dev commits nothing
@@ -102,33 +75,33 @@ class _StrandedResumeMixin(_StrandedFixingFixtureMixin):
         gh,
         issue,
         *,
-        message: str = NOTHING_TO_DO_MESSAGE,
+        message: str = support.NOTHING_TO_DO_MESSAGE,
         **run_options,
     ):
-        run_options.setdefault("head_shas", (SHA_SAME, SHA_SAME))
-        with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
+        run_options.setdefault("head_shas", (fixtures.MEASURED_CANDIDATE_SHA, fixtures.MEASURED_CANDIDATE_SHA))
+        with patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS):
             return self._run_fixing(
                 gh,
                 issue,
-                run_agent=_agent(
-                    session_id=DEV_SESSION, last_message=message,
+                run_agent=fixtures._agent(
+                    session_id=support.DEV_SESSION, last_message=message,
                 ),
                 **run_options,
             )
 
     def _pushes(self, mocks):
         """The seam every one of these cases is decided at."""
-        return mocks[PUSH_BRANCH]
+        return mocks[support.PUSH_BRANCH]
 
     def _acked_scenario(self):
         """A resume the dev was woken for by a human's `continue`."""
-        comment = FakeComment(
-            id=TRIGGER_ID,
-            body=CONTINUE_WORD,
-            user=FakeUser(ALICE),
-            created_at=datetime.now(timezone.utc) - timedelta(hours=1),
+        comment = fakes.FakeComment(
+            id=support.TRIGGER_ID,
+            body=support.CONTINUE_WORD,
+            user=fakes.FakeUser(support.ALICE),
+            created_at=datetime.now(UTC) - timedelta(hours=1),
         )
-        return IssueScenario(
+        return stage_cases.IssueScenario(
             *self._seed(pr=self._open_pr(), issue_comments=[comment]),
         )
 
@@ -150,10 +123,10 @@ class StrandedFixRecoveryTest(unittest.TestCase, _StrandedResumeMixin):
         )
 
         self._pushes(mocks).assert_called_once()
-        pinned_data = gh.pinned_data(ISSUE)
-        self.assertFalse(pinned_data.get(AWAITING_HUMAN))
-        self.assertEqual(pinned_data.get(REVIEW_ROUND), 3)
-        self.assertIn((ISSUE, VALIDATING), gh.label_history)
+        pinned_data = gh.pinned_data(support.ISSUE)
+        self.assertFalse(pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+        self.assertEqual(pinned_data.get(support.REVIEW_ROUND), 3)
+        self.assertIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
 
     def test_unproved_shapes_park_the_question(self) -> None:
         # Every reading the probe cannot take answers "nothing stranded"
@@ -170,8 +143,8 @@ class StrandedFixRecoveryTest(unittest.TestCase, _StrandedResumeMixin):
                 mocks = self._resumed(gh, issue, **run_options)
 
                 self._pushes(mocks).assert_not_called()
-                self.assertTrue(gh.pinned_data(ISSUE).get(AWAITING_HUMAN))
-                self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
+                self.assertTrue(gh.pinned_data(support.ISSUE).get(fixtures.KEY_AWAITING_HUMAN))
+                self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
 
     def test_stranded_fix_push_error_parks_transient(self) -> None:
         # The deferred publish reuses the shared push tail, so a failed
@@ -184,10 +157,10 @@ class StrandedFixRecoveryTest(unittest.TestCase, _StrandedResumeMixin):
         )
 
         self._pushes(mocks).assert_called_once()
-        pinned_data = gh.pinned_data(ISSUE)
-        self.assertTrue(pinned_data.get(AWAITING_HUMAN))
-        self.assertEqual(pinned_data.get(PARK_REASON), PARK_PUSH_FAILED)
-        self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
+        pinned_data = gh.pinned_data(support.ISSUE)
+        self.assertTrue(pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+        self.assertEqual(pinned_data.get(fixtures.KEY_PARK_REASON), support.PARK_PUSH_FAILED)
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
 
 
 class StrandedAckFastPathTest(unittest.TestCase, _StrandedResumeMixin):
@@ -223,15 +196,15 @@ class StrandedAckFastPathTest(unittest.TestCase, _StrandedResumeMixin):
         )
 
         self._pushes(mocks).assert_called_once()
-        self.assertNotIn((ISSUE, IN_REVIEW), scenario.github.label_history)
-        self.assertIn((ISSUE, VALIDATING), scenario.github.label_history)
-        self._pinned_data = scenario.github.pinned_data(ISSUE)
-        self.assertFalse(self._pinned_data.get(AWAITING_HUMAN))
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_IN_REVIEW), scenario.github.label_history)
+        self.assertIn((support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
+        self._pinned_data = scenario.github.pinned_data(support.ISSUE)
+        self.assertFalse(self._pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
         # in_review route: a pushed fix starts a fresh review cycle.
-        self.assertEqual(self._pinned_data.get(REVIEW_ROUND), 0)
-        self.assertIsNone(self._pinned_data.get(PENDING_FIX_AT))
+        self.assertEqual(self._pinned_data.get(support.REVIEW_ROUND), 0)
+        self.assertIsNone(self._pinned_data.get(support.PENDING_FIX_AT))
         # Watermark advanced past the consumed feedback.
-        self.assertGreaterEqual(self._pinned_data.get(PR_LAST_COMMENT_ID), TRIGGER_ID)
+        self.assertGreaterEqual(self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.TRIGGER_ID)
 
     def test_an_unproved_branch_stands_the_ack_down(self) -> None:
         # Every shape the probe cannot vouch for is a branch that may be
@@ -254,13 +227,13 @@ class StrandedAckFastPathTest(unittest.TestCase, _StrandedResumeMixin):
 
                 self._pushes(mocks).assert_not_called()
                 self.assertNotIn(
-                    (ISSUE, IN_REVIEW), scenario.github.label_history,
+                    (support.ISSUE, fixtures.LABEL_IN_REVIEW), scenario.github.label_history,
                 )
                 self.assertNotIn(
-                    (ISSUE, VALIDATING), scenario.github.label_history,
+                    (support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history,
                 )
                 self.assertTrue(
-                    scenario.github.pinned_data(ISSUE).get(AWAITING_HUMAN),
+                    scenario.github.pinned_data(support.ISSUE).get(fixtures.KEY_AWAITING_HUMAN),
                 )
 
     def test_a_branch_proved_empty_acks_to_in_review(self) -> None:
@@ -276,13 +249,13 @@ class StrandedAckFastPathTest(unittest.TestCase, _StrandedResumeMixin):
             branch_ahead_behind=IN_SYNC,
             # Standing exactly where the remote is: the counts agree AND the
             # checkout's own head reads as the tip they were taken against.
-            fetched_branch_tip=SHA_SAME,
+            fetched_branch_tip=fixtures.MEASURED_CANDIDATE_SHA,
         )
 
         self._pushes(mocks).assert_not_called()
-        self.assertIn((ISSUE, IN_REVIEW), scenario.github.label_history)
-        self.assertNotIn((ISSUE, VALIDATING), scenario.github.label_history)
-        self.assertFalse(scenario.github.pinned_data(ISSUE).get(AWAITING_HUMAN))
+        self.assertIn((support.ISSUE, fixtures.LABEL_IN_REVIEW), scenario.github.label_history)
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
+        self.assertFalse(scenario.github.pinned_data(support.ISSUE).get(fixtures.KEY_AWAITING_HUMAN))
 
 
 class StrandedPublicationRaceTest(unittest.TestCase, _StrandedResumeMixin):
@@ -297,10 +270,10 @@ class StrandedPublicationRaceTest(unittest.TestCase, _StrandedResumeMixin):
 
     def test_a_head_moved_after_the_proof_refuses(self) -> None:
         gh, issue = self._seed_stranded()
-        gh.get_pr(PR_NUMBER).head.sha = MOVED_PR_HEAD
+        gh.get_pr(support.PR_NUMBER).head.sha = MOVED_PR_HEAD
 
         mocks = self._resumed(gh, issue, branch_ahead_behind=(1, 0))
 
         self._pushes(mocks).assert_not_called()
-        self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
-        self.assertTrue(gh.pinned_data(ISSUE).get(AWAITING_HUMAN))
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
+        self.assertTrue(gh.pinned_data(support.ISSUE).get(fixtures.KEY_AWAITING_HUMAN))

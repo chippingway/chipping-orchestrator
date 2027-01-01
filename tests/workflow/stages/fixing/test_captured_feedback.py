@@ -34,13 +34,12 @@ from tests.workflow import (
     captured_fixes as _held,
     drift_reports as _drift_world,
     fix_reports as world,
+    fixtures,
     human_fix_reports as human,
 )
-from tests.workflow.fixtures import LABEL_FIXING, _agent, accounted
 from tests.workflow.stages.fixing import captured_feedback_support as support
 from tests.workflow.stages.fixing.captured_feedback_support import (
     BASELINE,
-    BOUNDARY,
     LATER_REPLY,
     PENDING_FIX_AT,
     PENDING_FIX_IDS,
@@ -54,13 +53,12 @@ PR = 24_320
 
 DELIVERED_AFTER = "delivered_after_comment_id"
 DELIVERED_THROUGH = "delivered_through_comment_id"
-PARK_REASON = "park_reason"
 _UNRECORDED_NOTICE = "Obsolete bot guidance.\n<!--orchestrator-comment-->"
 
 # What a held round leaves standing while its capture waits or once it is
 # retired: nothing on the pull request, the round unspent, and the label on
 # `workflow:fixing`.
-_UNSPENT = (0, SPENT_ROUNDS, LABEL_FIXING)
+_UNSPENT = (0, SPENT_ROUNDS, fixtures.LABEL_FIXING)
 
 # The two controls an operator holds an issue with.
 _CONTROLS = (_held.PAUSED, _held.BACKLOG)
@@ -85,7 +83,7 @@ _STRETCHES = (("reaching the boundary", _BOUNDARY_AT, True), ("short of the boun
 
 def _stretch(through: int) -> dict:
     """The reply boundary the issue arrives carrying, and a delivered stretch from the start through `through`."""
-    return {BOUNDARY: _BOUNDARY_AT, DELIVERED_AFTER: 0, DELIVERED_THROUGH: through}
+    return {fixtures.KEY_LAST_ACTION_COMMENT_ID: _BOUNDARY_AT, DELIVERED_AFTER: 0, DELIVERED_THROUGH: through}
 
 
 # Records the round froze, moved while it is held, and the stage the move
@@ -160,8 +158,8 @@ class HeldFeedbackTest(unittest.TestCase, support.FeedbackTicks):
         world.replied(self, fresh)
         revision = _drift_world.handed_revision(self.issue)
         calls = self.dispatched([
-            _agent(exit_code=1, stderr="No conversation found with session ID"),
-            _agent(session_id="replacement", last_message=world.reported()),
+            fixtures._agent(exit_code=1, stderr="No conversation found with session ID"),
+            fixtures._agent(session_id="replacement", last_message=world.reported()),
         ], committed=False)[_held.RUN_AGENT].call_args_list
         self.assertEqual(
             [attempt.kwargs["options"].resume_session_id for attempt in calls],
@@ -211,14 +209,14 @@ class HeldFeedbackTest(unittest.TestCase, support.FeedbackTicks):
         self.assertIn(human.HUMAN_REPORT_FEEDBACK, replay[_held.RUN_AGENT].call_args.args[1])
         held = self.pinned()
         frozen = dict(_held.capture_of(held).handoff.watermarks)
-        self.assertEqual(frozen[BOUNDARY], command)
+        self.assertEqual(frozen[fixtures.KEY_LAST_ACTION_COMMENT_ID], command)
         self.assertEqual(
-            self.fields(_held.AWAITING, PARK_REASON, BOUNDARY),
+            self.fields(_held.AWAITING, fixtures.KEY_PARK_REASON, fixtures.KEY_LAST_ACTION_COMMENT_ID),
             (True, _SILENT, None),
         )
         self.unheld(**_held.UNMOVED)
         self.finished(held, committed=False)
-        self.assertEqual(self.fields(BOUNDARY, PARK_REASON), (command, None))
+        self.assertEqual(self.fields(fixtures.KEY_LAST_ACTION_COMMENT_ID, fixtures.KEY_PARK_REASON), (command, None))
 
     def _held(self, held: dict, asked: int) -> None:
         """`held` captured the round on the feedback road over `asked`, with nothing else of the round moved."""
@@ -238,7 +236,7 @@ class HeldFeedbackTest(unittest.TestCase, support.FeedbackTicks):
         )
         self.assertEqual(self.standing(), (_held.PENDING, *_UNSPENT))
         self.assertEqual(
-            self.fields(PENDING_FIX_IDS, PR_LAST, BOUNDARY),
+            self.fields(PENDING_FIX_IDS, PR_LAST, fixtures.KEY_LAST_ACTION_COMMENT_ID),
             ([asked], 0, None),
         )
         self.assertEqual(self.pull_request.head.sha, world.PUBLISHED_HEAD)
@@ -266,7 +264,7 @@ class LaterFeedbackTest(unittest.TestCase, support.FeedbackTicks):
                 self.assertEqual(self.pinned()[PR_LAST], asked)
                 self.assertEqual(
                     self.routes_it_afresh(),
-                    ((ISSUE, LABEL_FIXING), [self.later.id]),
+                    ((ISSUE, fixtures.LABEL_FIXING), [self.later.id]),
                 )
 
     def test_an_issue_reply_retires_the_held_report(self) -> None:
@@ -314,7 +312,7 @@ class DeliveredStretchTest(unittest.TestCase, support.FeedbackTicks):
                 self.unheld(**_held.UNMOVED)
                 self.assertEqual(self.standing(), support.HANDED_BACK)
                 self.assertEqual(
-                    self.fields(BOUNDARY, DELIVERED_AFTER, DELIVERED_THROUGH),
+                    self.fields(fixtures.KEY_LAST_ACTION_COMMENT_ID, DELIVERED_AFTER, DELIVERED_THROUGH),
                     (asked, 0, asked if carried else through),
                 )
 
@@ -401,15 +399,16 @@ class OrdinaryOutcomeTest(unittest.TestCase, support.FeedbackTicks):
             with self.subTest(reply=described):
                 self.opened(ISSUE, PR, committed=False)
                 self.held_round(
-                    _agent(session_id=world.DEV_SESSION, last_message=message, exit_code=exit_code), committed=False,
+                    fixtures._agent(session_id=world.DEV_SESSION, last_message=message, exit_code=exit_code),
+                    committed=False,
                 )
                 self.assertNotIn(_held.CAPTURED, self.pinned())
                 self.assertEqual(self.fields(PR_LAST, _held.ROUND), (0, SPENT_ROUNDS))
-                self.assertEqual(accounted(self.pinned()), (1, 1))
+                self.assertEqual(fixtures.accounted(self.pinned()), (1, 1))
                 self.lifts_the_control()
                 self.assertEqual(self.answered_afresh()[0], 1)
                 self.assertEqual(self.reports(), 1)
-                self.assertEqual(accounted(self.pinned()), (2, 2))
+                self.assertEqual(fixtures.accounted(self.pinned()), (2, 2))
 
 
 class LostFeedbackHandoffTest(unittest.TestCase, support.FeedbackTicks):

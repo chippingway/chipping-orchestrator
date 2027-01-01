@@ -22,9 +22,8 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import unittest
 from functools import partial
-from unittest.mock import patch
+from unittest import TestCase, mock
 
 from orchestrator.git.worktrees import evidence as _evidence, models as _worktree_models, naming as _naming
 from orchestrator.workflow.engine import (
@@ -35,6 +34,7 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.fixing import report_recovery as _recovery
 from orchestrator.workflow.state import WorkflowLabel
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     report_crash_support as crash,
     report_settlement_support as support,
@@ -76,7 +76,7 @@ def recovered(case) -> bool:
     return _recovery._recovers_an_unbound_delivery(case.ctx())
 
 
-class SettledRoundTest(unittest.TestCase, support.FixingReportCase):
+class SettledRoundTest(TestCase, support.FixingReportCase):
     """The round a raised mark says settled, and the marks that say nothing.
 
     A settlement applies this route's bookkeeping and cannot move a label, so
@@ -175,7 +175,7 @@ class SettledRoundTest(unittest.TestCase, support.FixingReportCase):
                 )
 
 
-class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
+class UnboundDeliveryTest(TestCase, support.FixingReportCase):
     """A report a crash recorded and left on the comment, answered.
 
     Every case starts from the record the recording helper really writes, so
@@ -201,7 +201,7 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
         self.assertTrue(recovered(self))
 
         parked = self.pinned()
-        self.assertEqual(parked.get(support.PARK_REASON), crash.UNDELIVERABLE)
+        self.assertEqual(parked.get(fixtures.KEY_PARK_REASON), _report_delivery.UNDELIVERABLE_REPORT)
         self.assertTrue(
             posted_comment_contains(self.gh, crash.UNREADABLE_PHRASE),
         )
@@ -255,12 +255,12 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
             self.pull_request, head=support.FakePRRef(sha=support.MOVED_SHA),
         )
 
-        with _PROVED(), patch.object(
+        with _PROVED(), mock.patch.object(
             self.gh, "get_pr", return_value=standing,
         ):
             self.assertFalse(recovered(self))
 
-        self.assertIsNone(self.pinned().get(support.PARK_REASON))
+        self.assertIsNone(self.pinned().get(fixtures.KEY_PARK_REASON))
         self.assertIsNotNone(crash.frozen_record(self.state))
 
     def test_an_unread_world_buys_nothing(self) -> None:
@@ -284,7 +284,7 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
                 self.setUp()
                 written = self.gh.write_state_calls
                 if unread:
-                    reads.enter_context(patch.object(
+                    reads.enter_context(mock.patch.object(
                         self.gh, "get_pr", side_effect=RuntimeError,
                     ))
                 reads.enter_context(checkout())
@@ -294,7 +294,7 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
                 self.assertEqual(self.gh.posted_comments, [])
                 self.assertEqual(self.gh.posted_pr_comments, [])
                 self.assertEqual(self.gh.write_state_calls, written)
-                self.assertIsNone(self.pinned().get(support.PARK_REASON))
+                self.assertIsNone(self.pinned().get(fixtures.KEY_PARK_REASON))
                 self.assertIsNotNone(crash.frozen_record(self.state))
 
     def test_a_definite_refusal_releases_the_record(self) -> None:
@@ -324,7 +324,7 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
                     self.gh, crash.UNPUBLISHABLE_PHRASE,
                 ))
                 self.assertEqual(
-                    parked.get(support.PARK_REASON), crash.UNDELIVERABLE,
+                    parked.get(fixtures.KEY_PARK_REASON), _report_delivery.UNDELIVERABLE_REPORT,
                 )
                 self.assertIsNone(crash.frozen_record(self.state))
                 self.assertEqual(
@@ -333,14 +333,14 @@ class UnboundDeliveryTest(unittest.TestCase, support.FixingReportCase):
                 # The debt OUTLIVES the record it drops, which is what keeps
                 # the review held and the reply answerable; the round is not
                 # spent, because what spends a round is a publication.
-                self.assertTrue(parked.get(crash.OWED_REPORT))
+                self.assertTrue(parked.get(_report_delivery.OWED_REPORT))
                 self.assertEqual(parked.get(support.REVIEW_ROUND), 1)
                 self.assertEqual(
                     self.gh.workflow_label(self.issue), WorkflowLabel.FIXING,
                 )
 
 
-class SupersededTransactionTest(unittest.TestCase, support.FixingReportCase):
+class SupersededTransactionTest(TestCase, support.FixingReportCase):
     """A release over a delivery that replaced an outstanding transaction.
 
     A record minted over one carries its frozen pairs forward and the binding
@@ -376,9 +376,9 @@ class SupersededTransactionTest(unittest.TestCase, support.FixingReportCase):
         self.assertIsNone(crash.frozen_record(self.state))
         self.assertIsNone(_record_state.read_pending_report(self.state))
         self.assertFalse(_record_state.carries_pending_report(self.state))
-        self.assertTrue(released.get(crash.OWED_REPORT))
+        self.assertTrue(released.get(_report_delivery.OWED_REPORT))
         self.assertEqual(
-            released.get(support.PARK_REASON), crash.UNDELIVERABLE,
+            released.get(fixtures.KEY_PARK_REASON), _report_delivery.UNDELIVERABLE_REPORT,
         )
 
     def _bound_then_superseded(self) -> None:
@@ -401,7 +401,7 @@ class SupersededTransactionTest(unittest.TestCase, support.FixingReportCase):
         self.records_the_report()
 
 
-class ReportObligationTest(unittest.TestCase, support.FixingReportCase):
+class ReportObligationTest(TestCase, support.FixingReportCase):
     """What an issue's report obligation owes, asked before anything scans.
 
     The two questions in the order they can be asked, because a settlement has
@@ -444,14 +444,14 @@ class ReportObligationTest(unittest.TestCase, support.FixingReportCase):
                     self.records_the_report()
                 before = self.pinned()
 
-                with _PROVED(), patch.object(_evidence, "_checkout_identity", return_value=refuted):
+                with _PROVED(), mock.patch.object(_evidence, "_checkout_identity", return_value=refuted):
                     self.assertRaises(_naming.BranchRefused, _recovery._answers_a_report_first, self.ctx())
 
                 self.assertEqual(self.pinned(), before)
                 self.assertEqual((self.gh.label_history, self.gh.posted_pr_comments), ([], []))
 
 
-class TerminalParkTest(unittest.TestCase, support.FixingReportCase):
+class TerminalParkTest(TestCase, support.FixingReportCase):
     """The write the notice a checkout no road can publish from rides."""
 
     def setUp(self) -> None:
@@ -468,7 +468,7 @@ class TerminalParkTest(unittest.TestCase, support.FixingReportCase):
         # question on the comment, so this one is asked in its own words and
         # earns its own notice.
         for case, standing, notices in (
-            ("this road's own park", crash.UNDELIVERABLE, 0),
+            ("this road's own park", _report_delivery.UNDELIVERABLE_REPORT, 0),
             ("a park of another road's", _ASKED_A_QUESTION, 1),
         ):
             with self.subTest(case=case):
@@ -481,16 +481,16 @@ class TerminalParkTest(unittest.TestCase, support.FixingReportCase):
                 durable = self.pinned()
                 self.assertEqual(len(self.gh.posted_comments), notices)
                 self.assertEqual(
-                    durable.get(support.PARK_REASON), crash.UNDELIVERABLE,
+                    durable.get(fixtures.KEY_PARK_REASON), _report_delivery.UNDELIVERABLE_REPORT,
                 )
                 self.assertIsNone(durable.get(_records.DELIVERED_REPORT))
                 self.assertEqual(
                     durable.get(support.PR_WATERMARK), support.CONSUMED_ID,
                 )
-                self.assertTrue(durable.get(crash.OWED_REPORT))
+                self.assertTrue(durable.get(_report_delivery.OWED_REPORT))
 
 
-class PublishedCheckoutTest(unittest.TestCase, support.FixingReportCase):
+class PublishedCheckoutTest(TestCase, support.FixingReportCase):
     """What the checkout holding an unbound report is allowed to prove.
 
     Every reading is positive, because what an absence would license is a

@@ -38,12 +38,7 @@ from orchestrator.workflow.stages.implementing import (
     late_records as _late_records,
 )
 from tests.support.fakes import FakeGitHubClient, FakePRRef, make_issue
-from tests.workflow.fixtures import (
-    _TEST_SPEC,
-    MEASURED_CANDIDATE_SHA,
-    _issue_branch,
-    _open_pr_for,
-)
+from tests.workflow import fixtures
 from tests.workflow.interleaving import _RacesPastTheStep, _RacesTheStep
 from tests.workflow.observation_support import ObservedCloseCase
 from tests.workflow.stages.fixing import (
@@ -51,43 +46,34 @@ from tests.workflow.stages.fixing import (
     published_gate_support as support,
 )
 from tests.workflow.stages.fixing.test_late_dispatch import (
-    ISSUE,
-    PR_NUMBER,
-    PUSH_BRANCH,
     _FrozenPairMixin,
 )
 
-_REPO_SLUG = _TEST_SPEC.slug
+_REPO_SLUG = fixtures._TEST_SPEC.slug
 
 # What a pull request reads as once it is over, whichever way it ended, and
 # the two labels an issue behind one lands on.
 _CLOSED = "closed"
 _MERGED = "merged"
 _UNREADABLE = "unreadable"
-_REJECTED = "rejected"
-_DONE = "done"
 
 # The fourth thing that can end in the barrier's window, beside the three a
 # pull request can be in. Named here because it is raced the same way and
 # refused the same way, and differs only in which reading can answer for it.
 _A_LATCHED_CLOSE = "a latched close"
 
-# The stage the fixing support does not name, since its own fixtures never
-# sit on it.
-_IMPLEMENTING = "workflow:implementing"
-
 # The three stages that carry no PR-state arc of their own, and so reach a
 # pull request somebody closed as an ordinary tick unless a terminal says
 # otherwise. `in_review` and `fixing` drain one inline and are not here.
-_SWEPT_STAGES = (_IMPLEMENTING, fixing.VALIDATING, fixing.DOCUMENTING)
+_SWEPT_STAGES = (fixtures.LABEL_IMPLEMENTING, fixtures.LABEL_VALIDATING, fixtures.LABEL_DOCUMENTING)
 
 # The debt a tick that died between the retirement and the push leaves: one
 # commit owed a publication, and the head the pull request was standing on
 # when it was approved. No generation beside it, which is what makes this the
 # window the frozen pair cannot cover.
 _OWED_PUBLICATION = MappingProxyType({
-    support.KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
-    support.KEY_APPROVED_LEASE: fixing.PR_HEAD_SHA,
+    support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
+    support.KEY_APPROVED_LEASE: fixtures.DEFAULT_PR_HEAD_SHA,
     support.KEY_APPROVED_BASIS: support.GATE_READING,
 })
 
@@ -116,7 +102,7 @@ _UNUSABLE_RECORDS = MappingProxyType({
 })
 
 
-def _owing(case, label: str = fixing.FIXING):
+def _owing(case, label: str = fixtures.LABEL_FIXING):
     """An issue whose only late record is a push an approval still owes.
 
     Seeded rather than reached through the frozen pair beside it, because the
@@ -125,19 +111,19 @@ def _owing(case, label: str = fixing.FIXING):
     from and the approval is the whole of what says a push is owed.
     """
     github = FakeGitHubClient()
-    issue = make_issue(ISSUE, label=label)
+    issue = make_issue(fixing.ISSUE, label=label)
     github.add_issue(issue)
     github.seed_state(
-        ISSUE,
-        branch=_issue_branch(ISSUE),
-        pr_number=PR_NUMBER,
+        fixing.ISSUE,
+        branch=fixtures._issue_branch(fixing.ISSUE),
+        pr_number=fixing.PR_NUMBER,
         **_OWED_PUBLICATION,
     )
-    _open_pr_for(
+    fixtures._open_pr_for(
         github,
-        issue_number=ISSUE,
-        pr_number=PR_NUMBER,
-        head=FakePRRef(sha=fixing.PR_HEAD_SHA),
+        issue_number=fixing.ISSUE,
+        pr_number=fixing.PR_NUMBER,
+        head=FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
     )
     return github, issue
 
@@ -159,9 +145,9 @@ def _ended(github, *, merged: bool = False, unreadable: bool = False) -> None:
     one that says whether the reading behind the barrier fails open or closed.
     """
     if unreadable:
-        github.pulls.pop(PR_NUMBER, None)
+        github.pulls.pop(fixing.PR_NUMBER, None)
         return
-    pull_request = github.get_pr(PR_NUMBER)
+    pull_request = github.get_pr(fixing.PR_NUMBER)
     pull_request.merged = merged
     pull_request.state = _CLOSED
 
@@ -177,7 +163,7 @@ _ENDINGS = MappingProxyType({
 
 def _closed_issue(github) -> None:
     """What a human closing the issue leaves on the tick's own snapshot."""
-    github.add_issue(make_issue(ISSUE, label=fixing.FIXING, closed=True))
+    github.add_issue(make_issue(fixing.ISSUE, label=fixtures.LABEL_FIXING, closed=True))
 
 
 # Every way work can be over before the reconciliation opens, against every
@@ -229,11 +215,11 @@ class TerminalWorkReconciliationTest(
                 github = owed(self)[0]
                 over(github)
 
-                mocks = self._route(github, github.get_issue(ISSUE))[1]
+                mocks = self._route(github, github.get_issue(fixing.ISSUE))[1]
 
-                mocks[PUSH_BRANCH].assert_not_called()
+                mocks[fixing.PUSH_BRANCH].assert_not_called()
                 self.assertIsNone(
-                    github.pinned_data(ISSUE).get(fixing.PARK_REASON),
+                    github.pinned_data(fixing.ISSUE).get(fixtures.KEY_PARK_REASON),
                 )
 
     def test_polls_hold_each_record_for_the_terminal(self) -> None:
@@ -251,21 +237,21 @@ class TerminalWorkReconciliationTest(
             with self.subTest(record=described):
                 github = owed(self)[0]
                 _ended(github)
-                recorded = dict(github.pinned_data(ISSUE))
+                recorded = dict(github.pinned_data(fixing.ISSUE))
 
-                self._route(github, github.get_issue(ISSUE))
-                mocks = self._route(github, github.get_issue(ISSUE))[1]
+                self._route(github, github.get_issue(fixing.ISSUE))
+                mocks = self._route(github, github.get_issue(fixing.ISSUE))[1]
 
-                mocks[PUSH_BRANCH].assert_not_called()
-                self.assertEqual(dict(github.pinned_data(ISSUE)), recorded)
+                mocks[fixing.PUSH_BRANCH].assert_not_called()
+                self.assertEqual(dict(github.pinned_data(fixing.ISSUE)), recorded)
                 self.assertEqual(github.posted_comments, [])
 
                 mocks = self._route_to_the_stage(
-                    github, github.get_issue(ISSUE),
+                    github, github.get_issue(fixing.ISSUE),
                 )
 
                 mocks[fixing.RUN_AGENT].assert_not_called()
-                self.assertIn((ISSUE, _REJECTED), github.label_history)
+                self.assertIn((fixing.ISSUE, fixtures.LABEL_REJECTED), github.label_history)
 
     def test_each_stage_finalizes_rather_than_running(self) -> None:
         for stage in _SWEPT_STAGES:
@@ -275,20 +261,20 @@ class TerminalWorkReconciliationTest(
 
                 mocks = self._route_to_the_stage(github, issue)
 
-                mocks[PUSH_BRANCH].assert_not_called()
+                mocks[fixing.PUSH_BRANCH].assert_not_called()
                 mocks[fixing.RUN_AGENT].assert_not_called()
-                self.assertIn((ISSUE, _REJECTED), github.label_history)
+                self.assertIn((fixing.ISSUE, fixtures.LABEL_REJECTED), github.label_history)
 
     def test_a_merged_one_still_finalizes_as_done(self) -> None:
         # The other ending, so the arc added beside it is about the CLOSE
         # rather than about terminal pull requests having stopped working.
-        github, issue = _owing(self, fixing.VALIDATING)
+        github, issue = _owing(self, fixtures.LABEL_VALIDATING)
         _ended(github, merged=True)
 
         mocks = self._route_to_the_stage(github, issue)
 
-        mocks[PUSH_BRANCH].assert_not_called()
-        self.assertIn((ISSUE, _DONE), github.label_history)
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
+        self.assertIn((fixing.ISSUE, fixtures.LABEL_DONE), github.label_history)
 
     def test_an_unreadable_one_is_still_reconciled(self) -> None:
         # The fail-OPEN half: a reading that did not come back says nothing
@@ -300,9 +286,9 @@ class TerminalWorkReconciliationTest(
 
         mocks = self._route(github, issue)[1]
 
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
         self.assertEqual(
-            github.pinned_data(ISSUE)[fixing.PARK_REASON],
+            github.pinned_data(fixing.ISSUE)[fixtures.KEY_PARK_REASON],
             support.PARK_MEASUREMENT_FAILED,
         )
 
@@ -312,7 +298,7 @@ class TerminalWorkReconciliationTest(
         # measured and published before the stage runs.
         dispatched, mocks = self._route(*self._frozen())
 
-        mocks[PUSH_BRANCH].assert_called_once()
+        mocks[fixing.PUSH_BRANCH].assert_called_once()
         dispatched.assert_called_once()
 
 
@@ -329,14 +315,14 @@ class LatchedCloseReconciliationTest(
 
     def setUp(self) -> None:
         self._fresh_process()
-        self._latch_close(_REPO_SLUG, ISSUE)
+        self._latch_close(_REPO_SLUG, fixing.ISSUE)
 
     def test_a_latched_close_pushes_nothing(self) -> None:
         for described, owed in _RECOVERABLE.items():
             with self.subTest(record=described):
                 mocks = self._route(*owed(self))[1]
 
-                mocks[PUSH_BRANCH].assert_not_called()
+                mocks[fixing.PUSH_BRANCH].assert_not_called()
 
     def test_the_record_is_left_for_the_cleanup(self) -> None:
         # Nothing is relabelled, announced or dropped: the debt and the pair
@@ -346,8 +332,8 @@ class LatchedCloseReconciliationTest(
         self._route(github, issue)
 
         self.assertEqual(
-            github.pinned_data(ISSUE)[support.KEY_APPROVED_SHA],
-            MEASURED_CANDIDATE_SHA,
+            github.pinned_data(fixing.ISSUE)[support.KEY_APPROVED_SHA],
+            fixtures.MEASURED_CANDIDATE_SHA,
         )
         self.assertEqual(github.label_history, [])
 
@@ -422,11 +408,11 @@ class EndedBeforeThePushTest(
         # was measured, and no developer is rerun for it -- nothing about the
         # candidate changed while the remote was away.
         self._raced(_ENDINGS[_UNREADABLE])
-        _open_pr_for(
+        fixtures._open_pr_for(
             self.scenario.github,
-            issue_number=ISSUE,
-            pr_number=PR_NUMBER,
-            head=FakePRRef(sha=fixing.PR_HEAD_SHA),
+            issue_number=fixing.ISSUE,
+            pr_number=fixing.PR_NUMBER,
+            head=FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
         )
 
         mocks = self._poll(self.scenario)[1]
@@ -515,7 +501,7 @@ class BarrierReadingsTest(
         """The subject the barrier is asked about, as the push owner has it."""
         github = self.scenario.github
         return _late_records._gate(
-            github, _TEST_SPEC, self.scenario.issue,
+            github, fixtures._TEST_SPEC, self.scenario.issue,
             github.read_pinned_state(self.scenario.issue),
             fixing.TEMP_ROOT,
         )

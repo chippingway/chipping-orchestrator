@@ -13,35 +13,20 @@ from __future__ import annotations
 import contextlib
 import shutil
 import tempfile
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.validating import (
     recovery as _validating_recovery,
 )
+from tests.support import fakes
 from tests.support.checkout_identity import stated_identity
+from tests.workflow import fixtures, git_owners
 from tests.workflow.stages.fixing import (
     fixing_routing_test_support as routing_support,
     fixing_test_support as _fixing_support,
 )
-
-BACKEND_CLAUDE = routing_support.BACKEND_CLAUDE
-DEV_SESSION = routing_support.DEV_SESSION
-DRIFT_FEEDBACK_WATERMARK = routing_support.DRIFT_FEEDBACK_WATERMARK
-DRIFT_PR_HEAD = routing_support.DRIFT_PR_HEAD
-DRIFT_PR_NUMBER_OFFSET = routing_support.DRIFT_PR_NUMBER_OFFSET
-FakeGitHubClient = routing_support.FakeGitHubClient
-FakePR = routing_support.FakePR
-FakePRRef = routing_support.FakePRRef
-KEY_AWAITING_HUMAN = routing_support.KEY_AWAITING_HUMAN
-LABEL_FIXING = routing_support.LABEL_FIXING
-LABEL_RESOLVING_CONFLICT = routing_support.LABEL_RESOLVING_CONFLICT
-MagicMock = routing_support.MagicMock
-Path = routing_support.Path
-STATE_OPEN = routing_support.STATE_OPEN
-make_issue = routing_support.make_issue
-STAGE_FIXING = routing_support.STAGE_FIXING
-patch = routing_support.patch
-seam_patch = routing_support.seam_patch
 
 
 class _FixingWorktreeDriftFixtureMixin:
@@ -67,26 +52,26 @@ class _FixingWorktreeDriftFixtureMixin:
 
     def _seed_parked_fixing(
         self,
-        gh: FakeGitHubClient,
+        gh: fakes.FakeGitHubClient,
         number: int,
         *,
         park_reason: str | None = "push_failed",
         pending_fix_at: str | None = None,
     ) -> None:
-        issue = make_issue(number, label=LABEL_FIXING)
+        issue = fakes.make_issue(number, label=fixtures.LABEL_FIXING)
         gh.add_issue(issue)
-        pr = FakePR(
-            number=DRIFT_PR_NUMBER_OFFSET + number,
+        pr = fakes.FakePR(
+            number=routing_support.DRIFT_PR_NUMBER_OFFSET + number,
             head_branch=_fixing_support._branch(number),
-            head=FakePRRef(sha=DRIFT_PR_HEAD),
-            state=STATE_OPEN,
+            head=fakes.FakePRRef(sha=routing_support.DRIFT_PR_HEAD),
+            state=routing_support.STATE_OPEN,
         )
         gh.add_pr(pr)
         state = {
             "pr_number": pr.number,
             "branch": pr.head_branch,
-            "dev_agent": BACKEND_CLAUDE,
-            "dev_session_id": DEV_SESSION,
+            "dev_agent": routing_support.BACKEND_CLAUDE,
+            "dev_session_id": routing_support.DEV_SESSION,
             "awaiting_human": True,
             # Default: a stuck validating-route transient (`push_failed`)
             # with no `pending_fix_at` so the validating-route recovery
@@ -95,7 +80,7 @@ class _FixingWorktreeDriftFixtureMixin:
             "park_reason": park_reason,
             "pending_fix_at": pending_fix_at,
             # Watermarks above any seeded comment so the rescan finds nothing.
-            "pr_last_comment_id": DRIFT_FEEDBACK_WATERMARK,
+            "pr_last_comment_id": routing_support.DRIFT_FEEDBACK_WATERMARK,
             "pr_last_review_comment_id": 0,
             "pr_last_review_summary_id": 0,
             "review_round": 1,
@@ -108,7 +93,7 @@ class _FixingWorktreeDriftFixtureMixin:
         behind: int,
         *,
         dirty=(),
-        local_head=DRIFT_PR_HEAD,
+        local_head=routing_support.DRIFT_PR_HEAD,
         recovery: str = "stuck",
     ):
         wt_path = Path(self._wt_dir)
@@ -116,16 +101,16 @@ class _FixingWorktreeDriftFixtureMixin:
         self.recover = MagicMock(return_value=recovery)
         with contextlib.ExitStack() as stack:
             stack.enter_context(
-                seam_patch("_worktree_path", MagicMock(return_value=wt_path)),
+                git_owners.seam_patch("_worktree_path", MagicMock(return_value=wt_path)),
             )
             stack.enter_context(
-                seam_patch(
+                git_owners.seam_patch(
                     "_worktree_dirty_files", MagicMock(return_value=list(dirty)),
                 ),
             )
-            stack.enter_context(seam_patch("_commit_count", MagicMock(return_value=behind)))
+            stack.enter_context(git_owners.seam_patch("_commit_count", MagicMock(return_value=behind)))
             stack.enter_context(
-                seam_patch("_head_sha", MagicMock(return_value=local_head)),
+                git_owners.seam_patch("_head_sha", MagicMock(return_value=local_head)),
             )
             stack.enter_context(
                 patch.object(
@@ -146,13 +131,13 @@ class _FixingWorktreeDriftFixtureMixin:
             yield
 
     def _assert_routed(self, gh, number) -> None:
-        self.assertIn((number, LABEL_RESOLVING_CONFLICT), gh.label_history)
+        self.assertIn((number, fixtures.LABEL_RESOLVING_CONFLICT), gh.label_history)
         pinned_data = gh.pinned_data(number)
-        self.assertFalse(pinned_data.get(KEY_AWAITING_HUMAN))
+        self.assertFalse(pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
         self.assertEqual(pinned_data.get("conflict_round"), 0)
         # The in_review watermark survives so the eventual in_review
         # re-entry can still re-discover any feedback past it.
-        self.assertEqual(pinned_data.get("pr_last_comment_id"), DRIFT_FEEDBACK_WATERMARK)
+        self.assertEqual(pinned_data.get("pr_last_comment_id"), routing_support.DRIFT_FEEDBACK_WATERMARK)
         self.post.assert_called_once()
         entered = [
             event
@@ -162,4 +147,4 @@ class _FixingWorktreeDriftFixtureMixin:
             and event.get("action") == "entered"
         ]
         self.assertEqual(len(entered), 1)
-        self.assertEqual(entered[0].get("stage"), STAGE_FIXING)
+        self.assertEqual(entered[0].get("stage"), routing_support.STAGE_FIXING)

@@ -12,40 +12,20 @@ contract is pinned beside its owner, in
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
+from orchestrator import config
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.github.pinned_state import PinnedState
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
     report_crash_support as crash,
 )
 
-AT_THE_CEILING = support.AT_THE_CEILING
-BASE_OBJECT_PRESENT = support.BASE_OBJECT_PRESENT
-CEILING = support.CEILING
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-FREEZE_BASE_COMMIT = support.FREEZE_BASE_COMMIT
-LABEL_DECOMPOSING = support.LABEL_DECOMPOSING
-MEASURED_BASE_SHA = support.MEASURED_BASE_SHA
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-PAST_THE_CEILING = support.PAST_THE_CEILING
-UNDER_THE_CEILING = support.UNDER_THE_CEILING
-_SizeGateFixtureMixin = support._SizeGateFixtureMixin
-recorded_generation = support.recorded_generation
-
-FIXING = fixing.FIXING
-ISSUE = fixing.ISSUE
-PR_HEAD_SHA = fixing.PR_HEAD_SHA
-PR_NUMBER = fixing.PR_NUMBER
-PUSH_BRANCH = fixing.PUSH_BRANCH
-SHA_BEFORE = fixing.SHA_BEFORE
-STAGE_FIXING = fixing.STAGE_FIXING
-VALIDATING = fixing.VALIDATING
-config = fixing.config
-patch = fixing.patch
-
-_HELD = (ISSUE, LABEL_DECOMPOSING)
+_HELD = (fixing.ISSUE, fixtures.LABEL_DECOMPOSING)
 # The two keywords a gated push names its commit and pins its ref by.
 REVISION = "revision"
 LEASE = "force_with_lease"
@@ -55,16 +35,10 @@ SET_WORKFLOW_LABEL = "set_workflow_label"
 RELABEL_REJECTED = "label write rejected"
 # A second pull request on the same branch, for the record frozen on the
 # first: the same head can be the tip of both.
-OTHER_PR_NUMBER = PR_NUMBER + 1
+OTHER_PR_NUMBER = fixing.PR_NUMBER + 1
 # A path no checkout is at, for the host the frozen pair was not made on.
-ABSENT_WORKTREE = fixing.Path("/tmp/orchestrator-absent-checkout")
-REVIEW_ROUND = fixing.REVIEW_ROUND
-PENDING_FIX_AT = fixing.PENDING_FIX_AT
+ABSENT_WORKTREE = Path("/tmp/orchestrator-absent-checkout")
 
-# What the in_review route recorded beside the feedback that sent the issue
-# here, which a hold over an owed report leaves exactly where it is.
-SEEDED_AT = fixing.PENDING_FIX_AT_TS
-SHA_AFTER = fixing.SHA_AFTER
 # What the checkout stands on once something has moved it out from under the
 # head this route read.
 MOVED_HEAD = "m0vedc0m" * 5
@@ -87,8 +61,8 @@ class StrandedBounceTest(
 
         mocks = self._bounced(gh, issue)
 
-        mocks[COUNT_ADDED_LINES].assert_called_once()
-        mocks[PUSH_BRANCH].assert_called_once()
+        mocks[support.COUNT_ADDED_LINES].assert_called_once()
+        mocks[fixing.PUSH_BRANCH].assert_called_once()
 
     def test_an_oversized_one_stops_the_bounce(self) -> None:
         # Held means the gate has already handed the issue to the
@@ -96,10 +70,10 @@ class StrandedBounceTest(
         # is not owed a look at a head that is not going out.
         gh, issue = self._seed_stranded_bounce()
 
-        with patch.object(config, support.MAX_ADDED_LINES, CEILING):
-            mocks = self._bounced(gh, issue, added_lines=PAST_THE_CEILING)
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
+            mocks = self._bounced(gh, issue, added_lines=support.PAST_THE_CEILING)
 
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
         self.assertEqual(gh.label_history, [_HELD])
         # The bounce counts a round for a stranded commit it publishes, and a
         # held one supersedes the rejected head just the same. Counted after
@@ -107,8 +81,8 @@ class StrandedBounceTest(
         # relabel opens -- and no later tick counts it, since a settled
         # verdict publishes the accepted commit and this bounce then finds
         # nothing ahead of it.
-        pinned = gh.pinned_data(ISSUE)
-        self.assertEqual(pinned[REVIEW_ROUND], 3)
+        pinned = gh.pinned_data(fixing.ISSUE)
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], 3)
         self.assertIsNone(pinned.get(support.KEY_REVIEWER_COMMENT_ID))
 
     def test_a_refused_bounce_keeps_its_park(self) -> None:
@@ -124,11 +98,11 @@ class StrandedBounceTest(
             gh, issue, added_lines=MeasurementFailure.DIFF_FAILED,
         )
 
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
         pinned = gh.pinned_data(fixing.ISSUE)
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(
-            pinned[fixing.PARK_REASON], support.PARK_MEASUREMENT_FAILED,
+            pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED,
         )
         self.assertEqual(gh.label_history, [])
 
@@ -159,10 +133,10 @@ class StrandedRaceTest(
 
         self._pushes(mocks).assert_not_called()
         self.assertEqual(gh.label_history, [])
-        pinned = gh.pinned_data(ISSUE)
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+        pinned = gh.pinned_data(fixing.ISSUE)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(
-            pinned[fixing.PARK_REASON], support.PARK_MEASUREMENT_FAILED,
+            pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED,
         )
 
     def test_the_head_it_proved_is_the_lease(self) -> None:
@@ -174,12 +148,12 @@ class StrandedRaceTest(
         mocks = self._bounced(gh, issue)
 
         self.assertEqual(
-            self._pushes(mocks).call_args.kwargs[LEASE], fixing.PR_HEAD_SHA,
+            self._pushes(mocks).call_args.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA,
         )
 
     def _pushes(self, mocks):
         """The seam both of these are decided at."""
-        return mocks[PUSH_BRANCH]
+        return mocks[fixing.PUSH_BRANCH]
 
     _bounced = StrandedBounceTest._bounced
 
@@ -199,15 +173,15 @@ class AbsentCheckoutRetryTest(
 
         mocks = self._absent(gh, issue)
 
-        mocks[PUSH_BRANCH].assert_not_called()
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         self.assertEqual(gh.label_history, [])
-        pinned = gh.pinned_data(ISSUE)
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+        pinned = gh.pinned_data(fixing.ISSUE)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(
-            pinned[fixing.PARK_REASON], support.PARK_MEASUREMENT_FAILED,
+            pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED,
         )
-        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_it_says_so_once(self) -> None:
         # A checkout that stays gone must not put a fresh notice on the
@@ -222,8 +196,8 @@ class AbsentCheckoutRetryTest(
 
     def _absent(self, gh, issue):
         """One tick whose recorded pair has no checkout on this host."""
-        gh.seed_state(ISSUE, **{
-            **gh.pinned_data(ISSUE), **recorded_generation(),
+        gh.seed_state(fixing.ISSUE, **{
+            **gh.pinned_data(fixing.ISSUE), **support.recorded_generation(),
         })
         return self._run_stranded_bounce(
             gh, issue, ABSENT_WORKTREE, branch_ahead_behind=(1, 0),
@@ -232,7 +206,7 @@ class AbsentCheckoutRetryTest(
 
 def _pinned(scenario) -> dict:
     """The pinned comment this issue is carrying now."""
-    return scenario.github.pinned_data(ISSUE)
+    return scenario.github.pinned_data(fixing.ISSUE)
 
 
 class _RefusesTheRelabel:
@@ -242,7 +216,7 @@ class _RefusesTheRelabel:
         raise RuntimeError(RELABEL_REJECTED)
 
 
-class PublishedFixCandidateTest(unittest.TestCase, _SizeGateFixtureMixin):
+class PublishedFixCandidateTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """The commit a fix route read is the commit its push is about.
 
     The route reads the post-agent head to decide there is anything to publish
@@ -258,7 +232,7 @@ class PublishedFixCandidateTest(unittest.TestCase, _SizeGateFixtureMixin):
         mocks = self._run_fix_round(scenario)
 
         self.assertEqual(
-            mocks[PUSH_BRANCH].call_args.kwargs[REVISION], SHA_AFTER,
+            mocks[fixing.PUSH_BRANCH].call_args.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA,
         )
 
     def test_a_head_moved_between_the_reads_stops(self) -> None:
@@ -268,13 +242,13 @@ class PublishedFixCandidateTest(unittest.TestCase, _SizeGateFixtureMixin):
             scenario, candidate_commit=support.FrozenCommit(sha=MOVED_HEAD),
         )
 
-        mocks[COUNT_ADDED_LINES].assert_not_called()
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
         self.assertEqual(scenario.github.label_history, [])
         pinned = _pinned(scenario)
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(
-            pinned[fixing.PARK_REASON], support.PARK_MEASUREMENT_FAILED,
+            pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED,
         )
 
 
@@ -283,11 +257,11 @@ class PublishedFixCandidateTest(unittest.TestCase, _SizeGateFixtureMixin):
 # was approved, and the reviewer's own CHANGES_REQUESTED route advances it.
 _ROUTED_HOLDS = (
     ("in_review", {}, 0),
-    ("validating", {PENDING_FIX_AT: None, REVIEW_ROUND: 2}, 3),
+    ("validating", {fixing.PENDING_FIX_AT: None, fixing.REVIEW_ROUND: 2}, 3),
 )
 
 
-class AdjudicatedRoundTest(unittest.TestCase, _SizeGateFixtureMixin):
+class AdjudicatedRoundTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """What a fix loop owes when its candidate goes to adjudication instead."""
 
     def test_a_held_fix_freezes_its_round(self) -> None:
@@ -315,17 +289,17 @@ class AdjudicatedRoundTest(unittest.TestCase, _SizeGateFixtureMixin):
         # record, which is durable ahead of the gate as well as ahead of the
         # label.
         scenario = self._seed_fix_round(**{
-            PENDING_FIX_AT: None, REVIEW_ROUND: 2,
+            fixing.PENDING_FIX_AT: None, fixing.REVIEW_ROUND: 2,
         })
         github = scenario.github
 
-        with patch.object(config, support.MAX_ADDED_LINES, CEILING), patch.object(
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING), patch.object(
             github, SET_WORKFLOW_LABEL, _RefusesTheRelabel(),
         ), self.assertRaises(RuntimeError):
-            self._run_fix_round(scenario, added_lines=PAST_THE_CEILING)
+            self._run_fix_round(scenario, added_lines=support.PAST_THE_CEILING)
 
         self.assertIn(
-            (REVIEW_ROUND, 3),
+            (fixing.REVIEW_ROUND, 3),
             crash.frozen_record(
                 PinnedState(state_data=_pinned(scenario)),
             ).spends,
@@ -342,21 +316,22 @@ class AdjudicatedRoundTest(unittest.TestCase, _SizeGateFixtureMixin):
         )
 
         pinned = _pinned(scenario)
-        self.assertEqual(pinned[REVIEW_ROUND], 1)
-        self.assertIsNotNone(pinned.get(PENDING_FIX_AT))
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], 1)
+        self.assertIsNotNone(pinned.get(fixing.PENDING_FIX_AT))
 
     def _assert_the_hold_froze(self, seed: dict, lands: int) -> None:
         """Run one held round on `seed`'s route and read what it left where."""
         scenario = self._seed_fix_round(**seed)
 
-        with patch.object(config, support.MAX_ADDED_LINES, CEILING):
-            self._run_fix_round(scenario, added_lines=PAST_THE_CEILING)
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
+            self._run_fix_round(scenario, added_lines=support.PAST_THE_CEILING)
 
         pinned = _pinned(scenario)
         frozen = crash.frozen_record(PinnedState(state_data=pinned))
-        self.assertEqual(pinned[REVIEW_ROUND], seed.get(REVIEW_ROUND, 1))
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], seed.get(fixing.REVIEW_ROUND, 1))
+        # A hold over an owed report leaves the in_review route's bookmark where it is.
         self.assertEqual(
-            pinned.get(PENDING_FIX_AT), seed.get(PENDING_FIX_AT, SEEDED_AT),
+            pinned.get(fixing.PENDING_FIX_AT), seed.get(fixing.PENDING_FIX_AT, fixing.PENDING_FIX_AT_TS),
         )
-        self.assertIn((REVIEW_ROUND, lands), frozen.spends)
-        self.assertIn((PENDING_FIX_AT, None), frozen.spends)
+        self.assertIn((fixing.REVIEW_ROUND, lands), frozen.spends)
+        self.assertIn((fixing.PENDING_FIX_AT, None), frozen.spends)

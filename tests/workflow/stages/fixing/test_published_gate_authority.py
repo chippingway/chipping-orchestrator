@@ -14,32 +14,15 @@ unmeasured push waiting to happen, and it is measured and held like any other.
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
-from tests.workflow.fixtures import _authorize_command, _bare_exemption
+from orchestrator import config
+from tests.support import fakes
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
 )
-
-CEILING = support.CEILING
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-PAST_THE_CEILING = support.PAST_THE_CEILING
-_SizeGateFixtureMixin = support._SizeGateFixtureMixin
-
-ISSUE = fixing.ISSUE
-VALIDATING = fixing.VALIDATING
-config = fixing.config
-patch = fixing.patch
-
-# The debt the settlement recorded beside the exemption, which is also what
-# tells the remote standing on the accepted commit from somebody else's push
-# landing there.
-_KEY_APPROVED_SHA = support.KEY_APPROVED_SHA
-
-# The head that approval was pinned to, which is what makes the debt one the
-# reconciliation ahead of every handler goes back for -- the only road a
-# parked issue on these stages has back to the gate.
-_KEY_APPROVED_LEASE = support.KEY_APPROVED_LEASE
 
 _KEY_OVERRIDE_CANDIDATE_SHA = "late_override_candidate_sha"
 
@@ -57,20 +40,23 @@ _RESUMED_AGAINST_IT = "the developer is resumed against it"
 _REACHES_NO_AGENT = "prose here reaches no agent"
 
 
-class DeliveredExemptionTest(unittest.TestCase, _SizeGateFixtureMixin):
+class DeliveredExemptionTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """A commit its own pull request already carries finishes its bookkeeping."""
 
     def setUp(self) -> None:
         self.scenario = self._seed_fix_round(
-            pr_head=MEASURED_CANDIDATE_SHA,
+            pr_head=fixtures.MEASURED_CANDIDATE_SHA,
             **{
-                **_bare_exemption(),
-                _KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
+                **fixtures._bare_exemption(),
+                # The debt the settlement recorded beside the exemption, which is
+                # also what tells the remote standing on the accepted commit from
+                # somebody else's push landing there.
+                support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
             },
         )
-        with patch.object(config, support.MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             self.mocks = self._run_fix_round(
-                self.scenario, added_lines=PAST_THE_CEILING,
+                self.scenario, added_lines=support.PAST_THE_CEILING,
             )
 
     def test_it_publishes_without_a_reading(self) -> None:
@@ -81,20 +67,20 @@ class DeliveredExemptionTest(unittest.TestCase, _SizeGateFixtureMixin):
         self._assert_settled_publication(self.mocks)
 
     def test_it_hands_the_issue_on(self) -> None:
-        self.assertIn((ISSUE, VALIDATING), self.scenario.github.label_history)
+        self.assertIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), self.scenario.github.label_history)
 
 
-class UndeliveredExemptionTest(unittest.TestCase, _SizeGateFixtureMixin):
+class UndeliveredExemptionTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """The same record where the push has not happened is measured and held."""
 
     def setUp(self) -> None:
         self.scenario = self._seed_fix_round(**{
-            **_bare_exemption(),
-            _KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
+            **fixtures._bare_exemption(),
+            support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
         })
-        with patch.object(config, support.MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             self.mocks = self._run_fix_round(
-                self.scenario, added_lines=PAST_THE_CEILING,
+                self.scenario, added_lines=support.PAST_THE_CEILING,
             )
 
     def test_the_debt_does_not_publish_it(self) -> None:
@@ -111,14 +97,14 @@ class UndeliveredExemptionTest(unittest.TestCase, _SizeGateFixtureMixin):
         # ruled one change, and what is missing is the human.
         pinned = self._pinned(self.scenario)
 
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(
-            pinned[fixing.PARK_REASON], PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[fixtures.KEY_PARK_REASON], PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.assertEqual(self.scenario.github.label_history, [])
 
 
-class _ParkedFixRound(_SizeGateFixtureMixin):
+class _ParkedFixRound(support._SizeGateFixtureMixin):
     """One fix round already parked for an operator's authorization.
 
     Nothing on these stages goes back for a parked candidate except the debt
@@ -129,11 +115,14 @@ class _ParkedFixRound(_SizeGateFixtureMixin):
 
     def setUp(self) -> None:
         self.scenario = self._seed_fix_round(**{
-            **_bare_exemption(),
-            _KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
-            _KEY_APPROVED_LEASE: fixing.PR_HEAD_SHA,
+            **fixtures._bare_exemption(),
+            support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
+            # The head that approval was pinned to, which is what makes the debt one
+            # the reconciliation ahead of every handler goes back for -- the only
+            # road a parked issue on these stages has back to the gate.
+            support.KEY_APPROVED_LEASE: fixtures.DEFAULT_PR_HEAD_SHA,
         })
-        self.mocks = self._measured(added_lines=PAST_THE_CEILING)
+        self.mocks = self._measured(added_lines=support.PAST_THE_CEILING)
 
     def _said_last(self) -> str:
         """What this issue's thread was told most recently."""
@@ -143,14 +132,14 @@ class _ParkedFixRound(_SizeGateFixtureMixin):
     def _authorize(self) -> None:
         """One trusted whole-comment authorization past the park's notice."""
         self._said(
-            _authorize_command(MEASURED_CANDIDATE_SHA),
+            fixtures._authorize_command(fixtures.MEASURED_CANDIDATE_SHA),
             comment_id=_AUTHORIZING_COMMENT,
         )
 
     def _said(self, body: str, comment_id: int = _PROSE_COMMENT) -> None:
         """One trusted human reply past the park's own notice."""
-        self.scenario.issue.comments.append(fixing.FakeComment(
-            id=comment_id, body=body, user=fixing.FakeUser(fixing.ALICE),
+        self.scenario.issue.comments.append(fakes.FakeComment(
+            id=comment_id, body=body, user=fakes.FakeUser(fixing.ALICE),
         ))
 
     def _measured(self, **run_options):
@@ -159,7 +148,7 @@ class _ParkedFixRound(_SizeGateFixtureMixin):
 
     def _polled(self, **run_options):
         """That poll, reported with whether the stage handler was reached."""
-        with patch.object(config, support.MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             return self._poll(self.scenario, **run_options)
 
 
@@ -172,11 +161,11 @@ class ParkedAcrossPollsTest(_ParkedFixRound, unittest.TestCase):
         # back over one before any stage sees the issue, and the park would be
         # gone by the time anything could answer it. So the count the park
         # took is deliberately not durable, and this is where that bites.
-        self._measured(added_lines=PAST_THE_CEILING)
+        self._measured(added_lines=support.PAST_THE_CEILING)
 
         self.assertEqual(self.scenario.github.label_history, [])
         self.assertEqual(
-            self._pinned(self.scenario)[fixing.PARK_REASON],
+            self._pinned(self.scenario)[fixtures.KEY_PARK_REASON],
             PARK_UNAUTHORIZED_EXEMPTION,
         )
 
@@ -186,14 +175,14 @@ class ParkedAcrossPollsTest(_ParkedFixRound, unittest.TestCase):
         # stands. What it earns is the record and the push in one poll.
         self._authorize()
 
-        mocks = self._measured(added_lines=PAST_THE_CEILING)
+        mocks = self._measured(added_lines=support.PAST_THE_CEILING)
 
         self._assert_pushed_once(mocks)
         pinned = self._pinned(self.scenario)
         self.assertEqual(
-            pinned[_KEY_OVERRIDE_CANDIDATE_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[_KEY_OVERRIDE_CANDIDATE_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
-        self.assertFalse(pinned[fixing.AWAITING_HUMAN])
+        self.assertFalse(pinned[fixtures.KEY_AWAITING_HUMAN])
 
 
 class ParkedProseTest(_ParkedFixRound, unittest.TestCase):
@@ -210,7 +199,7 @@ class ParkedProseTest(_ParkedFixRound, unittest.TestCase):
         # nothing reads.
         said = self._said_last()
 
-        self.assertIn(_authorize_command(MEASURED_CANDIDATE_SHA), said)
+        self.assertIn(fixtures._authorize_command(fixtures.MEASURED_CANDIDATE_SHA), said)
         self.assertNotIn(_RESUMED_AGAINST_IT, said)
         self.assertIn(_REACHES_NO_AGENT, said)
 
@@ -222,12 +211,12 @@ class ParkedProseTest(_ParkedFixRound, unittest.TestCase):
         # last word, which is what keeps the prose from poisoning the park.
         self._said("please reduce this change instead")
 
-        handled, _ = self._polled(added_lines=PAST_THE_CEILING)
+        handled, _ = self._polled(added_lines=support.PAST_THE_CEILING)
 
         self.assertFalse(handled)
         self.assertEqual(
-            self._pinned(self.scenario)[fixing.PARK_REASON],
+            self._pinned(self.scenario)[fixtures.KEY_PARK_REASON],
             PARK_UNAUTHORIZED_EXEMPTION,
         )
         self._authorize()
-        self._assert_pushed_once(self._measured(added_lines=PAST_THE_CEILING))
+        self._assert_pushed_once(self._measured(added_lines=support.PAST_THE_CEILING))

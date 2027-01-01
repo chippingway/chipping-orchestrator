@@ -18,49 +18,23 @@ the round before it published.
 from __future__ import annotations
 
 import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
+from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
-from tests.workflow import published_reports as _published_reports
+from tests.support import fakes
+from tests.workflow import fixtures, published_reports as _published_reports
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
     report_crash_support as crash,
 )
 
-AT_THE_CEILING = support.AT_THE_CEILING
-CEILING = support.CEILING
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-FrozenCommit = support.FrozenCommit
-LABEL_DECOMPOSING = support.LABEL_DECOMPOSING
-LEASE = support.LEASE
-MAX_ADDED_LINES = support.MAX_ADDED_LINES
-MEASURED_BASE_SHA = support.MEASURED_BASE_SHA
-PAST_THE_CEILING = support.PAST_THE_CEILING
-REVISION = support.REVISION
-UNDER_THE_CEILING = support.UNDER_THE_CEILING
-
-FakeComment = fixing.FakeComment
-FakeLabel = fixing.FakeLabel
-FakeUser = fixing.FakeUser
-FIXING = fixing.FIXING
-ISSUE = fixing.ISSUE
-PR_HEAD_SHA = fixing.PR_HEAD_SHA
-LAST_ACTION_COMMENT_ID = fixing.LAST_ACTION_COMMENT_ID
-PR_LAST_COMMENT_ID = fixing.PR_LAST_COMMENT_ID
-PR_NUMBER = fixing.PR_NUMBER
-PUSH_BRANCH = fixing.PUSH_BRANCH
-REVIEW_ROUND = fixing.REVIEW_ROUND
-VALIDATING = fixing.VALIDATING
-config = fixing.config
-patch = fixing.patch
-
-# The commit each successive round leaves the checkout on.
-FIX_COMMITS = support.GROWN_CANDIDATES
-
 # What the pull request comes to at each round of the longest chain here: two
 # fixes it may still carry -- the second landing exactly on the configured
 # value -- and one that takes it past.
-GROWN_PAST_THE_CEILING = (UNDER_THE_CEILING, AT_THE_CEILING, PAST_THE_CEILING)
+GROWN_PAST_THE_CEILING = (support.UNDER_THE_CEILING, support.AT_THE_CEILING, support.PAST_THE_CEILING)
 
 
 class _GrownPullRequestMixin(support._SizeGateFixtureMixin):
@@ -93,16 +67,16 @@ class _GrownPullRequestMixin(support._SizeGateFixtureMixin):
         replaces. A push that lands moves the pull request onto the commit it
         published, which is where the round after this one begins.
         """
-        pull_request = scenario.github.get_pr(PR_NUMBER)
-        candidate = FIX_COMMITS[index]
-        with patch.object(config, MAX_ADDED_LINES, CEILING):
+        pull_request = scenario.github.get_pr(fixing.PR_NUMBER)
+        candidate = support.GROWN_CANDIDATES[index]
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             mocks = self._run_fix_round(
                 scenario,
                 head_shas=(pull_request.head.sha, candidate),
-                candidate_commit=FrozenCommit(sha=candidate),
+                candidate_commit=support.FrozenCommit(sha=candidate),
                 added_lines=total,
             )
-        if mocks[PUSH_BRANCH].called:
+        if mocks[fixing.PUSH_BRANCH].called:
             pull_request.head.sha = candidate
         return mocks
 
@@ -117,17 +91,16 @@ class _GrownPullRequestMixin(support._SizeGateFixtureMixin):
         it spawns and which says the round the last one handed back was read.
         """
         _published_reports.reviews_the_report(scenario.github, scenario.issue)
-        scenario.issue.labels = [FakeLabel(FIXING)]
+        scenario.issue.labels = [fakes.FakeLabel(fixtures.LABEL_FIXING)]
         # Minted through the client rather than hand-numbered: the rounds
         # before this one posted the reports they published, which came out of
         # the same ascending space, so a fixed id would repeat one a reader
         # here hides.
-        asked = FakeComment(
+        asked = fakes.FakeComment(
             id=scenario.github.next_reply_id(scenario.issue),
             body=fixing.FIX_FEEDBACK,
-            user=FakeUser(fixing.ALICE),
-            created_at=fixing.datetime.now(fixing.timezone.utc)
-            - fixing.timedelta(hours=1),
+            user=fakes.FakeUser(fixing.ALICE),
+            created_at=datetime.now(UTC) - timedelta(hours=1),
         )
         scenario.issue.comments.append(asked)
         return asked
@@ -135,14 +108,14 @@ class _GrownPullRequestMixin(support._SizeGateFixtureMixin):
     def _measured_pairs(self, rounds):
         """The base and candidate every round was counted over, in order."""
         return [
-            tuple(mocks[COUNT_ADDED_LINES].call_args.args[1:])
+            tuple(mocks[support.COUNT_ADDED_LINES].call_args.args[1:])
             for mocks in rounds
         ]
 
     def _handed_on(self, landed):
         """The labels a chain of landed rounds and one held round writes."""
-        history = [(ISSUE, VALIDATING) for _fix in landed]
-        history.append((ISSUE, LABEL_DECOMPOSING))
+        history = [(fixing.ISSUE, fixtures.LABEL_VALIDATING) for _fix in landed]
+        history.append((fixing.ISSUE, fixtures.LABEL_DECOMPOSING))
         return history
 
 
@@ -156,16 +129,16 @@ class GrowingPullRequestTest(unittest.TestCase, _GrownPullRequestMixin):
         # second chain ends on one exactly at the ceiling -- and the issue
         # goes to the adjudication instead of back to the reviewer.
         for landed in (
-            (UNDER_THE_CEILING,),
-            (UNDER_THE_CEILING, AT_THE_CEILING),
+            (support.UNDER_THE_CEILING,),
+            (support.UNDER_THE_CEILING, support.AT_THE_CEILING),
         ):
             with self.subTest(landed=len(landed)):
-                scenario, rounds = self._grown((*landed, PAST_THE_CEILING))
+                scenario, rounds = self._grown((*landed, support.PAST_THE_CEILING))
 
                 self._assert_unpushed(rounds[-1])
                 self.assertEqual(
-                    scenario.github.get_pr(PR_NUMBER).head.sha,
-                    FIX_COMMITS[len(landed) - 1],
+                    scenario.github.get_pr(fixing.PR_NUMBER).head.sha,
+                    support.GROWN_CANDIDATES[len(landed) - 1],
                 )
                 self.assertEqual(
                     scenario.github.label_history, self._handed_on(landed),
@@ -178,16 +151,16 @@ class GrowingPullRequestTest(unittest.TestCase, _GrownPullRequestMixin):
         # request unmeasured -- which is the way past the ceiling a cumulative
         # count exists to close. Each round publishes its own commit, leased
         # to the head the round before it left the pull request on.
-        _scenario, rounds = self._grown((UNDER_THE_CEILING, AT_THE_CEILING))
+        _scenario, rounds = self._grown((support.UNDER_THE_CEILING, support.AT_THE_CEILING))
 
         for index, mocks in enumerate(rounds):
             with self.subTest(round=index):
-                mocks[COUNT_ADDED_LINES].assert_called_once()
+                mocks[support.COUNT_ADDED_LINES].assert_called_once()
                 pushed = self._assert_pushed_once(mocks)
-                self.assertEqual(pushed.kwargs[REVISION], FIX_COMMITS[index])
+                self.assertEqual(pushed.kwargs[support.REVISION], support.GROWN_CANDIDATES[index])
                 self.assertEqual(
-                    pushed.kwargs[LEASE],
-                    FIX_COMMITS[index - 1] if index else PR_HEAD_SHA,
+                    pushed.kwargs[support.LEASE],
+                    support.GROWN_CANDIDATES[index - 1] if index else fixtures.DEFAULT_PR_HEAD_SHA,
                 )
 
 
@@ -206,8 +179,8 @@ class HeldAfterSeveralFixesTest(unittest.TestCase, _GrownPullRequestMixin):
         # reading would be one fix's own diff and the ceiling would never be
         # reached however far the change grew.
         self.assertEqual(self._measured_pairs(self.rounds), [
-            (MEASURED_BASE_SHA, commit)
-            for commit in FIX_COMMITS[:len(self.rounds)]
+            (fixtures.MEASURED_BASE_SHA, commit)
+            for commit in support.GROWN_CANDIDATES[:len(self.rounds)]
         ])
 
     def test_the_hold_records_the_whole_change(self) -> None:
@@ -217,11 +190,11 @@ class HeldAfterSeveralFixesTest(unittest.TestCase, _GrownPullRequestMixin):
         # none of them re-derivable once the label has left this stage.
         pinned = self._pinned(self.scenario)
 
-        self.assertEqual(pinned[support.KEY_ADDITIONS], PAST_THE_CEILING)
-        self.assertEqual(pinned[support.KEY_BASE_SHA], MEASURED_BASE_SHA)
-        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], FIX_COMMITS[2])
-        self.assertEqual(pinned[support.KEY_PUBLISHED_SHA], FIX_COMMITS[1])
-        self.assertEqual(pinned[support.KEY_SOURCE_STAGE], FIXING)
+        self.assertEqual(pinned[support.KEY_ADDITIONS], support.PAST_THE_CEILING)
+        self.assertEqual(pinned[support.KEY_BASE_SHA], fixtures.MEASURED_BASE_SHA)
+        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], support.GROWN_CANDIDATES[2])
+        self.assertEqual(pinned[support.KEY_PUBLISHED_SHA], support.GROWN_CANDIDATES[1])
+        self.assertEqual(pinned[support.KEY_SOURCE_STAGE], fixtures.LABEL_FIXING)
 
     def test_the_receipt_names_what_was_published(self) -> None:
         # A hold publishes nothing, so the last push this branch made is still
@@ -231,7 +204,7 @@ class HeldAfterSeveralFixesTest(unittest.TestCase, _GrownPullRequestMixin):
         # there.
         self.assertEqual(
             self._pinned(self.scenario)[support.KEY_RECEIPT_SHA],
-            FIX_COMMITS[1],
+            support.GROWN_CANDIDATES[1],
         )
 
     def test_the_hold_freezes_what_its_round_owes(self) -> None:
@@ -251,16 +224,16 @@ class HeldAfterSeveralFixesTest(unittest.TestCase, _GrownPullRequestMixin):
         pinned = self._pinned(self.scenario)
         landed = len(self.rounds) - 2
 
-        self.assertEqual(pinned[REVIEW_ROUND], landed)
-        self.assertLess(pinned[PR_LAST_COMMENT_ID], self.answered.id)
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], landed)
+        self.assertLess(pinned[fixing.PR_LAST_COMMENT_ID], self.answered.id)
         self.assertEqual(
             crash.frozen_record(PinnedState(state_data=pinned)).watermarks,
             (
-                (LAST_ACTION_COMMENT_ID, self.answered.id),
-                (PR_LAST_COMMENT_ID, self.answered.id),
+                (fixtures.LAST_ACTION_COMMENT_ID, self.answered.id),
+                (fixing.PR_LAST_COMMENT_ID, self.answered.id),
             ),
         )
         self.assertIn(
-            (REVIEW_ROUND, landed + 1),
+            (fixing.REVIEW_ROUND, landed + 1),
             crash.frozen_record(PinnedState(state_data=pinned)).spends,
         )

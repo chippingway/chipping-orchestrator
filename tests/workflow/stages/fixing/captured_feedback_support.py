@@ -22,10 +22,10 @@ from tests.workflow import (
     captured_fixes as _held,
     drift_reports as _drift_world,
     fix_reports as world,
+    fixtures,
     human_fix_reports as human,
     published_reports as _published_reports,
 )
-from tests.workflow.fixtures import LABEL_IN_REVIEW, LABEL_VALIDATING, _agent, accounted
 
 # The round the approved pull request arrives carrying, which this route resets.
 SPENT_ROUNDS = 2
@@ -33,7 +33,6 @@ SPENT_ROUNDS = 2
 PENDING_FIX_AT = "pending_fix_at"
 PENDING_FIX_IDS = "pending_fix_issue_ids"
 PR_LAST = "pr_last_comment_id"
-BOUNDARY = "last_action_comment_id"
 BASELINE = "user_content_hash"
 
 # What a human asks the round for, by whether its answer is a commit.
@@ -46,7 +45,7 @@ LATER_REPLY = "and please keep the old flag working too"
 # Where a round the recovery or the next dispatch finished leaves the issue:
 # its capture handed off, one report on the pull request, the round reset,
 # and the label back on `workflow:validating` (`FeedbackTicks.standing`).
-HANDED_BACK = (_held.HANDED_OFF, 1, 0, LABEL_VALIDATING)
+HANDED_BACK = (_held.HANDED_OFF, 1, 0, fixtures.LABEL_VALIDATING)
 
 # The revision the round's report settles at: the one past the report the
 # pull request was opened with, and no other.
@@ -121,7 +120,7 @@ class _FeedbackWorld(human._HumanFixReportMixin, _held.CapturedFixTicks):
 
     def opened(self, issue_number: int, pr_number: int, *, committed: bool = True, **extra) -> int:
         """An approved pull request a human comments on, routed to `workflow:fixing`; the comment's id."""
-        self.seeded(issue_number, pr_number, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS, **extra)
+        self.seeded(issue_number, pr_number, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS, **extra)
         self.routed(ASKED[committed])
         self.later = None
         return max(comment.id for comment in self.issue.comments)
@@ -130,7 +129,7 @@ class _FeedbackWorld(human._HumanFixReportMixin, _held.CapturedFixTicks):
         """A dispatch of the round, its developer held under `control` and ending as `returned`, a report by default."""
         self.control = control
         if returned is None:
-            returned = _agent(session_id=world.DEV_SESSION, last_message=world.reported())
+            returned = fixtures._agent(session_id=world.DEV_SESSION, last_message=world.reported())
         runs = world._Runs(Held(self, control, returned, during))
         return self.dispatched(MagicMock(side_effect=runs), **run_options)
 
@@ -157,7 +156,7 @@ class _FeedbackWorld(human._HumanFixReportMixin, _held.CapturedFixTicks):
 
     def routes_it_afresh(self) -> tuple:
         """The issue back on its approved pull request and rescanned by `in_review`; where it went, and the batch."""
-        self.github.apply_foreign_label(self.issue, LABEL_IN_REVIEW)
+        self.github.apply_foreign_label(self.issue, fixtures.LABEL_IN_REVIEW)
         _published_reports.approves_the_report(self.github, self.issue)
         self.rescanned()
         return self.github.label_history[-1], self.pinned()[PENDING_FIX_IDS]
@@ -207,10 +206,10 @@ class FeedbackTicks(_FeedbackWorld):
             (None, None, False),
         )
         self.assertEqual(
-            self.fields(PR_LAST, BOUNDARY),
-            (frozen[PR_LAST], frozen[BOUNDARY]),
+            self.fields(PR_LAST, fixtures.KEY_LAST_ACTION_COMMENT_ID),
+            (frozen[PR_LAST], frozen[fixtures.KEY_LAST_ACTION_COMMENT_ID]),
         )
-        self.assertEqual(accounted(self.pinned()), accounted(held))
+        self.assertEqual(fixtures.accounted(self.pinned()), fixtures.accounted(held))
         self._published(handoff.requirements_revision, committed=committed)
 
     def finished_once(self, *, handed: bool) -> None:
@@ -226,7 +225,7 @@ class FeedbackTicks(_FeedbackWorld):
         self.assertEqual(self.records()["current"].report_revision, ROUND_REVISION)
         self.assertEqual(self.fields(PENDING_FIX_AT), (None,))
         self.assertEqual(self.pull_request.head.sha, world.FIXED_HEAD)
-        self.assertEqual(accounted(self.pinned()), (1, 1))
+        self.assertEqual(fixtures.accounted(self.pinned()), (1, 1))
 
     def _published(self, requirements: str, *, committed: bool) -> None:
         """The round's one report, on the head the pull request carries, stamped with what its run was handed.

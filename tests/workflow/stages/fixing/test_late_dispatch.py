@@ -16,7 +16,7 @@ import importlib
 import unittest
 from unittest.mock import Mock, patch
 
-from orchestrator.git.measurement.models import FrozenCommit
+from orchestrator import config
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.workflow import state as _workflow_state
 from orchestrator.workflow.engine import (
@@ -25,36 +25,13 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.late_split import phases as _late_phases
 from tests.support.fakes import FakeGitHubClient, FakePRRef, make_issue
-from tests.workflow.fixtures import (
-    _TEST_SPEC,
-    LABEL_DECOMPOSING,
-    MEASURED_CANDIDATE_SHA,
-    SHA_LENGTH,
-    _agent,
-    _issue_branch,
-    _open_pr_for,
-    _PatchedWorkflowMixin,
-)
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
 )
 
-ISSUE = fixing.ISSUE
-PR_NUMBER = fixing.PR_NUMBER
-CEILING = support.CEILING
-PAST_THE_CEILING = support.PAST_THE_CEILING
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-KEY_APPROVED_SHA = support.KEY_APPROVED_SHA
-KEY_CANDIDATE_SHA = support.KEY_CANDIDATE_SHA
-KEY_MISS_COUNT = support.KEY_MISS_COUNT
-KEY_SOURCE_STAGE = support.KEY_SOURCE_STAGE
 RUN_AGENT = "run_agent"
-PARK_MEASUREMENT_FAILED = support.PARK_MEASUREMENT_FAILED
-PARK_REASON = fixing.PARK_REASON
-PUSH_BRANCH = fixing.PUSH_BRANCH
-KEY_RECEIPT_SHA = support.KEY_RECEIPT_SHA
-KEY_RECEIPT_PR = support.KEY_RECEIPT_PR
 # The two keywords a gated push names its commit and pins its ref by.
 REVISION = "revision"
 LEASE = "force_with_lease"
@@ -62,8 +39,7 @@ LEASE = "force_with_lease"
 WORKTREE_PATH = "_worktree_path"
 # A commit the record does not name, for a checkout something moved while no
 # run of this tick was out.
-MOVED_CANDIDATE = "ef" * (SHA_LENGTH // 2)
-AWAITING_HUMAN = fixing.AWAITING_HUMAN
+MOVED_CANDIDATE = "ef" * (fixtures.SHA_LENGTH // 2)
 
 # The anchor an auto rebase pins before git runs, which its own recovery is
 # the only road that ends.
@@ -73,7 +49,7 @@ KEY_ANCHOR = "pending_auto_base_rebase_push_sha"
 ANCHORED_STAGE = _workflow_state.WorkflowLabel.VALIDATING
 
 # What a reading nobody could take left behind, for the tick that takes it.
-_MEASUREMENT_PARK = ((AWAITING_HUMAN, True), (PARK_REASON, PARK_MEASUREMENT_FAILED))
+_MEASUREMENT_PARK = ((fixtures.KEY_AWAITING_HUMAN, True), (fixtures.KEY_PARK_REASON, support.PARK_MEASUREMENT_FAILED))
 
 # The step that park's own notice named, which every measurement park this
 # road takes records with the flags: it is what tells the poll after it
@@ -108,37 +84,37 @@ SPLIT_CHILDREN = (1585, 1586)
 KEY_PR_NUMBER = "pr_number"
 
 
-class _FrozenPairMixin(_PatchedWorkflowMixin):
+class _FrozenPairMixin(fixtures._PatchedWorkflowMixin):
     """One issue whose record names a pair, and one tick routed over it."""
 
     def _frozen(
         self,
         *,
-        label: str = fixing.FIXING,
-        stage: str = fixing.FIXING,
+        label: str = fixtures.LABEL_FIXING,
+        stage: str = fixtures.LABEL_FIXING,
         parked: bool = False,
         **recorded,
     ):
         """An issue whose record names a pair and carries no count."""
         github = FakeGitHubClient()
-        issue = make_issue(ISSUE, label=label)
+        issue = make_issue(fixing.ISSUE, label=label)
         github.add_issue(issue)
         if parked:
             recorded.setdefault("measurement_failure", _ANNOUNCED_STEP)
         github.seed_state(
-            ISSUE,
-            branch=_issue_branch(ISSUE),
-            pr_number=PR_NUMBER,
+            fixing.ISSUE,
+            branch=fixtures._issue_branch(fixing.ISSUE),
+            pr_number=fixing.PR_NUMBER,
             **(dict(_MEASUREMENT_PARK) if parked else {}),
             **support.recorded_generation(stage=stage, **recorded),
         )
         # Standing exactly where the record says it froze it: a head that
         # moved is its own refusal, tested beside this one.
-        _open_pr_for(
+        fixtures._open_pr_for(
             github,
-            issue_number=ISSUE,
-            pr_number=PR_NUMBER,
-            head=FakePRRef(sha=fixing.PR_HEAD_SHA),
+            issue_number=fixing.ISSUE,
+            pr_number=fixing.PR_NUMBER,
+            head=FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
         )
         return github, issue
 
@@ -148,7 +124,7 @@ class _FrozenPairMixin(_PatchedWorkflowMixin):
         owner_name, named = _stage_targets._STAGE_HANDLER_TARGETS[
             handled or _workflow_state.WorkflowLabel.FIXING
         ]
-        run_options.setdefault("run_agent", _agent())
+        run_options.setdefault("run_agent", fixtures._agent())
         with patch.object(
             importlib.import_module(owner_name), named, dispatched,
         ), patch.object(
@@ -156,7 +132,7 @@ class _FrozenPairMixin(_PatchedWorkflowMixin):
         ):
             mocks = self._run(
                 lambda: _issue_processing._route_issue_to_handler(
-                    github, _TEST_SPEC, issue,
+                    github, fixtures._TEST_SPEC, issue,
                     github.workflow_label(issue),
                 ),
                 **run_options,
@@ -170,13 +146,13 @@ class _FrozenPairMixin(_PatchedWorkflowMixin):
         world, and whether that world is the one the crashed tick would have
         left is only answerable by letting the handler read it.
         """
-        run_options.setdefault("run_agent", _agent())
+        run_options.setdefault("run_agent", fixtures._agent())
         with patch.object(
             _worktree_paths, WORKTREE_PATH, return_value=fixing.TEMP_ROOT,
         ):
             return self._run(
                 lambda: _issue_processing._route_issue_to_handler(
-                    github, _TEST_SPEC, issue,
+                    github, fixtures._TEST_SPEC, issue,
                     github.workflow_label(issue),
                 ),
                 **run_options,
@@ -198,15 +174,15 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
                 github = self._frozen(label=label, stage=label)[0]
 
                 dispatched, mocks = self._route(
-                    github, github.get_issue(ISSUE), handled=label,
+                    github, github.get_issue(fixing.ISSUE), handled=label,
                 )
 
-                mocks[COUNT_ADDED_LINES].assert_called_once()
-                pushed = mocks[PUSH_BRANCH].call_args
+                mocks[support.COUNT_ADDED_LINES].assert_called_once()
+                pushed = mocks[fixing.PUSH_BRANCH].call_args
                 self.assertEqual(
-                    pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA,
+                    pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA,
                 )
-                self.assertEqual(pushed.kwargs[LEASE], fixing.PR_HEAD_SHA)
+                self.assertEqual(pushed.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
                 dispatched.assert_called_once()
 
     def test_a_published_pair_leaves_no_debt(self) -> None:
@@ -216,15 +192,15 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
         # issue's life over work the pull request already has.
         github = self._frozen()[0]
 
-        self._route(github, github.get_issue(ISSUE))
+        self._route(github, github.get_issue(fixing.ISSUE))
 
-        pinned = github.pinned_data(ISSUE)
-        self.assertNotIn(KEY_CANDIDATE_SHA, pinned)
-        self.assertIsNone(pinned[KEY_APPROVED_SHA])
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertNotIn(support.KEY_CANDIDATE_SHA, pinned)
+        self.assertIsNone(pinned[support.KEY_APPROVED_SHA])
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
         # And the publication the push went onto, so the recovery behind this
         # one proves an identity rather than searching a branch for one.
-        self.assertEqual(pinned[KEY_RECEIPT_PR], PR_NUMBER)
+        self.assertEqual(pinned[support.KEY_RECEIPT_PR], fixing.PR_NUMBER)
 
     def test_a_retried_pair_retires_its_park(self) -> None:
         # The park the failed reading left is durable, and no run of this tick
@@ -236,12 +212,12 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
 
         dispatched, mocks = self._route(github, issue)
 
-        mocks[COUNT_ADDED_LINES].assert_called_once()
+        mocks[support.COUNT_ADDED_LINES].assert_called_once()
         dispatched.assert_called_once()
-        pinned = github.pinned_data(ISSUE)
-        self.assertFalse(pinned.get(AWAITING_HUMAN))
-        self.assertIsNone(pinned.get(PARK_REASON))
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertFalse(pinned.get(fixtures.KEY_AWAITING_HUMAN))
+        self.assertIsNone(pinned.get(fixtures.KEY_PARK_REASON))
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_a_lost_reading_holds_the_tick(self) -> None:
         # The base object is not here and a fetch did not bring it back: the
@@ -257,13 +233,13 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
         )
 
         dispatched.assert_not_called()
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         mocks[RUN_AGENT].assert_not_called()
         self.assertEqual(github.posted_comments, [])
         pinned = github.pinned_data(issue.number)
-        self.assertEqual(pinned[KEY_MISS_COUNT], 1)
-        self.assertEqual(pinned[KEY_CANDIDATE_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertFalse(pinned.get(AWAITING_HUMAN))
+        self.assertEqual(pinned[support.KEY_MISS_COUNT], 1)
+        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertFalse(pinned.get(fixtures.KEY_AWAITING_HUMAN))
 
     def test_a_base_the_remote_finally_names_is_kept(self) -> None:
         # A park standing over the pair suppresses the second MENTION, never
@@ -275,17 +251,17 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
         # generation.
         github, issue = self._frozen(parked=True, base_sha="")
 
-        self._route(github, issue, frozen_base=FrozenCommit(
-            sha=support.MEASURED_BASE_SHA,
+        self._route(github, issue, frozen_base=support.FrozenCommit(
+            sha=fixtures.MEASURED_BASE_SHA,
             failure=support.MeasurementFailure.BASE_ABSENT,
         ))
 
         pinned = github.pinned_data(issue.number)
         self.assertEqual(
-            pinned[support.KEY_BASE_SHA], support.MEASURED_BASE_SHA,
+            pinned[support.KEY_BASE_SHA], fixtures.MEASURED_BASE_SHA,
         )
         self.assertEqual(github.posted_comments, [])
-        self.assertTrue(pinned[AWAITING_HUMAN])
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
 
     def test_an_oversized_pair_stops_the_stage(self) -> None:
         # The reading the crash interrupted is the one that says this pull
@@ -293,13 +269,13 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
         # would have grown it.
         github, issue = self._frozen()
 
-        with patch.object(fixing.config, support.MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             dispatched, _mocks = self._route(
-                github, issue, added_lines=PAST_THE_CEILING,
+                github, issue, added_lines=support.PAST_THE_CEILING,
             )
 
         dispatched.assert_not_called()
-        self.assertEqual(github.label_history, [(ISSUE, LABEL_DECOMPOSING)])
+        self.assertEqual(github.label_history, [(fixing.ISSUE, fixtures.LABEL_DECOMPOSING)])
 
     def test_a_moved_candidate_is_refused(self) -> None:
         # No developer ran on this tick, so there is no run whose output a
@@ -311,15 +287,15 @@ class FrozenPairReconciliationTest(unittest.TestCase, _FrozenPairMixin):
 
         dispatched, mocks = self._route(
             github, issue,
-            candidate_commit=FrozenCommit(sha=MOVED_CANDIDATE),
+            candidate_commit=support.FrozenCommit(sha=MOVED_CANDIDATE),
         )
 
         dispatched.assert_not_called()
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         self.assertEqual(github.label_history, [])
-        pinned = github.pinned_data(ISSUE)
-        self.assertEqual(pinned[KEY_CANDIDATE_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED)
 
 
 class AnchoredPairTest(unittest.TestCase, _FrozenPairMixin):
@@ -340,10 +316,10 @@ class AnchoredPairTest(unittest.TestCase, _FrozenPairMixin):
             anchored, anchored_issue, handled=ANCHORED_STAGE,
         )
 
-        patched[PUSH_BRANCH].assert_called_once()
+        patched[fixing.PUSH_BRANCH].assert_called_once()
         stage_handler.assert_not_called()
         self.assertEqual(
-            anchored.pinned_data(ISSUE)[KEY_ANCHOR], fixing.PR_HEAD_SHA,
+            anchored.pinned_data(fixing.ISSUE)[KEY_ANCHOR], fixtures.DEFAULT_PR_HEAD_SHA,
         )
 
     def test_an_oversized_generation_holds_decomposer(self) -> None:
@@ -353,7 +329,7 @@ class AnchoredPairTest(unittest.TestCase, _FrozenPairMixin):
         # stops before a decomposer is spawned over an unpublished replay.
         decomposing = _workflow_state.WorkflowLabel.DECOMPOSING
         oversized, oversized_issue = self._frozen(
-            label=decomposing, additions=PAST_THE_CEILING,
+            label=decomposing, additions=support.PAST_THE_CEILING,
         )
         self._pins_the_anchor(oversized, oversized_issue)
 
@@ -367,7 +343,7 @@ class AnchoredPairTest(unittest.TestCase, _FrozenPairMixin):
     def _pins_the_anchor(self, github, issue) -> None:
         """Leave the anchor the rebase pinned before git ran."""
         state = github.read_pinned_state(issue)
-        state.set(KEY_ANCHOR, fixing.PR_HEAD_SHA)
+        state.set(KEY_ANCHOR, fixtures.DEFAULT_PR_HEAD_SHA)
         github.write_pinned_state(issue, state)
 
 
@@ -414,29 +390,29 @@ class StrandedRecordTest(unittest.TestCase, _FrozenPairMixin):
                 github = self._frozen(label=label)[0]
 
                 dispatched, mocks = self._route(
-                    github, github.get_issue(ISSUE), handled=label,
+                    github, github.get_issue(fixing.ISSUE), handled=label,
                 )
 
-                mocks[COUNT_ADDED_LINES].assert_not_called()
+                mocks[support.COUNT_ADDED_LINES].assert_not_called()
                 dispatched.assert_not_called()
-                mocks[PUSH_BRANCH].assert_not_called()
+                mocks[fixing.PUSH_BRANCH].assert_not_called()
                 self.assertEqual(github.label_history, [])
-                pinned = github.pinned_data(ISSUE)
-                self.assertTrue(pinned[AWAITING_HUMAN])
-                self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
+                pinned = github.pinned_data(fixing.ISSUE)
+                self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+                self.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED)
                 # The pair is kept whole: the stage it was entered on is what
                 # a human puts the label back to, and the commit is still the
                 # one to measure.
                 self.assertEqual(
-                    pinned[KEY_CANDIDATE_SHA], MEASURED_CANDIDATE_SHA,
+                    pinned[support.KEY_CANDIDATE_SHA], fixtures.MEASURED_CANDIDATE_SHA,
                 )
-                self.assertEqual(pinned[KEY_SOURCE_STAGE], fixing.FIXING)
+                self.assertEqual(pinned[support.KEY_SOURCE_STAGE], fixtures.LABEL_FIXING)
 
     def test_a_stranded_record_asks_a_human_once(self) -> None:
         # The refusal is unrepairable from here, so every later poll reads the
         # same record and would file the same report. The park it already left
         # is what tells the second tick to hold quietly.
-        github, issue = self._frozen(label=fixing.VALIDATING, parked=True)
+        github, issue = self._frozen(label=fixtures.LABEL_VALIDATING, parked=True)
 
         dispatched, _mocks = self._route(
             github, issue, handled=_workflow_state.WorkflowLabel.VALIDATING,
@@ -467,14 +443,14 @@ class SettledSplitRecordTest(unittest.TestCase, _FrozenPairMixin):
                 github = self._settled(phase=phase)
 
                 dispatched, mocks = self._route(
-                    github, github.get_issue(ISSUE),
+                    github, github.get_issue(fixing.ISSUE),
                     handled=_workflow_state.WorkflowLabel.UMBRELLA,
                 )
 
                 dispatched.assert_called_once()
-                mocks[COUNT_ADDED_LINES].assert_not_called()
+                mocks[support.COUNT_ADDED_LINES].assert_not_called()
                 self.assertEqual(github.posted_comments, [])
-                self.assertIsNone(github.pinned_data(ISSUE).get(PARK_REASON))
+                self.assertIsNone(github.pinned_data(fixing.ISSUE).get(fixtures.KEY_PARK_REASON))
 
     def test_a_park_standing_on_it_is_retired(self) -> None:
         # The park is durable and nothing about a settled split is a human's
@@ -484,14 +460,14 @@ class SettledSplitRecordTest(unittest.TestCase, _FrozenPairMixin):
         github = self._settled(parked=True)
 
         dispatched, _mocks = self._route(
-            github, github.get_issue(ISSUE),
+            github, github.get_issue(fixing.ISSUE),
             handled=_workflow_state.WorkflowLabel.UMBRELLA,
         )
 
         dispatched.assert_called_once()
-        pinned = github.pinned_data(ISSUE)
-        self.assertFalse(pinned[AWAITING_HUMAN])
-        self.assertIsNone(pinned[PARK_REASON])
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertFalse(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertIsNone(pinned[fixtures.KEY_PARK_REASON])
 
     def _settled(self, *, phase=_late_phases.LatePhase.CLEANING_UP, parked=False):
         """The record a split's retirement leaves, on the label it hands to.
@@ -504,8 +480,8 @@ class SettledSplitRecordTest(unittest.TestCase, _FrozenPairMixin):
         github = self._frozen(
             label=_workflow_state.WorkflowLabel.UMBRELLA, parked=parked,
         )[0]
-        github.seed_state(ISSUE, **{
-            **github.pinned_data(ISSUE),
+        github.seed_state(fixing.ISSUE, **{
+            **github.pinned_data(fixing.ISSUE),
             KEY_PR_NUMBER: None,
             **support.recorded_generation(
                 threshold=None,

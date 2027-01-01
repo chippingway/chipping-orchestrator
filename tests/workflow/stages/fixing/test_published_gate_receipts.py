@@ -14,20 +14,15 @@ side of the push.
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
+from orchestrator import config
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
 )
-
-AT_THE_CEILING = support.AT_THE_CEILING
-BASE_OBJECT_PRESENT = support.BASE_OBJECT_PRESENT
-CEILING = support.CEILING
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-FREEZE_BASE_COMMIT = support.FREEZE_BASE_COMMIT
-LABEL_DECOMPOSING = support.LABEL_DECOMPOSING
-MEASURED_BASE_SHA = support.MEASURED_BASE_SHA
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
 
 # A checkout clean where the round proves it and where the gate freezes it,
 # carrying work by the proof past the push. FOUR times clean before that push,
@@ -44,23 +39,8 @@ _DIRTIED_AROUND_THE_PUSH = (
     support._WorktreeStatus(readable=True, paths=()),
     support._WorktreeStatus(readable=True, paths=("stray.py",)),
 )
-PAST_THE_CEILING = support.PAST_THE_CEILING
-UNDER_THE_CEILING = support.UNDER_THE_CEILING
-_SizeGateFixtureMixin = support._SizeGateFixtureMixin
-recorded_generation = support.recorded_generation
 
-FIXING = fixing.FIXING
-ISSUE = fixing.ISSUE
-PR_HEAD_SHA = fixing.PR_HEAD_SHA
-PR_NUMBER = fixing.PR_NUMBER
-PUSH_BRANCH = fixing.PUSH_BRANCH
-SHA_BEFORE = fixing.SHA_BEFORE
-STAGE_FIXING = fixing.STAGE_FIXING
-VALIDATING = fixing.VALIDATING
-config = fixing.config
-patch = fixing.patch
-
-_HELD = (ISSUE, LABEL_DECOMPOSING)
+_HELD = (fixing.ISSUE, fixtures.LABEL_DECOMPOSING)
 # The two keywords a gated push names its commit and pins its ref by.
 REVISION = "revision"
 LEASE = "force_with_lease"
@@ -70,11 +50,9 @@ SET_WORKFLOW_LABEL = "set_workflow_label"
 RELABEL_REJECTED = "label write rejected"
 # A second pull request on the same branch, for the record frozen on the
 # first: the same head can be the tip of both.
-OTHER_PR_NUMBER = PR_NUMBER + 1
+OTHER_PR_NUMBER = fixing.PR_NUMBER + 1
 # A path no checkout is at, for the host the frozen pair was not made on.
-ABSENT_WORKTREE = fixing.Path("/tmp/orchestrator-absent-checkout")
-REVIEW_ROUND = fixing.REVIEW_ROUND
-PENDING_FIX_AT = fixing.PENDING_FIX_AT
+ABSENT_WORKTREE = Path("/tmp/orchestrator-absent-checkout")
 
 class _CrashesOnceTheReceiptIsWritten:
     """A pinned write that dies on the first write past the landed receipt.
@@ -94,12 +72,12 @@ class _CrashesOnceTheReceiptIsWritten:
         if self._paid:
             raise RuntimeError(WRITE_REJECTED)
         self._paid = (
-            state.get(support.KEY_RECEIPT_SHA) == MEASURED_CANDIDATE_SHA
+            state.get(support.KEY_RECEIPT_SHA) == fixtures.MEASURED_CANDIDATE_SHA
         )
         return self._wrapped(issue, state, **options)
 
 
-class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
+class ApprovedRetryTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """The retry after a failed push pins to what the approval was frozen at."""
 
     def test_a_failed_push_keeps_the_head_it_froze(self) -> None:
@@ -110,9 +88,9 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         self._run_fix_round(scenario, push_branch=False)
 
-        pinned = scenario.github.pinned_data(ISSUE)
-        self.assertEqual(pinned[support.KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], PR_HEAD_SHA)
+        pinned = scenario.github.pinned_data(fixing.ISSUE)
+        self.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
     def test_a_landed_push_pays_the_debt_durably(self) -> None:
         # The branch is on the remote and the caller has work left before its
@@ -126,13 +104,13 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         with patch.object(github, WRITE_PINNED_STATE, crashing), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario)
 
-        pinned = github.pinned_data(ISSUE)
+        pinned = github.pinned_data(fixing.ISSUE)
         self.assertIsNone(pinned.get(support.KEY_APPROVED_SHA))
         self.assertIsNone(pinned.get(support.KEY_APPROVED_LEASE))
         # And the commit that landed is named, so the tick that comes back
         # can tell a push it already made from one it still owes.
         self.assertEqual(
-            pinned[support.KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
 
     def test_the_tick_after_the_crash_hands_it_on(self) -> None:
@@ -144,17 +122,17 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         # is the leased no-op: nothing to send, and the only atomic proof that
         # the publication is still the one that was frozen.
         scenario = self._seed_fix_round(**{
-            support.KEY_RECEIPT_SHA: MEASURED_CANDIDATE_SHA,
+            support.KEY_RECEIPT_SHA: fixtures.MEASURED_CANDIDATE_SHA,
             # And the head that push replaced, which is what dates the receipt
             # to the attempt this round is finishing rather than to one of the
             # rounds before it.
-            support.KEY_RECEIPT_LEASE: PR_HEAD_SHA,
+            support.KEY_RECEIPT_LEASE: fixtures.DEFAULT_PR_HEAD_SHA,
             # And the publication it went onto, which neither of those says: a
             # branch pushed from that head onto a pull request since closed
             # and replaced would answer for both.
-            support.KEY_RECEIPT_PR: PR_NUMBER,
+            support.KEY_RECEIPT_PR: fixing.PR_NUMBER,
         })
-        scenario.github.get_pr(PR_NUMBER).head.sha = MEASURED_CANDIDATE_SHA
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = fixtures.MEASURED_CANDIDATE_SHA
 
         with patch.object(config, support.MAX_ADDED_LINES, 0):
             mocks = self._run_fix_round(scenario)
@@ -162,10 +140,10 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         self._assert_unmeasured(mocks)
         self._assert_settled_publication(mocks)
         self.assertNotIn(
-            (ISSUE, LABEL_DECOMPOSING), scenario.github.label_history,
+            (fixing.ISSUE, fixtures.LABEL_DECOMPOSING), scenario.github.label_history,
         )
         # The round finished, so the reviewer gets the head it was told about.
-        self.assertIn((ISSUE, VALIDATING), scenario.github.label_history)
+        self.assertIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
 
     def test_a_debt_with_no_lease_refuses(self) -> None:
         # Half an approval is no approval. The lease is the whole of what
@@ -173,7 +151,7 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         # NOW is exactly the move it exists to catch -- so an approval whose
         # lease never landed is refused rather than pinned to the present.
         scenario = self._seed_fix_round(**{
-            support.KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
+            support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
             support.KEY_APPROVED_BASIS: support.GATE_READING,
         })
 
@@ -187,7 +165,7 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         # not a whole object id is no lease, not a shortened one to pass on to
         # git.
         scenario = self._seed_fix_round(**dict(
-            self._approved(), **{support.KEY_APPROVED_LEASE: PR_HEAD_SHA[:8]},
+            self._approved(), **{support.KEY_APPROVED_LEASE: fixtures.DEFAULT_PR_HEAD_SHA[:8]},
         ))
 
         mocks = self._run_fix_round(scenario)
@@ -203,7 +181,7 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
         # measured, nothing goes out, and the approval is left for a human to
         # reconcile rather than force-overwriting whoever landed in between.
         scenario = self._seed_fix_round(**self._approved())
-        scenario.github.get_pr(PR_NUMBER).head.sha = support.MOVED_HEAD
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = support.MOVED_HEAD
 
         mocks = self._run_fix_round(scenario)
 
@@ -214,8 +192,8 @@ class ApprovedRetryTest(unittest.TestCase, _SizeGateFixtureMixin):
     def _approved(self) -> dict:
         """The pinned pair a failed push leaves: the debt and its lease."""
         return {
-            support.KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
-            support.KEY_APPROVED_LEASE: PR_HEAD_SHA,
+            support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
+            support.KEY_APPROVED_LEASE: fixtures.DEFAULT_PR_HEAD_SHA,
             support.KEY_APPROVED_BASIS: support.GATE_READING,
         }
 
@@ -232,12 +210,12 @@ class _RejectsTheReceiptWrite:
         self._wrapped = wrapped
 
     def __call__(self, issue, state, **options):
-        if state.get(support.KEY_RECEIPT_SHA) == MEASURED_CANDIDATE_SHA:
+        if state.get(support.KEY_RECEIPT_SHA) == fixtures.MEASURED_CANDIDATE_SHA:
             raise RuntimeError(WRITE_REJECTED)
         return self._wrapped(issue, state, **options)
 
 
-class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
+class LostReceiptTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """What the remote says when the record of a push never landed."""
 
     def test_a_rejected_receipt_keeps_the_debt(self) -> None:
@@ -251,8 +229,8 @@ class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
         with patch.object(github, WRITE_PINNED_STATE, rejecting), self.assertRaises(RuntimeError):
             self._run_fix_round(scenario)
 
-        pinned = github.pinned_data(ISSUE)
-        self.assertEqual(pinned[support.KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
+        pinned = github.pinned_data(fixing.ISSUE)
+        self.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
         self.assertNotIn(support.KEY_RECEIPT_SHA, pinned)
 
     def test_the_tick_after_it_reconciles_the_debt(self) -> None:
@@ -271,7 +249,7 @@ class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
         self.assertIsNone(pinned.get(support.KEY_APPROVED_SHA))
         self.assertIsNone(pinned.get(support.KEY_APPROVED_LEASE))
         self.assertEqual(
-            pinned[support.KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
 
     def test_the_reconciled_round_hands_the_fix_on(self) -> None:
@@ -281,7 +259,7 @@ class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         self._run_fix_round(scenario)
 
-        self.assertIn((ISSUE, VALIDATING), scenario.github.label_history)
+        self.assertIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
 
     def test_a_lease_it_cannot_read_is_reconciled_too(self) -> None:
         # The lease requirement is about a push that has to be PINNED, and
@@ -297,19 +275,19 @@ class LostReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
         self._assert_settled_publication(mocks)
         self.assertIsNone(self._pinned(scenario).get(support.KEY_APPROVED_SHA))
 
-    def _landed_but_unrecorded(self, *, lease: str | None = PR_HEAD_SHA):
+    def _landed_but_unrecorded(self, *, lease: str | None = fixtures.DEFAULT_PR_HEAD_SHA):
         """The durable state a rejected receipt write leaves behind."""
         scenario = self._seed_fix_round(**{
-            support.KEY_APPROVED_SHA: MEASURED_CANDIDATE_SHA,
+            support.KEY_APPROVED_SHA: fixtures.MEASURED_CANDIDATE_SHA,
             support.KEY_APPROVED_LEASE: lease,
             support.KEY_APPROVED_BASIS: support.GATE_READING,
         })
         # The dead tick's push landed, so this is where the remote is.
-        scenario.github.get_pr(PR_NUMBER).head.sha = MEASURED_CANDIDATE_SHA
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = fixtures.MEASURED_CANDIDATE_SHA
         return scenario
 
 
-class SettledPublicationRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
+class SettledPublicationRaceTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """The window a publication the remote already carries still has open.
 
     Nothing is left to send, but everything this tick knows about the pull
@@ -329,11 +307,11 @@ class SettledPublicationRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         self._assert_settled_publication(mocks)
         self.assertNotIn(
-            (ISSUE, VALIDATING), scenario.github.label_history,
+            (fixing.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history,
         )
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
         self.assertNotIn(support.KEY_RECEIPT_SHA, pinned)
 
@@ -347,7 +325,7 @@ class SettledPublicationRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
         mocks = self._run_fix_round(
             scenario,
             candidate_commit=(
-                support.FrozenCommit(sha=MEASURED_CANDIDATE_SHA),
+                support.FrozenCommit(sha=fixtures.MEASURED_CANDIDATE_SHA),
                 support.FrozenCommit(sha=support.MOVED_AFTER_PUSH),
             ),
         )
@@ -372,18 +350,18 @@ class SettledPublicationRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
         """The receipt is durable and the issue goes no further."""
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(
-            pinned[fixing.PARK_REASON], support.PARK_CANDIDATE_MOVED,
+            pinned[fixtures.KEY_PARK_REASON], support.PARK_CANDIDATE_MOVED,
         )
-        self.assertNotIn((ISSUE, VALIDATING), scenario.github.label_history)
+        self.assertNotIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
 
     _landed_but_unrecorded = LostReceiptTest._landed_but_unrecorded
 
 
-class MovedPublicationReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
+class MovedPublicationReceiptTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """A receipt is honoured only while the publication it names stands."""
 
     def test_a_remote_that_moved_off_it_stops(self) -> None:
@@ -411,19 +389,19 @@ class MovedPublicationReceiptTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         self.assertEqual(
             self._pinned(scenario)[support.KEY_RECEIPT_SHA],
-            MEASURED_CANDIDATE_SHA,
+            fixtures.MEASURED_CANDIDATE_SHA,
         )
 
     def _moved_off_the_receipt(self):
         """A receipt naming this commit, and a pull request past it."""
         scenario = self._seed_fix_round(
-            **{support.KEY_RECEIPT_SHA: MEASURED_CANDIDATE_SHA},
+            **{support.KEY_RECEIPT_SHA: fixtures.MEASURED_CANDIDATE_SHA},
         )
-        scenario.github.get_pr(PR_NUMBER).head.sha = support.MOVED_HEAD
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = support.MOVED_HEAD
         return scenario
 
 
-class CheckoutRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
+class CheckoutRaceTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """The window past the push, where the effect is out and the tree is not.
 
     The push is a request and the worktree is writable while it runs. What
@@ -438,7 +416,7 @@ class CheckoutRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
         mocks = self._run_fix_round(
             scenario,
             candidate_commit=(
-                support.FrozenCommit(sha=MEASURED_CANDIDATE_SHA),
+                support.FrozenCommit(sha=fixtures.MEASURED_CANDIDATE_SHA),
                 support.FrozenCommit(sha=support.MOVED_AFTER_PUSH),
             ),
         )
@@ -460,8 +438,8 @@ class CheckoutRaceTest(unittest.TestCase, _SizeGateFixtureMixin):
         """The push kept its receipt; only the handoff stopped."""
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
-        self.assertTrue(pinned[fixing.AWAITING_HUMAN])
-        self.assertEqual(pinned[fixing.PARK_REASON], reason)
-        self.assertNotIn((ISSUE, VALIDATING), scenario.github.label_history)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], reason)
+        self.assertNotIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)

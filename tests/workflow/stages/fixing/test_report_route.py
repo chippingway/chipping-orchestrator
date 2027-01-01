@@ -19,35 +19,21 @@ above the record's own pairs -- still run.
 from __future__ import annotations
 
 import unittest
+from datetime import timedelta
+from unittest.mock import patch
 
+from orchestrator import config
+from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import report_record_state as _record_state
+from orchestrator.workflow.engine import report_delivery as _report_delivery, report_record_state as _record_state
+from tests.support import fakes
+from tests.workflow import fixtures
+from tests.workflow.stages import implementing_fixing_test_cases as stage_cases
 from tests.workflow.stages.fixing import (
     fixing_test_support as support,
+    prompt_expectations as prompts,
     report_crash_support as crash,
 )
-from tests.workflow.stages.fixing.prompt_expectations import (
-    only_prompt,
-    pr_feedback_prompt,
-    spawned_nobody,
-)
-
-ALICE = support.ALICE
-AWAITING_HUMAN = support.AWAITING_HUMAN
-ISSUE = support.ISSUE
-LAST_ACTION_COMMENT_ID = support.LAST_ACTION_COMMENT_ID
-PARK_PUSH_FAILED = support.PARK_PUSH_FAILED
-PARK_REASON = support.PARK_REASON
-PENDING_FIX_AT = support.PENDING_FIX_AT
-PR_LAST_COMMENT_ID = support.PR_LAST_COMMENT_ID
-PUSH_BRANCH = support.PUSH_BRANCH
-REVIEW_ROUND = support.REVIEW_ROUND
-SHA_AFTER = support.SHA_AFTER
-SHA_BEFORE = support.SHA_BEFORE
-TEMP_ROOT = support.TEMP_ROOT
-TRIGGER_ID = support.TRIGGER_ID
-VALIDATING = support.VALIDATING
-WORKTREE_PATH = support.WORKTREE_PATH
 
 # What a later human writes, above everything the owed record accounts for.
 _LATER_FEEDBACK = "and rename the helper while you are in there"
@@ -58,14 +44,10 @@ _LATER_FEEDBACK = "and rename the helper while you are in there"
 # on the pinned comment and nothing has gone out.
 _ACK_REPLY = "ACK: the comments name no actionable change."
 
-# What the reviewer of a LATER round is owed, which no publication of the
-# earlier round's report is an answer to.
-_PARK_AGENT_TIMEOUT = support.PARK_AGENT_TIMEOUT
-
 # The commit a round resumed over a standing record leaves on the branch. The
 # report already owed was written before it existed, so nothing may publish
 # that report against this head.
-_UNDESCRIBED_SHA = "9d" * (support.SHA_LENGTH // 2)
+_UNDESCRIBED_SHA = "9d" * (fixtures.SHA_LENGTH // 2)
 
 # The reviewer feedback the validating route anchors its replay to, which is
 # also the route whose transient parks the silent recovery may answer.
@@ -74,21 +56,21 @@ _REVIEWER_ANCHOR_ID = 1_500
 
 def _pinned(scenario) -> dict:
     """What the pinned comment carries after the tick this case just ran."""
-    return scenario.github.pinned_data(ISSUE)
+    return scenario.github.pinned_data(support.ISSUE)
 
 
 def _parked_under(scenario):
     """The reason the issue is waiting on a human under, or None."""
-    return scenario.github.pinned_data(ISSUE).get(PARK_REASON)
+    return scenario.github.pinned_data(support.ISSUE).get(fixtures.KEY_PARK_REASON)
 
 
 def _reply(comment_id: int, body: str):
     """One trusted human comment, old enough to clear the quiet window."""
-    return support.FakeComment(
+    return fakes.FakeComment(
         id=comment_id,
         body=body,
-        user=support.FakeUser(ALICE),
-        created_at=support.now_utc() - support.timedelta(hours=1),
+        user=fakes.FakeUser(support.ALICE),
+        created_at=support.now_utc() - timedelta(hours=1),
     )
 
 
@@ -126,16 +108,16 @@ def _validating_round_whose_push_missed(case):
     pr.issue_comments.append(
         _reply(support.TRIGGER_ID, support.FIX_FEEDBACK),
     )
-    scenario = support.IssueScenario(*case._seed(
+    scenario = stage_cases.IssueScenario(*case._seed(
         pr=pr,
         extra_state={
-            PENDING_FIX_AT: None,
+            support.PENDING_FIX_AT: None,
             support.PENDING_FIX_ISSUE_MAX_ID: None,
             support.PENDING_FIX_REVIEWER_COMMENT_ID: _REVIEWER_ANCHOR_ID,
         },
     ))
     case._tick(scenario, push_branch=False)
-    case.assertEqual(_parked_under(scenario), PARK_PUSH_FAILED)
+    case.assertEqual(_parked_under(scenario), support.PARK_PUSH_FAILED)
     case.assertIsNotNone(
         crash.frozen_record(PinnedState(state_data=_pinned(scenario))),
     )
@@ -144,18 +126,18 @@ def _validating_round_whose_push_missed(case):
 
 def _round_whose_push_missed(case):
     """One in_review-route round that reported and could not publish."""
-    scenario = support.IssueScenario(*case._seed(
+    scenario = stage_cases.IssueScenario(*case._seed(
         pr=case._open_pr(),
-        issue_comments=[_reply(TRIGGER_ID, support.FIX_FEEDBACK)],
+        issue_comments=[_reply(support.TRIGGER_ID, support.FIX_FEEDBACK)],
     ))
     case._tick(scenario, push_branch=False)
     pinned = _pinned(scenario)
-    case.assertEqual(pinned[PARK_REASON], PARK_PUSH_FAILED)
+    case.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_PUSH_FAILED)
     case.assertEqual(
         crash.frozen_record(PinnedState(state_data=pinned)).watermarks,
         (
-            (LAST_ACTION_COMMENT_ID, TRIGGER_ID),
-            (PR_LAST_COMMENT_ID, TRIGGER_ID),
+            (fixtures.LAST_ACTION_COMMENT_ID, support.TRIGGER_ID),
+            (support.PR_LAST_COMMENT_ID, support.TRIGGER_ID),
         ),
     )
     return scenario
@@ -178,24 +160,24 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         # human is owed an answer.
         scenario = _round_whose_push_missed(self)
 
-        mocks = self._tick(scenario, push_branch=True, head_shas=(SHA_AFTER,))
+        mocks = self._tick(scenario, push_branch=True, head_shas=(fixtures.MEASURED_CANDIDATE_SHA,))
 
-        spawned_nobody(mocks)
-        mocks[PUSH_BRANCH].assert_called_once()
+        prompts.spawned_nobody(mocks)
+        mocks[support.PUSH_BRANCH].assert_called_once()
         pinned = _pinned(scenario)
         self.assertEqual(
-            (pinned[AWAITING_HUMAN], pinned[PARK_REASON]), (False, None),
+            (pinned[fixtures.KEY_AWAITING_HUMAN], pinned[fixtures.KEY_PARK_REASON]), (False, None),
         )
         self.assertEqual(
-            scenario.github.label_history[-1], (ISSUE, VALIDATING),
+            scenario.github.label_history[-1], (support.ISSUE, fixtures.LABEL_VALIDATING),
         )
         # Everything the record was carrying, applied by that one write: the
         # in_review route's reset, its bookmarks, and the batch the round
         # answered.
         self.assertEqual(
-            (pinned[REVIEW_ROUND], pinned[PENDING_FIX_AT],
-             pinned[PR_LAST_COMMENT_ID], pinned[LAST_ACTION_COMMENT_ID]),
-            (0, None, TRIGGER_ID, TRIGGER_ID),
+            (pinned[support.REVIEW_ROUND], pinned[support.PENDING_FIX_AT],
+             pinned[support.PR_LAST_COMMENT_ID], pinned[fixtures.LAST_ACTION_COMMENT_ID]),
+            (0, None, support.TRIGGER_ID, support.TRIGGER_ID),
         )
         self.assertIsNone(
             crash.frozen_record(PinnedState(state_data=pinned)),
@@ -216,11 +198,11 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         triggering = scenario.issue.comments[0]
 
         mocks = self._tick(
-            scenario, push_branch=False, head_shas=(SHA_AFTER,),
+            scenario, push_branch=False, head_shas=(fixtures.MEASURED_CANDIDATE_SHA,),
         )
 
         self.assertEqual(
-            only_prompt(mocks), pr_feedback_prompt([triggering, later], issue=scenario.issue),
+            prompts.only_prompt(mocks), prompts.pr_feedback_prompt([triggering, later], issue=scenario.issue),
         )
 
     def test_an_ack_does_not_discharge_the_debt(self) -> None:
@@ -236,15 +218,15 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         self._tick(
             scenario,
             push_branch=False,
-            run_agent=support._agent(
+            run_agent=fixtures._agent(
                 session_id=support.DEV_SESSION, last_message=_ACK_REPLY,
             ),
-            head_shas=(SHA_AFTER, SHA_AFTER),
+            head_shas=(fixtures.MEASURED_CANDIDATE_SHA, fixtures.MEASURED_CANDIDATE_SHA),
         )
 
         pinned = _pinned(scenario)
         self.assertNotIn(
-            (ISSUE, support.IN_REVIEW_LABEL), scenario.github.label_history,
+            (support.ISSUE, fixtures.LABEL_IN_REVIEW), scenario.github.label_history,
         )
         self.assertIsNotNone(
             crash.frozen_record(PinnedState(state_data=pinned)),
@@ -270,25 +252,25 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         self._tick(
             scenario,
             push_branch=False,
-            run_agent=support._agent(timed_out=True),
-            head_shas=(SHA_AFTER,),
+            run_agent=fixtures._agent(timed_out=True),
+            head_shas=(fixtures.MEASURED_CANDIDATE_SHA,),
         )
         self.assertEqual(
-            _parked_under(scenario), _PARK_AGENT_TIMEOUT,
+            _parked_under(scenario), support.PARK_AGENT_TIMEOUT,
         )
 
         # Somebody else's push puts the reported commit on the pull request.
-        scenario.github.get_pr(support.PR_NUMBER).head.sha = SHA_AFTER
-        mocks = self._tick(scenario, push_branch=False, head_shas=(SHA_AFTER,))
+        scenario.github.get_pr(support.PR_NUMBER).head.sha = fixtures.MEASURED_CANDIDATE_SHA
+        mocks = self._tick(scenario, push_branch=False, head_shas=(fixtures.MEASURED_CANDIDATE_SHA,))
 
-        spawned_nobody(mocks)
+        prompts.spawned_nobody(mocks)
         pinned = _pinned(scenario)
         self.assertIsNone(
             crash.frozen_record(PinnedState(state_data=pinned)),
         )
         self.assertEqual(
-            (pinned[AWAITING_HUMAN], pinned[PARK_REASON]),
-            (True, _PARK_AGENT_TIMEOUT),
+            (pinned[fixtures.KEY_AWAITING_HUMAN], pinned[fixtures.KEY_PARK_REASON]),
+            (True, support.PARK_AGENT_TIMEOUT),
         )
 
     def test_a_timed_out_commit_is_no_subject_here(self) -> None:
@@ -310,15 +292,15 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         self._tick(
             scenario,
             push_branch=False,
-            run_agent=support._agent(timed_out=True),
+            run_agent=fixtures._agent(timed_out=True),
             # Three readings: the recovery ahead of the scan re-proves the
             # checkout for the record it is holding, and the run reads the
             # head on either side of itself.
-            head_shas=(SHA_AFTER, SHA_AFTER, _UNDESCRIBED_SHA),
+            head_shas=(fixtures.MEASURED_CANDIDATE_SHA, fixtures.MEASURED_CANDIDATE_SHA, _UNDESCRIBED_SHA),
         )
 
         parked = _pinned(scenario)
-        self.assertTrue(parked[crash.UNREPORTED_WORK])
+        self.assertTrue(parked[_report_delivery.UNREPORTED_WORK])
         self.assertIsNotNone(
             crash.frozen_record(PinnedState(state_data=parked)),
         )
@@ -333,7 +315,7 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
             push_branch=True,
             head_shas=(_UNDESCRIBED_SHA,),
             branch_ahead_behind=(1, 0),
-            fetched_branch_tip=support.PR_HEAD_SHA,
+            fetched_branch_tip=fixtures.DEFAULT_PR_HEAD_SHA,
         )
 
         pinned = _pinned(scenario)
@@ -349,16 +331,16 @@ class OwedReportRouteTest(unittest.TestCase, support._FixingFixtureMixin):
         """One whole fixing tick over a checkout this host really holds."""
         run_options.setdefault(
             "run_agent",
-            support._agent(
+            fixtures._agent(
                 session_id=support.DEV_SESSION,
                 last_message=support.PUSHED_FIX_MESSAGE,
             ),
         )
-        run_options.setdefault("head_shas", (SHA_BEFORE, SHA_AFTER))
-        with support.patch.object(
-            support.config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS,
-        ), support.patch.object(
-            support.worktree_paths, WORKTREE_PATH, return_value=TEMP_ROOT,
+        run_options.setdefault("head_shas", (fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA))
+        with patch.object(
+            config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS,
+        ), patch.object(
+            _worktree_paths, support.WORKTREE_PATH, return_value=support.TEMP_ROOT,
         ):
             return self._run_fixing(
                 scenario.github, scenario.issue, **run_options,

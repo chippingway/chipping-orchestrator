@@ -6,75 +6,13 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support import fakes
+from tests.workflow import fixtures
+from tests.workflow.stages import implementing_fixing_test_cases as stage_cases
 from tests.workflow.stages.fixing import fixing_test_support as support
 
-ADVANCED_PR_COMMENT_WATERMARK = support.ADVANCED_PR_COMMENT_WATERMARK
-ADVANCED_REVIEW_COMMENT_WATERMARK = support.ADVANCED_REVIEW_COMMENT_WATERMARK
-ADVANCED_REVIEW_SUMMARY_WATERMARK = support.ADVANCED_REVIEW_SUMMARY_WATERMARK
-ALICE = support.ALICE
-AWAITING_HUMAN = support.AWAITING_HUMAN
-BATCH_INLINE_ID = support.BATCH_INLINE_ID
-BATCH_ISSUE_ID = support.BATCH_ISSUE_ID
-BATCH_ISSUE_IDS = support.BATCH_ISSUE_IDS
-BATCH_PR_CONVERSATION_ID = support.BATCH_PR_CONVERSATION_ID
-BATCH_SUMMARY_ID = support.BATCH_SUMMARY_ID
-BATCH_SUMMARY_IDS = support.BATCH_SUMMARY_IDS
-BOB = support.BOB
-BRANCH = support.BRANCH
-CAROL = support.CAROL
-CHANGES_REQUESTED = support.CHANGES_REQUESTED
-CHECK_SUCCESS = support.CHECK_SUCCESS
-COMMAND_COMMENT_ID = support.COMMAND_COMMENT_ID
-CONTINUE_COMMAND = support.CONTINUE_COMMAND
-DAVE = support.DAVE
-DEV_AGENT = support.DEV_AGENT
-DEV_SESSION_ID = support.DEV_SESSION_ID
-FIXING = support.FIXING
-FRESH_SESSION = support.FRESH_SESSION
-FakeComment = support.FakeComment
-FakeGitHubClient = support.FakeGitHubClient
-FakePR = support.FakePR
-FakePRRef = support.FakePRRef
-FakePRReview = support.FakePRReview
-FakeUser = support.FakeUser
-GUIDED_COMMENT_ID = support.GUIDED_COMMENT_ID
-ISSUE = support.ISSUE
-NO_PRESERVED_MESSAGE = support.NO_PRESERVED_MESSAGE
-PARK_AGENT_SILENT = support.PARK_AGENT_SILENT
-PARK_AGENT_TIMEOUT = support.PARK_AGENT_TIMEOUT
-PARK_AGENT_EXECUTION_FAILED = support.PARK_AGENT_EXECUTION_FAILED
-PARK_REASON = support.PARK_REASON
-PENDING_FIX_AT = support.PENDING_FIX_AT
-PENDING_FIX_ISSUE_IDS = support.PENDING_FIX_ISSUE_IDS
-PENDING_FIX_ISSUE_MAX_ID = support.PENDING_FIX_ISSUE_MAX_ID
-PENDING_FIX_REVIEW_IDS = support.PENDING_FIX_REVIEW_IDS
-PENDING_FIX_REVIEW_MAX_ID = support.PENDING_FIX_REVIEW_MAX_ID
-PENDING_FIX_REVIEW_SUMMARY_IDS = support.PENDING_FIX_REVIEW_SUMMARY_IDS
-PENDING_FIX_REVIEW_SUMMARY_MAX_ID = support.PENDING_FIX_REVIEW_SUMMARY_MAX_ID
-POISONED_SESSION = support.POISONED_SESSION
-PRESERVED_BATCH_BODIES = support.PRESERVED_BATCH_BODIES
-PR_HEAD_SHA = support.PR_HEAD_SHA
-LAST_ACTION_COMMENT_ID = support.LAST_ACTION_COMMENT_ID
-PR_LAST_COMMENT_ID = support.PR_LAST_COMMENT_ID
-PR_LAST_REVIEW_COMMENT_ID = support.PR_LAST_REVIEW_COMMENT_ID
-PR_LAST_REVIEW_SUMMARY_ID = support.PR_LAST_REVIEW_SUMMARY_ID
-PR_NUMBER = support.PR_NUMBER
-PUSHED_FIX_MESSAGE = support.PUSHED_FIX_MESSAGE
-RESUME_SESSION_ID = support.RESUME_SESSION_ID
-REVIEW_ROUND = support.REVIEW_ROUND
-RUN_AGENT = support.RUN_AGENT
-SHA_AFTER = support.SHA_AFTER
-SHA_BEFORE = support.SHA_BEFORE
-VALIDATING = support.VALIDATING
-_ContinueSeed = support._ContinueSeed
-_PatchedWorkflowMixin = support._PatchedWorkflowMixin
-_agent = support._agent
-dev_task_section = support.dev_task_section
-make_issue = support.make_issue
-posted_comment_contains = support.posted_comment_contains
 
-
-class _ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
+class _ContinueCommandFixtureMixin(fixtures._PatchedWorkflowMixin):
     """`/orchestrator continue` retries a `fixing` park caused by a
     session-limit / session-failure reason (`agent_silent` / `agent_timeout` /
     `agent_execution_failed`).
@@ -89,7 +27,7 @@ class _ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
 
     def _seed_parked_with_batch(
         self,
-        seed: _ContinueSeed,
+        seed: support._ContinueSeed,
     ):
         # Batch feedback spans all three surfaces and sits BELOW the advanced
         # watermarks -- the shape after a poisoned/timed-out resume already
@@ -98,97 +36,97 @@ class _ContinueCommandFixtureMixin(_PatchedWorkflowMixin):
         # comment sits ABOVE the issue watermark so the per-tick rescan
         # surfaces it as fresh feedback. `pending_fix_at=None` +
         # `with_batch_ids=False` models a validating-route park (no batch).
-        issue = make_issue(ISSUE, label=FIXING)
+        issue = fakes.make_issue(support.ISSUE, label=fixtures.LABEL_FIXING)
         issue.comments.append(
-            FakeComment(
-                id=BATCH_ISSUE_ID,
+            fakes.FakeComment(
+                id=support.BATCH_ISSUE_ID,
                 body="fix the null check",
-                user=FakeUser(CAROL),
+                user=fakes.FakeUser(support.CAROL),
             ),
         )
-        command = FakeComment(
+        command = fakes.FakeComment(
             id=seed.command_id,
             body=seed.command_body,
-            user=FakeUser(DAVE),
+            user=fakes.FakeUser(support.DAVE),
         )
         if not seed.command_on_pr_conversation:
             issue.comments.append(command)
         for comment in seed.extra_issue_comments:
             issue.comments.append(comment)
         pr_conv = [
-            FakeComment(
-                id=BATCH_PR_CONVERSATION_ID,
+            fakes.FakeComment(
+                id=support.BATCH_PR_CONVERSATION_ID,
                 body="handle the edge case",
-                user=FakeUser(ALICE),
+                user=fakes.FakeUser(support.ALICE),
             ),
         ]
         if seed.command_on_pr_conversation:
             pr_conv.append(command)
-        self._pr = FakePR(
-            number=PR_NUMBER,
-            head_branch=BRANCH,
-            head=FakePRRef(sha=PR_HEAD_SHA),
+        self._pr = fakes.FakePR(
+            number=support.PR_NUMBER,
+            head_branch=support.BRANCH,
+            head=fakes.FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
             mergeable=True,
-            check_state=CHECK_SUCCESS,
+            check_state=support.CHECK_SUCCESS,
             issue_comments=pr_conv,
             review_comments=[
-                FakeComment(
-                    id=BATCH_INLINE_ID,
+                fakes.FakeComment(
+                    id=support.BATCH_INLINE_ID,
                     body="rename the temp var",
-                    user=FakeUser(BOB),
+                    user=fakes.FakeUser(support.BOB),
                 ),
             ],
             reviews=[
-                FakePRReview(
-                    id=BATCH_SUMMARY_ID,
+                fakes.FakePRReview(
+                    id=support.BATCH_SUMMARY_ID,
                     body="please address the review",
-                    state=CHANGES_REQUESTED,
+                    state=support.CHANGES_REQUESTED,
                 ),
             ],
         )
-        gh = FakeGitHubClient()
+        gh = fakes.FakeGitHubClient()
         gh.add_issue(issue)
         gh.add_pr(self._pr)
         self._state = {
-            "pr_number": PR_NUMBER,
-            "branch": BRANCH,
-            "dev_agent": DEV_AGENT,
-            DEV_SESSION_ID: POISONED_SESSION,
-            REVIEW_ROUND: 1,
-            AWAITING_HUMAN: True,
-            PARK_REASON: seed.park_reason,
+            "pr_number": support.PR_NUMBER,
+            "branch": support.BRANCH,
+            "dev_agent": support.DEV_AGENT,
+            support.DEV_SESSION_ID: support.POISONED_SESSION,
+            support.REVIEW_ROUND: 1,
+            fixtures.KEY_AWAITING_HUMAN: True,
+            fixtures.KEY_PARK_REASON: seed.park_reason,
             "silent_park_count": seed.silent_park_count,
             # Watermarks advanced PAST the batch.
-            PR_LAST_COMMENT_ID: ADVANCED_PR_COMMENT_WATERMARK,
-            PR_LAST_REVIEW_COMMENT_ID: ADVANCED_REVIEW_COMMENT_WATERMARK,
-            PR_LAST_REVIEW_SUMMARY_ID: ADVANCED_REVIEW_SUMMARY_WATERMARK,
+            support.PR_LAST_COMMENT_ID: support.ADVANCED_PR_COMMENT_WATERMARK,
+            support.PR_LAST_REVIEW_COMMENT_ID: support.ADVANCED_REVIEW_COMMENT_WATERMARK,
+            support.PR_LAST_REVIEW_SUMMARY_ID: support.ADVANCED_REVIEW_SUMMARY_WATERMARK,
         }
         if seed.pending_fix_at is not None:
-            self._state[PENDING_FIX_AT] = seed.pending_fix_at
+            self._state[support.PENDING_FIX_AT] = seed.pending_fix_at
         if seed.with_batch_ids:
             self._state.update(
                 {
-                    PENDING_FIX_ISSUE_IDS: list(BATCH_ISSUE_IDS),
-                    PENDING_FIX_ISSUE_MAX_ID: BATCH_PR_CONVERSATION_ID,
-                    PENDING_FIX_REVIEW_IDS: [BATCH_INLINE_ID],
-                    PENDING_FIX_REVIEW_MAX_ID: BATCH_INLINE_ID,
-                    PENDING_FIX_REVIEW_SUMMARY_IDS: list(BATCH_SUMMARY_IDS),
-                    PENDING_FIX_REVIEW_SUMMARY_MAX_ID: BATCH_SUMMARY_ID,
+                    support.PENDING_FIX_ISSUE_IDS: list(support.BATCH_ISSUE_IDS),
+                    support.PENDING_FIX_ISSUE_MAX_ID: support.BATCH_PR_CONVERSATION_ID,
+                    support.PENDING_FIX_REVIEW_IDS: [support.BATCH_INLINE_ID],
+                    support.PENDING_FIX_REVIEW_MAX_ID: support.BATCH_INLINE_ID,
+                    support.PENDING_FIX_REVIEW_SUMMARY_IDS: list(support.BATCH_SUMMARY_IDS),
+                    support.PENDING_FIX_REVIEW_SUMMARY_MAX_ID: support.BATCH_SUMMARY_ID,
                 }
             )
         self._state.update(seed.bookmarks)
-        gh.seed_state(ISSUE, **self._state)
+        gh.seed_state(support.ISSUE, **self._state)
         return gh, issue, self._pr
 
 
 def _assert_replayed_prompt(test_case) -> None:
-    for body in PRESERVED_BATCH_BODIES:
+    for body in support.PRESERVED_BATCH_BODIES:
         test_case.assertIn(body, test_case._prompt)
     # The bare command is a control signal, not work: the replay renders what
     # it is handed as PR feedback to act on, so the command line must not
     # reach the task the dev is given.
     test_case.assertNotIn(
-        CONTINUE_COMMAND, dev_task_section(test_case._prompt),
+        support.CONTINUE_COMMAND, support.dev_task_section(test_case._prompt),
     )
     test_case.assertIsNone(
         test_case._call.kwargs["options"].resume_session_id,
@@ -196,25 +134,25 @@ def _assert_replayed_prompt(test_case) -> None:
 
 
 def _assert_replayed_state(test_case, github) -> None:
-    test_case._pinned_data = github.pinned_data(ISSUE)
+    test_case._pinned_data = github.pinned_data(support.ISSUE)
     test_case.assertEqual(
-        test_case._pinned_data.get(DEV_SESSION_ID),
-        FRESH_SESSION,
+        test_case._pinned_data.get(support.DEV_SESSION_ID),
+        support.FRESH_SESSION,
     )
-    test_case.assertIn((ISSUE, VALIDATING), github.label_history)
-    test_case.assertEqual(test_case._pinned_data.get(REVIEW_ROUND), 0)
-    test_case.assertIsNone(test_case._pinned_data.get(PENDING_FIX_AT))
+    test_case.assertIn((support.ISSUE, fixtures.LABEL_VALIDATING), github.label_history)
+    test_case.assertEqual(test_case._pinned_data.get(support.REVIEW_ROUND), 0)
+    test_case.assertIsNone(test_case._pinned_data.get(support.PENDING_FIX_AT))
     test_case.assertIsNone(
-        test_case._pinned_data.get(PENDING_FIX_ISSUE_IDS),
+        test_case._pinned_data.get(support.PENDING_FIX_ISSUE_IDS),
     )
     test_case.assertEqual(
-        test_case._pinned_data.get(PR_LAST_COMMENT_ID),
-        COMMAND_COMMENT_ID,
+        test_case._pinned_data.get(support.PR_LAST_COMMENT_ID),
+        support.COMMAND_COMMENT_ID,
     )
     test_case.assertFalse(
-        test_case._pinned_data.get(AWAITING_HUMAN),
+        test_case._pinned_data.get(fixtures.KEY_AWAITING_HUMAN),
     )
-    test_case.assertIsNone(test_case._pinned_data.get(PARK_REASON))
+    test_case.assertIsNone(test_case._pinned_data.get(fixtures.KEY_PARK_REASON))
 
 
 class OrchestratorContinueCommandTest(
@@ -226,24 +164,24 @@ class OrchestratorContinueCommandTest(
         # the command drops the poisoned session and replays the FULL preserved
         # batch on a fresh spawn, then the pushed fix routes back to `validating`
         # with the round reset.
-        for reason in (PARK_AGENT_SILENT, PARK_AGENT_TIMEOUT, PARK_AGENT_EXECUTION_FAILED):
+        for reason in (support.PARK_AGENT_SILENT, support.PARK_AGENT_TIMEOUT, support.PARK_AGENT_EXECUTION_FAILED):
             with self.subTest(reason=reason):
                 gh, issue, _pr = self._seed_parked_with_batch(
-                    _ContinueSeed(park_reason=reason),
+                    support._ContinueSeed(park_reason=reason),
                 )
 
                 self._mocks = self._run_fixing(
                     gh,
                     issue,
-                    run_agent=_agent(
-                        session_id=FRESH_SESSION,
-                        last_message=PUSHED_FIX_MESSAGE,
+                    run_agent=fixtures._agent(
+                        session_id=support.FRESH_SESSION,
+                        last_message=support.PUSHED_FIX_MESSAGE,
                     ),
-                    head_shas=(SHA_BEFORE, SHA_AFTER),
+                    head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
                 )
 
-                self._mocks[RUN_AGENT].assert_called_once()
-                self._call = self._mocks[RUN_AGENT].call_args
+                self._mocks[support.RUN_AGENT].assert_called_once()
+                self._call = self._mocks[support.RUN_AGENT].call_args
                 self._prompt = self._call.args[1]
                 _assert_replayed_prompt(self)
                 _assert_replayed_state(self, gh)
@@ -262,31 +200,31 @@ class OrchestratorContinueCommandTest(
         for on_the_pull_request in (False, True):
             with self.subTest(on_the_pull_request=on_the_pull_request):
                 gh, issue, _pr = self._seed_parked_with_batch(
-                    _ContinueSeed(
+                    support._ContinueSeed(
                         park_reason=None,
                         command_on_pr_conversation=on_the_pull_request,
                     ),
                 )
 
-                mocks = self._run_fixing(gh, issue, run_agent=_agent())
+                mocks = self._run_fixing(gh, issue, run_agent=fixtures._agent())
 
-                mocks[RUN_AGENT].assert_not_called()
-                self._pinned_data = gh.pinned_data(ISSUE)
-                self.assertTrue(self._pinned_data.get(AWAITING_HUMAN))
-                self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
+                mocks[support.RUN_AGENT].assert_not_called()
+                self._pinned_data = gh.pinned_data(support.ISSUE)
+                self.assertTrue(self._pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+                self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
                 self.assertEqual(
-                    self._pinned_data.get(PR_LAST_COMMENT_ID), COMMAND_COMMENT_ID,
+                    self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.COMMAND_COMMENT_ID,
                 )
                 self.assertEqual(
-                    self._pinned_data.get(LAST_ACTION_COMMENT_ID),
-                    None if on_the_pull_request else COMMAND_COMMENT_ID,
+                    self._pinned_data.get(fixtures.LAST_ACTION_COMMENT_ID),
+                    None if on_the_pull_request else support.COMMAND_COMMENT_ID,
                 )
                 self.assertEqual(
-                    self._pinned_data.get(PENDING_FIX_ISSUE_IDS),
-                    list(BATCH_ISSUE_IDS),
+                    self._pinned_data.get(support.PENDING_FIX_ISSUE_IDS),
+                    list(support.BATCH_ISSUE_IDS),
                 )
                 self.assertTrue(
-                    posted_comment_contains(
+                    stage_cases.posted_comment_contains(
                         gh,
                         "/orchestrator continue",
                         "guidance",
@@ -303,14 +241,14 @@ class OrchestratorContinueCommandTest(
         for bookmarks in (
             (),
             (
-                (PENDING_FIX_ISSUE_MAX_ID, BATCH_PR_CONVERSATION_ID),
-                (PENDING_FIX_REVIEW_MAX_ID, BATCH_INLINE_ID),
-                (PENDING_FIX_REVIEW_SUMMARY_MAX_ID, BATCH_SUMMARY_ID),
+                (support.PENDING_FIX_ISSUE_MAX_ID, support.BATCH_PR_CONVERSATION_ID),
+                (support.PENDING_FIX_REVIEW_MAX_ID, support.BATCH_INLINE_ID),
+                (support.PENDING_FIX_REVIEW_SUMMARY_MAX_ID, support.BATCH_SUMMARY_ID),
             ),
             (
-                (PENDING_FIX_ISSUE_IDS, [str(BATCH_ISSUE_ID)]),
-                (PENDING_FIX_REVIEW_IDS, [True]),
-                (PENDING_FIX_REVIEW_SUMMARY_IDS, BATCH_SUMMARY_ID),
+                (support.PENDING_FIX_ISSUE_IDS, [str(support.BATCH_ISSUE_ID)]),
+                (support.PENDING_FIX_REVIEW_IDS, [True]),
+                (support.PENDING_FIX_REVIEW_SUMMARY_IDS, support.BATCH_SUMMARY_ID),
             ),
         ):
             with self.subTest(bookmarks=bookmarks):
@@ -321,13 +259,13 @@ class OrchestratorContinueCommandTest(
         # unsafe park is NOT intercepted: the other comment is the real answer
         # the park was waiting on, so the normal awaiting-human resume runs on
         # the live session.
-        genuine = FakeComment(
-            id=GUIDED_COMMENT_ID,
+        genuine = fakes.FakeComment(
+            id=support.GUIDED_COMMENT_ID,
             body="use option B, not A",
-            user=FakeUser(DAVE),
+            user=fakes.FakeUser(support.DAVE),
         )
         gh, issue, _pr = self._seed_parked_with_batch(
-            _ContinueSeed(
+            support._ContinueSeed(
                 park_reason=None,
                 extra_issue_comments=(genuine,),
                 silent_park_count=0,
@@ -337,18 +275,18 @@ class OrchestratorContinueCommandTest(
         self._mocks = self._run_fixing(
             gh,
             issue,
-            run_agent=_agent(
-                session_id=POISONED_SESSION,
-                last_message=PUSHED_FIX_MESSAGE,
+            run_agent=fixtures._agent(
+                session_id=support.POISONED_SESSION,
+                last_message=support.PUSHED_FIX_MESSAGE,
             ),
-            head_shas=(SHA_BEFORE, SHA_AFTER),
+            head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
         )
 
-        self._mocks[RUN_AGENT].assert_called_once()
-        call = self._mocks[RUN_AGENT].call_args
+        self._mocks[support.RUN_AGENT].assert_called_once()
+        call = self._mocks[support.RUN_AGENT].call_args
         self.assertIn("use option B", call.args[1])
         # Live session resumed (not dropped) -- this is a real dev question.
-        self.assertEqual(call.kwargs["options"].resume_session_id, POISONED_SESSION)
+        self.assertEqual(call.kwargs["options"].resume_session_id, support.POISONED_SESSION)
 
     def test_validating_error_refuses_continue(self) -> None:
         # A validating-route park (no `pending_fix_at`, no preserved batch, and
@@ -356,10 +294,10 @@ class OrchestratorContinueCommandTest(
         # reason must NOT resume the dev on the bare command text. With nothing
         # to replay it is refused: no agent spawn, command consumed, issue stays
         # parked. This is the #742 negative case -- the anchor is absent.
-        for reason in (PARK_AGENT_SILENT, PARK_AGENT_TIMEOUT):
+        for reason in (support.PARK_AGENT_SILENT, support.PARK_AGENT_TIMEOUT):
             with self.subTest(reason=reason):
                 gh, issue, _pr = self._seed_parked_with_batch(
-                    _ContinueSeed(
+                    support._ContinueSeed(
                         park_reason=reason,
                         pending_fix_at=None,
                         with_batch_ids=False,
@@ -369,23 +307,23 @@ class OrchestratorContinueCommandTest(
                 self._mocks = self._run_fixing(
                     gh,
                     issue,
-                    run_agent=_agent(),
+                    run_agent=fixtures._agent(),
                 )
 
-                self._mocks[RUN_AGENT].assert_not_called()
-                self._pinned_data = gh.pinned_data(ISSUE)
-                self.assertTrue(self._pinned_data.get(AWAITING_HUMAN))
-                self.assertEqual(self._pinned_data.get(PARK_REASON), reason)
-                self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
-                self.assertEqual(self._pinned_data.get(PR_LAST_COMMENT_ID), COMMAND_COMMENT_ID)
+                self._mocks[support.RUN_AGENT].assert_not_called()
+                self._pinned_data = gh.pinned_data(support.ISSUE)
+                self.assertTrue(self._pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+                self.assertEqual(self._pinned_data.get(fixtures.KEY_PARK_REASON), reason)
+                self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
+                self.assertEqual(self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.COMMAND_COMMENT_ID)
                 self.assertTrue(
-                    posted_comment_contains(gh, NO_PRESERVED_MESSAGE),
+                    stage_cases.posted_comment_contains(gh, support.NO_PRESERVED_MESSAGE),
                 )
 
     def _assert_refused_over(self, bookmarks: tuple) -> None:
         gh, issue, _pr = self._seed_parked_with_batch(
-            _ContinueSeed(
-                park_reason=PARK_AGENT_SILENT,
+            support._ContinueSeed(
+                park_reason=support.PARK_AGENT_SILENT,
                 with_batch_ids=False,
                 bookmarks=bookmarks,
             ),
@@ -394,21 +332,21 @@ class OrchestratorContinueCommandTest(
         mocks = self._run_fixing(
             gh,
             issue,
-            run_agent=_agent(),
+            run_agent=fixtures._agent(),
         )
 
-        mocks[RUN_AGENT].assert_not_called()
-        self._pinned_data = gh.pinned_data(ISSUE)
-        self.assertTrue(self._pinned_data.get(AWAITING_HUMAN))
-        self.assertEqual(self._pinned_data.get(PARK_REASON), PARK_AGENT_SILENT)
-        self.assertEqual(self._pinned_data.get(PR_LAST_COMMENT_ID), COMMAND_COMMENT_ID)
+        mocks[support.RUN_AGENT].assert_not_called()
+        self._pinned_data = gh.pinned_data(support.ISSUE)
+        self.assertTrue(self._pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+        self.assertEqual(self._pinned_data.get(fixtures.KEY_PARK_REASON), support.PARK_AGENT_SILENT)
+        self.assertEqual(self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.COMMAND_COMMENT_ID)
         self.assertEqual(
             (
-                self._pinned_data.get(PR_LAST_REVIEW_COMMENT_ID),
-                self._pinned_data.get(PR_LAST_REVIEW_SUMMARY_ID),
+                self._pinned_data.get(support.PR_LAST_REVIEW_COMMENT_ID),
+                self._pinned_data.get(support.PR_LAST_REVIEW_SUMMARY_ID),
             ),
-            (ADVANCED_REVIEW_COMMENT_WATERMARK, ADVANCED_REVIEW_SUMMARY_WATERMARK),
+            (support.ADVANCED_REVIEW_COMMENT_WATERMARK, support.ADVANCED_REVIEW_SUMMARY_WATERMARK),
         )
         self.assertTrue(
-            posted_comment_contains(gh, NO_PRESERVED_MESSAGE),
+            stage_cases.posted_comment_contains(gh, support.NO_PRESERVED_MESSAGE),
         )

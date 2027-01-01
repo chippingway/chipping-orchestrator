@@ -4,87 +4,26 @@
 
 from __future__ import annotations
 
-import dataclasses
-import datetime as datetime_module
-import pathlib
-from unittest import mock
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
 
-from orchestrator import config as _config
 from orchestrator.git.worktrees import paths as _git_worktree_paths
-from orchestrator.workflow.stages.fixing import (
-    bookmarks as _bookmarks,
-    continue_command as _continue_command,
-    feedback as _feedback,
-)
-from orchestrator.workflow.stages.validating import fix_disposition as _fix_disposition
 from tests.support import fakes
 from tests.workflow import fixtures
-from tests.workflow.stages import implementing_fixing_test_cases
+from tests.workflow.stages import implementing_fixing_test_cases as stage_cases
 
-dataclass = dataclasses.dataclass
-config = _config
-datetime = datetime_module.datetime
-timedelta = datetime_module.timedelta
-timezone = datetime_module.timezone
-Path = pathlib.Path
-MagicMock = mock.MagicMock
-patch = mock.patch
-worktree_paths = _git_worktree_paths
-
-FakeComment = fakes.FakeComment
-FakeGitHubClient = fakes.FakeGitHubClient
-FakeLabel = fakes.FakeLabel
-FakePR = fakes.FakePR
-FakePRRef = fakes.FakePRRef
-FakePRRepo = fakes.FakePRRepo
-FakePRReview = fakes.FakePRReview
-FakeUser = fakes.FakeUser
-make_issue = fakes.make_issue
-IssueScenario = implementing_fixing_test_cases.IssueScenario
-posted_comment_contains = implementing_fixing_test_cases.posted_comment_contains
-
-EVENT_AGENT_SPAWN = fixtures.EVENT_AGENT_SPAWN
-ROLE_DEVELOPER = fixtures.ROLE_DEVELOPER
-_PatchedWorkflowMixin = fixtures._PatchedWorkflowMixin
-_agent = fixtures._agent
-SHA_LENGTH = fixtures.SHA_LENGTH
-
-# The two final messages that are NOT the dev's own words, and the phrase each
-# one's park comment is recognized by.
-PROVIDER_OVERLOAD_MESSAGE = fixtures.PROVIDER_OVERLOAD_MESSAGE
-PROVIDER_UNAVAILABLE_PHRASE = fixtures.PROVIDER_UNAVAILABLE_PHRASE
-SESSION_LIMIT_MESSAGE = fixtures.SESSION_LIMIT_MESSAGE
-SESSION_LIMIT_PHRASE = fixtures.SESSION_LIMIT_PHRASE
-
-# The follow-up a recovered park posts is worded by a validating owner this
-# stage's parked branch calls, so its text and the assertion over it come from
-# the shared fixtures rather than from either stage's own support module.
-RECOVERED_PREFIX = fixtures.RECOVERED_PREFIX
-PUSH_RETRIED_DETAIL = fixtures.PUSH_RETRIED_DETAIL
-TIMEOUT_PUSHED_DETAIL = fixtures.TIMEOUT_PUSHED_DETAIL
-TIMEOUT_EMPTY_DETAIL = fixtures.TIMEOUT_EMPTY_DETAIL
-_RecoveryFollowupAssertions = fixtures._RecoveryFollowupAssertions
-
-# The disposition a fix round with no report on it ends in is a validating
-# owner the fixing resume imports directly, so a test that has to wrap it
-# patches that owner.
-fix_disposition = _fix_disposition
-
-# The scan owner, and the name the handler resolves off it. A case about the
-# window between the scan and the resume wraps this: everything the round owes
-# the issue thread comes off the read taken inside it, so a comment spliced in
+# The name the handler resolves off the scan owner. A case about the window
+# between the scan and the resume wraps this: everything the round owes the
+# issue thread comes off the read taken inside it, so a comment spliced in
 # right after it returns is one no later reader may have.
-feedback = _feedback
 RESCAN = "_rescan_fixing_feedback"
 
-_clear_pending_fix_bookmarks = _bookmarks._clear_pending_fix_bookmarks
-_pending_fix_id_set = _bookmarks._pending_fix_id_set
-_reconstruct_pending_fix_batch = _continue_command._reconstruct_pending_fix_batch
 
-
-def now_utc() -> datetime_module.datetime:
+def now_utc() -> datetime:
     """The tz-aware clock every comment age in this stage is measured from."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _branch(issue_number: int) -> str:
@@ -92,45 +31,16 @@ def _branch(issue_number: int) -> str:
     return f"orchestrator/chippingway__chipping-orchestrator/issue-{issue_number}"
 
 
-FIXING = "workflow:fixing"
 STAGE_FIXING = "fixing"
-VALIDATING = "workflow:validating"
-# The label the in_review-route ACK fast path relabels to, spelled as GitHub
-# carries it -- `IN_REVIEW` below is the stage name a handler is keyed by, and
-# a label-history assertion made against that one can never fail.
-IN_REVIEW_LABEL = fixtures.LABEL_IN_REVIEW
-DOCUMENTING = "workflow:documenting"
-IN_REVIEW = "in_review"
 
 ISSUE = 880
 PR_NUMBER = 880
 BRANCH = _branch(ISSUE)
-# A whole git object id, because the size gate freezes the head its pull
-# request stands on before it measures and reads a commit field at its exact
-# length -- an abbreviation is no head at all there.
-PR_HEAD_SHA = fixtures.DEFAULT_PR_HEAD_SHA
 
 DEV_AGENT = "claude"
 DEV_SESSION = "dev-sess"
 FRESH_SESSION = "fresh-sess"
 POISONED_SESSION = "poisoned-sess"
-
-# The head a fix run starts on and the head it leaves the checkout at. The
-# second IS the commit the size gate proves that checkout to, because in
-# production the two are one read of one worktree: the route names the commit
-# it means to publish and the gate refuses a checkout standing anywhere else,
-# so a fixture spelling them apart would model the race rather than the tick.
-#
-# The first is the head the pull request is standing on for the same reason:
-# the branch is in sync with its publication when a fix round opens, since the
-# reviewer just read that head. It is what the round names to the gate, so a
-# pull request somebody moved while the agent was out refuses the push.
-SHA_BEFORE = PR_HEAD_SHA
-SHA_AFTER = fixtures.MEASURED_CANDIDATE_SHA
-# The head a run that committed nothing never moved off, which is also the
-# head a stranded publication sends: unmoved is still the commit the checkout
-# stands on, so it is the one the gate proves it to.
-SHA_SAME = SHA_AFTER
 
 TRIGGER_ID = 2000
 FOLLOWUP_ID = 2001
@@ -182,11 +92,6 @@ PARK_AGENT_SILENT = "agent_silent"
 PARK_AGENT_QUESTION = "agent_question"
 PARK_AGENT_EXECUTION_FAILED = "agent_execution_failed"
 
-AWAITING_HUMAN = "awaiting_human"
-
-Launched = fixtures.Launched
-PARK_REASON = "park_reason"
-LAST_ACTION_COMMENT_ID = fixtures.LAST_ACTION_COMMENT_ID
 REVIEW_ROUND = "review_round"
 USER_CONTENT_HASH = "user_content_hash"
 PRE_DEV_FIX_SHA = "pre_dev_fix_sha"
@@ -220,15 +125,11 @@ DEBOUNCE_CONFIG = "IN_REVIEW_DEBOUNCE_SECONDS"
 # FINISHES says so the way a developer does.
 PUSHED_FIX_MESSAGE = fixtures._reported("pushed fix")
 PUSHED_MESSAGE = fixtures._reported("pushed")
-RESUME_SESSION_ID = "resume_session_id"
 CONTINUE_WORD = "continue"
 FIX_FEEDBACK = "please address the typo"
 REVIEWER_FEEDBACK = ":eyes: review (round 1/3) requested changes"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
 STALE_PRE_COMMENT_HASH = "stale-hash-pre-comment"
-# A head a run never moved off, which is the head its pull request is
-# standing on: the branch is in sync with its publication when a round opens.
-UNCHANGED_SHA = PR_HEAD_SHA
 NOTHING_TO_DO_MESSAGE = "nothing to do"
 ALLOWED_AUTHOR = "geserdugarov"
 ALLOWED_AUTHORS_CONFIG = "ALLOWED_ISSUE_AUTHORS"
@@ -299,8 +200,16 @@ class _ContinueSeed:
     bookmarks: tuple = ()
 
 
-class _FixingFixtureMixin(_PatchedWorkflowMixin):
-    """Provide the common fixing-stage issue, PR, and pinned state."""
+class _FixingFixtureMixin(fixtures._PatchedWorkflowMixin):
+    """Provide the common fixing-stage issue, PR, and pinned state.
+
+    A round starts on `fixtures.DEFAULT_PR_HEAD_SHA`, the head its pull request
+    stands on, so a pull request somebody moved while the agent was out refuses
+    the push. It leaves the checkout on `fixtures.MEASURED_CANDIDATE_SHA`, which
+    is the commit the size gate proves that checkout to: in production the two
+    are one read of one worktree. A round reading that commit at both ends
+    committed nothing, and it is still the head the gate proves.
+    """
 
     def _seed(
         self,
@@ -311,8 +220,8 @@ class _FixingFixtureMixin(_PatchedWorkflowMixin):
         with_pr_number: bool = True,
         extra_state=None,
     ):
-        gh = FakeGitHubClient()
-        issue = make_issue(issue_number, label=FIXING)
+        gh = fakes.FakeGitHubClient()
+        issue = fakes.make_issue(issue_number, label=fixtures.LABEL_FIXING)
         for comment in issue_comments:
             issue.comments.append(comment)
         gh.add_issue(issue)
@@ -345,14 +254,14 @@ class _FixingFixtureMixin(_PatchedWorkflowMixin):
         defaults = {
             "number": PR_NUMBER,
             "head_branch": BRANCH,
-            "head": FakePRRef(sha=PR_HEAD_SHA),
+            "head": fakes.FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
             "mergeable": True,
             "check_state": CHECK_SUCCESS,
         }
         defaults.update(kwargs)
-        return FakePR(**defaults)
+        return fakes.FakePR(**defaults)
 
-    def _assert_failure_notice(self, scenario: IssueScenario) -> None:
+    def _assert_failure_notice(self, scenario: stage_cases.IssueScenario) -> None:
         last_comment = scenario.github.posted_comments[-1][1]
         for expected in (
             "agent command execution failed",
@@ -379,11 +288,11 @@ class _StrandedFixingFixtureMixin(_FixingFixtureMixin):
         route is spelled by `pending_fix_at` being unset, with the reviewer
         comment id as the round's only bookmark.
         """
-        reviewer_feedback = FakeComment(
+        reviewer_feedback = fakes.FakeComment(
             id=REVIEWER_FEEDBACK_ID,
             body=REVIEWER_FEEDBACK,
-            user=FakeUser(ORCHESTRATOR),
-            created_at=datetime.now(timezone.utc) - timedelta(hours=1),
+            user=fakes.FakeUser(ORCHESTRATOR),
+            created_at=datetime.now(UTC) - timedelta(hours=1),
         )
         pr = self._open_pr()
         pr.issue_comments.append(reviewer_feedback)
@@ -411,18 +320,18 @@ class _StrandedFixingFixtureMixin(_FixingFixtureMixin):
         it to. Seeded here so the two readings of one worktree cannot disagree
         by default -- a case about a checkout that MOVED seeds them apart.
         """
-        run_options.setdefault(HEAD_SHAS, (SHA_AFTER,))
-        with patch.object(worktree_paths, WORKTREE_PATH, return_value=worktree):
+        run_options.setdefault(HEAD_SHAS, (fixtures.MEASURED_CANDIDATE_SHA,))
+        with patch.object(_git_worktree_paths, WORKTREE_PATH, return_value=worktree):
             return self._run_fixing(
-                gh, issue, run_agent=_agent(), **run_options,
+                gh, issue, run_agent=fixtures._agent(), **run_options,
             )
 
     def _seed_stranded(self, *, reply_id: int = HUMAN_REPLY_ID):
-        long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-        reply = FakeComment(
+        long_ago = datetime.now(UTC) - timedelta(hours=1)
+        reply = fakes.FakeComment(
             id=reply_id,
             body=CONTINUE_WORD,
-            user=FakeUser(ALICE),
+            user=fakes.FakeUser(ALICE),
             created_at=long_ago,
         )
         pr = self._open_pr()
@@ -430,8 +339,8 @@ class _StrandedFixingFixtureMixin(_FixingFixtureMixin):
             pr=pr,
             issue_comments=[reply],
             extra_state={
-                AWAITING_HUMAN: True,
-                PARK_REASON: None,
+                fixtures.KEY_AWAITING_HUMAN: True,
+                fixtures.KEY_PARK_REASON: None,
                 PR_LAST_COMMENT_ID: PARKED_COMMENT_WATERMARK,
                 PENDING_FIX_AT: None,
                 PENDING_FIX_ISSUE_MAX_ID: None,
