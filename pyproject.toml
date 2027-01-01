@@ -77,7 +77,10 @@ dashboard = ["streamlit>=1.68.0", "plotly>=7.2.0"]
 fuzz = ["atheris>=3.1.0"]
 
 [tool.pytest.ini_options]
-# Surface skip reasons in the run summary by default. The suite carries
+# Name every failed and errored test in the run summary, and every skip with
+# its reason. The failures are asked for too because naming any kind replaces
+# pytest's own default, and come last, so a copy keeping only the end of the
+# output still says what failed. The skips, because the suite carries
 # optional checks -- MkDocs site builds, Plotly dashboard charts, Docker Compose
 # configuration, the container image's build context and its opt-in image builds,
 # and opt-in live-Postgres analytics integration -- which otherwise collapse
@@ -86,7 +89,7 @@ fuzz = ["atheris>=3.1.0"]
 # The --ignore keeps a bare `pytest` from recursing into the operator-owned
 # `analytics-db/data/` Docker bind mount, which may be unreadable and would
 # otherwise abort collection with a PermissionError on a phantom conftest.py.
-addopts = ["-rs", "--ignore=analytics-db/data"]
+addopts = ["-rsfE", "--ignore=analytics-db/data"]
 # Restrict default discovery to the tracked test tree so bare `pytest` and
 # `pytest tests` collect the same inventory without probing runtime volumes.
 testpaths = ["tests"]

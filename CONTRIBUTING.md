@@ -68,7 +68,7 @@ Before submitting a PR, run:
 ```sh
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run ruff check orchestrator tests fuzz .github/scripts
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run flake8 orchestrator tests fuzz .github/scripts --select=WPS
-env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m tests.support.parallel
 git diff --check
 ```
 

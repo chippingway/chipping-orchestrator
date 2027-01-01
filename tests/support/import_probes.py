@@ -21,8 +21,9 @@ whatever the module did.
 
 The recording is cached per target for the rest of the process, because a
 clean interpreter's answer for a module cannot vary inside a run and a guard
-sweeping a tree asks after most of its modules several times. It answers for
-this interpreter importing the named target and nothing else. A probe that
+sweeping a tree asks after most of its modules several times. The processes of
+a parallel run share it too (`tests/support/probe_recordings.py`). It answers
+for this interpreter importing the named target and nothing else. A probe that
 stages two imports in an order, or runs under an environment or a launch form
 of its own, asks a different question and keeps its own script.
 
@@ -41,6 +42,8 @@ from dataclasses import dataclass
 from functools import cache
 from textwrap import indent
 from types import MappingProxyType
+
+from tests.support.probe_recordings import recorded
 
 # The package under test, which is the prefix a layering or cost assertion
 # reads the planted set against.
@@ -131,6 +134,26 @@ class ImportProbe:
     refused: tuple[str, ...]
     modules: frozenset[str]
 
+    @classmethod
+    def read(cls, written: Mapping[str, object]) -> ImportProbe:
+        """The recording whose `written` form this is."""
+        return cls(
+            returncode=written["returncode"],
+            stderr=written["stderr"],
+            refused=tuple(written["refused"]),
+            modules=frozenset(written["modules"]),
+        )
+
+    @property
+    def written(self) -> Mapping[str, object]:
+        """This recording as the JSON the processes of a parallel run hand each other."""
+        return {
+            "returncode": self.returncode,
+            "stderr": self.stderr,
+            "refused": list(self.refused),
+            "modules": sorted(self.modules),
+        }
+
     @property
     def orchestrator_modules(self) -> frozenset[str]:
         """The planted modules that belong to the package under test."""
@@ -173,7 +196,9 @@ def run_refusing(refused: tuple[str, ...], importer: str) -> ImportProbe:
 @cache
 def probe_import(module: str) -> ImportProbe:
     """Import `module` alone with the optional page dependencies refused."""
-    return run_refusing(_OPTIONAL_ROOTS, f"import {module}")
+    return ImportProbe.read(recorded(
+        module, lambda: run_refusing(_OPTIONAL_ROOTS, f"import {module}").written,
+    ))
 
 
 def side_by_side[Answer](

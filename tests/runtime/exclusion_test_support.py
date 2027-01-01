@@ -6,6 +6,7 @@ from __future__ import annotations
 import fcntl
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from typing import TextIO
@@ -20,9 +21,7 @@ _WORKTREES_ATTR = "WORKTREES_DIR"
 # "spinning on a holder that does not exist".
 _PROMPT_SECONDS = 1.0
 _UNENDING_WAIT = "the claim never came back"
-# Long enough that a wait really has to wait, short enough not to slow the
-# suite: the assertion is that the wait outlasted it, not how long it took.
-_RELEASE_DELAY_SECONDS = 0.05
+_TIME_ATTR = "time"
 
 
 class _HostRoot(unittest.TestCase):
@@ -49,18 +48,20 @@ class _HostRoot(unittest.TestCase):
         self.addCleanup(fcntl.flock, lock_file, fcntl.LOCK_UN)
         return lock_file
 
-    def release_shortly(self, lock_file: TextIO) -> None:
-        """Give that claim back from another thread, once a wait is under way.
+    def release_on_a_retry(self, lock_file: TextIO) -> None:
+        """Give that claim back once a wait for it pauses before asking again.
+
+        In place of the pause, so a refusal is what releases the host and no
+        clock is: a claim that does not wait finds it still held.
 
         Unlocking is idempotent, so the cleanup that also unlocks this handle
-        is free to run before or after: `LOCK_UN` on a file this process no
-        longer holds is not an error.
+        is free to run after: `LOCK_UN` on a file this process no longer holds
+        is not an error.
         """
-        threading.Timer(
-            _RELEASE_DELAY_SECONDS,
-            fcntl.flock,
-            args=(lock_file, fcntl.LOCK_UN),
-        ).start()
+        watched = patch.object(host_lock, _TIME_ATTR, wraps=time)
+        clock = watched.start()
+        self.addCleanup(watched.stop)
+        clock.sleep.side_effect = lambda _seconds: fcntl.flock(lock_file, fcntl.LOCK_UN)
 
     def taken_elsewhere(self, flags: int) -> bool:
         """Whether another process could claim this host right now."""

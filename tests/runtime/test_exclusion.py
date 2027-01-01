@@ -13,17 +13,16 @@ a claim taken through one handle is refused through the other exactly as it
 would be across a fork -- which is what lets the overlap cases be driven here
 at all.
 
-Every wait a test drives is released from a thread. The waiting side of this
-contract has no deadline by design: a poller may not go on while a pass
-deletes, so what ends its wait is the pass giving the host back and nothing
-else.
+The wait a test drives is released from inside it, where it pauses between two
+asks. The waiting side of this contract has no deadline by design: a poller may
+not go on while a pass deletes, so what ends its wait is the pass giving the
+host back and nothing else.
 """
 
 from __future__ import annotations
 
 import fcntl
 import logging
-import time
 from unittest.mock import patch
 
 from orchestrator import config
@@ -44,8 +43,6 @@ _BROKEN_LOG = "could not be worked with"
 # have waited raises `BlockingIOError`, which is the whole of the distinction
 # under test.
 _BROKEN_LOCK = OSError("flock is not supported here")
-_RETRY_ATTR = "_PRESENCE_RETRY_SECONDS"
-_BRIEF_RETRY_SECONDS = 0.01
 
 
 class LivePollingProcessTest(_support._HostRoot):
@@ -105,18 +102,15 @@ class PollingWaitsForAPassTest(_support._HostRoot):
     """
 
     def test_it_waits_until_the_pass_releases(self) -> None:
-        self.release_shortly(self.held_elsewhere(fcntl.LOCK_EX))
-        asked = time.monotonic()
+        self.release_on_a_retry(self.held_elsewhere(fcntl.LOCK_EX))
         with (
-            patch.object(host_lock, _RETRY_ATTR, _BRIEF_RETRY_SECONDS),
             self.assertLogs(_RUNTIME_LOGGER, level=logging.INFO) as logs,
             exclusion.polling_presence(),
         ):
-            # It got in only after the pass gave the host back, and it is
-            # holding a presence now: no pass may start beside it.
-            self.assertGreaterEqual(
-                time.monotonic() - asked, _support._RELEASE_DELAY_SECONDS,
-            )
+            # It got in only after the pass gave the host back, so another
+            # poller could too, and it is holding a presence now: no pass may
+            # start beside it.
+            self.assertTrue(self.taken_elsewhere(fcntl.LOCK_SH))
             self.assertFalse(self.taken_elsewhere(fcntl.LOCK_EX))
             self.assertTrue(any(
                 _WAITING_LOG in message for message in logs.output

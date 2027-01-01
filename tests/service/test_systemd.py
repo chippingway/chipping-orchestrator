@@ -11,8 +11,9 @@ from orchestrator.service import systemd
 from tests.service import init_test_support as _support
 
 _EXITED = 3
-# Long enough that a command still running at the bound is plainly cut short.
-_LONG_SLEEP_SECONDS = "30"
+# Long enough that a command cut short at the bound ends well inside half of it,
+# however loaded the host.
+_LONG_SLEEP_SECONDS = "120"
 _BOUND_SECONDS = 0.2
 _NO_BUS = "Failed to connect to bus: No medium found"
 _NO_SYSTEMCTL = "systemctl cannot be run (no such file)"

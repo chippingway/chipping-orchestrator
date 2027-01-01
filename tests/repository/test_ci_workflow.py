@@ -140,8 +140,8 @@ _PYTEST_STEP = (
     f"name: {_PYTEST_STEP_NAME}",
     "        env:",
     "          COVERAGE_CORE: sysmon",
-    "        run: poetry run python -m pytest tests --ignore=tests/repository"
-    + " --cov=orchestrator --cov-report=term-missing",
+    "        run: poetry run python -m tests.support.parallel tests"
+    + " --ignore=tests/repository --cov=orchestrator",
 )
 
 _BUILD_COMMAND = "run: poetry build"

@@ -14,6 +14,9 @@ _ALPHA_REPO = "alpha/one"
 _BETA_REPO = "beta/two"
 _WORKER_WAIT_SECONDS = 5.0
 _FAST_WAIT_SECONDS = 2.0
+# How long the slow handler runs unless the test lets it go, which every test
+# does: long enough that no loaded host gets through a pass slower than that.
+_SLOW_HANDLER_SECONDS = 60.0
 _SCHEDULER_POLL_SECONDS = 0.01
 
 
@@ -91,12 +94,14 @@ class CrossPollProbe:
     def __init__(self) -> None:
         self.alpha_started = threading.Event()
         self.alpha_release = threading.Event()
+        self.alpha_done = threading.Event()
         self.beta_done = threading.Event()
         self.current_pass = 0
 
     def slow_alpha(self) -> None:
         self.alpha_started.set()
-        self.alpha_release.wait(timeout=_WORKER_WAIT_SECONDS)
+        self.alpha_release.wait(timeout=_SLOW_HANDLER_SECONDS)
+        self.alpha_done.set()
 
     def quick_beta(self) -> None:
         self.beta_done.set()

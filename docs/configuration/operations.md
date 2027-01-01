@@ -2261,6 +2261,11 @@ wheel and sdist smoke installs. Each job installs Poetry 2.5.1 with `pipx`, chec
 with `poetry sync --no-interaction`. `poetry run` executes the checks without changing the environment. The coverage
 report sets no minimum threshold.
 
+Both jobs run their tests with [`python -m tests.support.parallel`](../development.md#running-the-tests), which splits
+the test files over several pytest processes and runs one per processor of the runner at a time. In the `ci` job each
+process measures its own coverage, and the one report covers the data of all of them, as if one process had run every
+test.
+
 A job that runs on one interpreter, in any workflow, runs on the newest the matrix tests: `lint`, `repository`, the
 documentation `build`, and the vulnerability scan run on Python 3.14. Running `tests/repository/` there and nowhere
 else leaves two things unproven on older interpreters. `test_clean_imports.py`, the sweep that imports every module in
@@ -2314,9 +2319,9 @@ waiting or started.
 block, the interpreter matrix and its floor against `requires-python`, `lint` as the one job running the two lint
 commands, on the matrix's last entry, the pytest step's coverage core, the packaging steps, and this page's versions
 against the matrix that proves them.
-[`../../tests/repository/test_ci_test_jobs.py`](../../tests/repository/test_ci_test_jobs.py) reads the pytest commands,
+[`../../tests/repository/test_ci_test_jobs.py`](../../tests/repository/test_ci_test_jobs.py) reads the test commands,
 each `--ignore` included, and holds every directory under `tests/` to one of the two jobs: `tests/repository/` to
-`repository`, and every other to the matrix.
+`repository`, and every other to the matrix. It refuses a step that runs plain `pytest`.
 [`../../tests/repository/test_workflow_interpreters.py`](../../tests/repository/test_workflow_interpreters.py) holds
 every workflow to the one-interpreter rule: only a job's `strategy:` section can name several versions, and a
 `python-version` anywhere else in a job has to be the last entry of the `ci` matrix, as does the only version a job's

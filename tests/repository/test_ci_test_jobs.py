@@ -3,14 +3,17 @@
 """Which CI job runs the tests in which directory.
 
 The `repository` job runs `tests/repository/` once, on one interpreter, and
-every leg of the `ci` matrix runs the rest. The two are separate pytest
-commands, so a directory one leaves out runs only where the other names it: a
-directory both leave out runs nowhere, while every job stays green. The
-directories are read off disk and off the commands themselves, each `--ignore`
-included, so a directory added under `tests/` has a job the day it lands.
+every leg of the `ci` matrix runs the rest. The two are separate runs of the
+parallel command (`python -m tests.support.parallel`), so a directory one
+leaves out runs only where the other names it: a directory both leave out runs
+nowhere, while every job stays green. The directories are read off disk and off
+the commands themselves, each `--ignore` included, so a directory added under
+`tests/` has a job the day it lands.
 
-Nothing in the tree runs the workflow -- GitHub does -- so a pytest command
+Nothing in the tree runs the workflow -- GitHub does -- so a test command
 written in a form this reader cannot follow is refused rather than guessed at.
+A plain `pytest`, which would run the same tests in one process, is one of
+those forms.
 """
 from __future__ import annotations
 
@@ -32,38 +35,41 @@ _MATRIX_JOB = "ci"
 _REPOSITORY_STEP_NAME = "Repository tests (pytest)"
 _REPOSITORY_STEP = (
     f"name: {_REPOSITORY_STEP_NAME}",
-    "        run: poetry run python -m pytest tests/repository",
+    "        run: poetry run python -m tests.support.parallel tests/repository",
 )
 _REPEAT = re.compile(r"^ +strategy:", re.MULTILINE)
 # A key that would skip a job or one of its steps, or let it pass over a
 # failing one.
 _SKIP = re.compile(r"^ +(?:- )?(?:if|continue-on-error):", re.MULTILINE)
 
-_PYTEST = re.compile(r"\bpytest\b")
-# A pytest run as a job spells one, and the arguments it passes.
-_PYTEST_RUN = re.compile(r"(?:poetry run )?(?:python -m )?pytest (.+)")
+# A command naming either way of running tests.
+_TESTING = re.compile(r"\bpytest\b|\btests\.support\.parallel\b")
+# A test run as a job spells one, and the arguments it passes.
+_TEST_RUN = re.compile(r"(?:poetry run )?python -m tests\.support\.parallel (.+)")
 _IGNORE = "--ignore="
-# The options that change what a run reports and not which tests it runs.
-_REPORTING = ("--cov=", "--cov-report=")
+# The option that changes what a run reports and not which tests it runs.
+_REPORTING = "--cov="
 
-_ALL = "poetry run python -m pytest tests"
-# Forms whose tests this reader cannot tell: a run narrowed by an expression,
-# by a test, by a pattern, or to one file, an option holding its value in the
-# next word, a run given no path, and one behind another word of its command.
+_ALL = "poetry run python -m tests.support.parallel tests"
+# Forms whose tests this reader cannot tell: a run in one pytest process, one
+# narrowed by an expression, by a test, by a pattern, or to one file, an option
+# holding its value in the next word, a run given no path, and one behind
+# another word of its command.
 _UNREAD = (
+    "poetry run python -m pytest tests",
     f"{_ALL} -k layout",
     f"{_ALL} --deselect=tests/git/test_imports.py::GitImportTest",
     f"{_ALL} --ignore-glob=tests/g*",
     f"{_ALL} --ignore=tests/repository/test_ci_workflow.py",
     f"{_ALL} --ignore tests/git",
-    "poetry run pytest tests/repository/test_ci_workflow.py",
-    "poetry run pytest",
+    f"{_ALL}/repository/test_ci_workflow.py",
+    "poetry run python -m tests.support.parallel",
     f"echo {_ALL}",
 )
 
 
 def _directories(arguments: list[str]) -> set[Path]:
-    """Each directory with a module in or under it that a pytest run given `arguments` collects from."""
+    """Each directory with a module in or under it that a run given `arguments` collects from."""
     named: list[Path] = []
     ignored: list[Path] = []
     for argument in arguments:
@@ -71,7 +77,7 @@ def _directories(arguments: list[str]) -> set[Path]:
             continue
         path = _REPO_ROOT / argument.removeprefix(_IGNORE)
         if not path.is_dir():
-            raise ValueError(f"A pytest run takes an argument this reader does not read: {argument}")
+            raise ValueError(f"A test run takes an argument this reader does not read: {argument}")
         (ignored if argument.startswith(_IGNORE) else named).append(path)
     return {
         directory for directory in module_directories(TESTS_ROOT)
@@ -81,14 +87,14 @@ def _directories(arguments: list[str]) -> set[Path]:
 
 
 def _run_directories(job: str) -> set[Path]:
-    """Each directory the pytest commands of `job` collect from, none where it runs no pytest."""
+    """Each directory the test runs of `job` collect from, none where it runs no test."""
     collected: set[Path] = set()
     for command in run_commands(job):
-        if not _PYTEST.search(command):
+        if not _TESTING.search(command):
             continue
-        run = _PYTEST_RUN.fullmatch(command)
+        run = _TEST_RUN.fullmatch(command)
         if run is None:
-            raise ValueError(f"A command names pytest in a form this reader does not read: {command}")
+            raise ValueError(f"A command runs tests in a form this reader does not read: {command}")
         collected |= _directories(run[1].split())
     return collected
 
@@ -125,7 +131,7 @@ class CiTestJobsTest(unittest.TestCase):
         self.assertNotRegex(job, _REPEAT)
 
 
-class PytestCommandReadingTest(unittest.TestCase):
+class TestCommandReadingTest(unittest.TestCase):
     """What the reader above counts as a directory a job runs."""
 
     def test_an_ignored_directory_is_left_out(self) -> None:
@@ -134,7 +140,7 @@ class PytestCommandReadingTest(unittest.TestCase):
         cases = (
             (f"      - run: {_ALL} --cov=orchestrator\n", on_disk),
             (f"      - run: {_ALL} --ignore=tests/git\n", on_disk - git),
-            ("      - run: poetry run pytest tests/git\n", git),
+            (f"      - run: {_ALL}/git\n", git),
             (f"      - name: {_ALL}\n        run: 'true'  # {_ALL}\n", set()),
         )
         for steps, directories in cases:

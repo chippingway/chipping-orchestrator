@@ -267,18 +267,21 @@ _DEEP_REPLY = f"{_DEEP_SHOWN}\ndemo-middle{_PAST_DEPTH_RUN}ndemo-last"
 
 # A credential holding a run of backslashes, and a refused line holding its
 # escaped spelling twice: once spoiled at its end, once whole.
-_RUN = 26
+_RUN = 32
 _RUN_OF_BACKSLASHES = _BACKSLASH * _RUN
 _RUN_TOKEN = f"mock-run-token{_RUN_OF_BACKSLASHES}-end"
 _RUN_ESCAPED = _RUN_OF_BACKSLASHES * 2
 _RUN_SPELLED = f"mock-run-token{_RUN_ESCAPED}"
 _RUN_LINE = f"{_UNCLOSED}{_RUN_SPELLED}-x {_RUN_SPELLED}-end"
-_RUN_SECONDS = 1
+# The processor time recording such a line stays well inside, where splits tried
+# one way at a time would multiply past it. Time spent waiting for a busy
+# processor is none of it, so how loaded the host is decides nothing.
+_RUN_SECONDS = 10
 
 # A credential written out as many backslash escapes, and a refused line
 # holding twice as many, spoiled at its end: every way to split the runs is
 # tracked at once rather than tried in turn, and nothing matches.
-_ESCAPED_RUNS = 24
+_ESCAPED_RUNS = 32
 _RUNS_WRITTEN = _ESCAPED_BACKSLASH * _ESCAPED_RUNS
 _RUNS_SPOILED = _RUNS_WRITTEN * 2
 _RUNS_TOKEN = f"fixture-first\n{_RUNS_WRITTEN}fixture-last"
@@ -459,8 +462,8 @@ class OwnCredentialTest(_support.SinkCase):
         for environment, line, shown in _BOUNDED:
             with self.subTest(credentials=tuple(environment)), patch.dict(os.environ, environment):
                 self.path.unlink(missing_ok=True)
-                excerpt, elapsed = self._timed(line)
-                self.assertLess(elapsed, _RUN_SECONDS)
+                excerpt, spent = self._timed(line)
+                self.assertLess(spent, _RUN_SECONDS)
                 self.assertEqual(excerpt[_support.TEXT], shown)
 
     def test_a_cut_cannot_hide_a_sink_spelling(self) -> None:
@@ -490,10 +493,10 @@ class OwnCredentialTest(_support.SinkCase):
                 self.assertEqual(_excerpted(self.record(message)[0]), kept)
 
     def _timed(self, line: str) -> tuple[dict, float]:
-        """The excerpt one refused `line` is recorded with, and how long recording it took."""
-        started = time.perf_counter()
+        """The excerpt one refused `line` is recorded with, and the processor time recording it took."""
+        started = time.thread_time()
         recorded = self.record(_support.reply(line))
-        return recorded[0][_support.EXCERPT_FIELD], time.perf_counter() - started
+        return recorded[0][_support.EXCERPT_FIELD], time.thread_time() - started
 
 
 def _excerpted(record: dict) -> tuple[str, str | None]:

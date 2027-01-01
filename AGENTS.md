@@ -83,7 +83,7 @@ The repo targets Python 3.12+ and installs from the lockfile with
 
 ```sh
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry sync                                   # runtime + dev deps from poetry.lock
-env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run pytest tests                       # run the test suite
+env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m tests.support.parallel    # run the test suite, one process per CPU
 env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m orchestrator run --once  # one polling tick then exit
 ```
 

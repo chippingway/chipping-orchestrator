@@ -1239,7 +1239,9 @@ request. The `lint` job runs `ruff check orchestrator tests fuzz .github/scripts
 3.14, under a 15-minute job timeout. The `ci` job runs every other test directory with an informational missing-line
 coverage report, `poetry build`, and, from the wheel and sdist in fresh environments with their declared runtime
 dependencies, a launch of `chipping-orchestrator --help` and a read of both packaged `.env` templates, as separate
-mandatory steps. It runs that set on Python 3.12, 3.13, and 3.14 — the versions a run proves, out of the open-ended
+mandatory steps. Both jobs run their tests with the
+[parallel command](development.md#running-the-tests), one pytest process per processor of the runner at a time.
+The `ci` job runs its set on Python 3.12, 3.13, and 3.14 — the versions a run proves, out of the open-ended
 range `requires-python = ">=3.12"` admits — under a 30-minute job timeout, and on every one of them coverage.py
 measures lines with its `sys.monitoring` core (`COVERAGE_CORE=sysmon`). The sweep that imports every module and the
 tests of the scripts the container image runs are in `tests/repository/`, so neither is run on Python 3.12, the
