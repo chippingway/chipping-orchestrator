@@ -2250,13 +2250,26 @@ repository, and every entry sharing its clone, back to `REPOS`.
 
 ## Continuous integration
 
-[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs two jobs on every push to `main` and every
-pull request. The `lint` job runs Ruff and WPS once, on Python 3.12, the oldest interpreter the distribution supports:
-their verdict is a fact about the tree rather than the interpreter, so no matrix leg repeats it. The `ci` job runs
-pytest with an informational coverage report, `poetry build`, and separate wheel and sdist smoke installs. Each job
-installs Poetry 2.5.1 with `pipx`, checks the committed [`../../poetry.lock`](../../poetry.lock) with
-`poetry check --lock`, then installs runtime and development dependencies with `poetry sync --no-interaction`.
-`poetry run` executes the checks without changing the environment. The coverage report sets no minimum threshold.
+[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs three jobs on every push to `main` and every
+pull request. The `lint` job runs Ruff and WPS once, on Python 3.14: their verdict is a fact about the tree rather than
+the interpreter, so no matrix leg repeats it. The `repository` job runs the tests under `tests/repository/` once, on
+Python 3.14: they check the repository's own files — Compose files, shell scripts, workflows, Dockerfiles, docs, and
+layout — and few of them could answer differently on another interpreter, so every matrix leg leaves the directory
+out. The `ci` job runs every other test directory with an informational coverage report, `poetry build`, and separate
+wheel and sdist smoke installs. Each job installs Poetry 2.5.1 with `pipx`, checks the committed
+[`../../poetry.lock`](../../poetry.lock) with `poetry check --lock`, then installs runtime and development dependencies
+with `poetry sync --no-interaction`. `poetry run` executes the checks without changing the environment. The coverage
+report sets no minimum threshold.
+
+A job that runs on one interpreter, in any workflow, runs on the newest the matrix tests: `lint`, `repository`, the
+documentation `build`, and the vulnerability scan run on Python 3.14. Running `tests/repository/` there and nowhere
+else leaves two things unproven on older interpreters. `test_clean_imports.py`, the sweep that imports every module in
+a fresh process, and `test_fuzz_targets.py`, which replays the fuzz seeds, could in principle answer differently on
+another interpreter, and run on neither 3.12 nor 3.13. The tests of the scripts the container image runs —
+`test_polling_start_checks.py` and `test_agent_bootstrap.py` for its start checks and `test_reachability_probes.py`
+for its probes — do not run on the image's Python, which is 3.12. Two checks keep Python 3.12, the oldest interpreter
+the distribution supports, proven: the `ci (3.12)` leg runs the rest of the suite on it, and Ruff reads that floor from
+`requires-python` and refuses newer syntax on whatever interpreter it runs.
 
 The `ci` job runs its set on Python 3.12, 3.13, and 3.14. These are the versions CI verifies within the range
 [`../../pyproject.toml`](../../pyproject.toml) admits: `requires-python = ">=3.12"` names a floor and no ceiling, so a
@@ -2266,7 +2279,7 @@ which `poetry env use "$(command -v python)"` selects explicitly. `fail-fast: fa
 when one fails. Every leg's pytest step sets `COVERAGE_CORE=sysmon`, so coverage.py measures lines with its
 `sys.monitoring` core on every interpreter rather than with the C tracer it defaults to below 3.14. Where it cannot
 use that core it prints a warning with the slug `no-sysmon` and falls back to its default. Branch protection must
-require `lint`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)`
+require `lint`, `repository`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)`
 ([`../security.md#required-checks`](../security.md#required-checks)).
 
 The packaging steps prove the distribution independently of the editable checkout. `poetry build` uses poetry-core
@@ -2284,22 +2297,28 @@ template owner imports no configuration at all.
 builds both artifacts with `poetry build` into temporary storage and checks that each carries the two templates with
 the text the checkout holds.
 
-The `ci` job declares `timeout-minutes: 30` and the `lint` job `timeout-minutes: 10`, each above what a green run of
-the job takes and far under the six-hour default GitHub would otherwise cancel it at; the reasoning that ceiling
-serves is the same one the scans below are bounded by. The workflow also declares a `concurrency` group of
+The `ci` job declares `timeout-minutes: 30`, the `repository` job `timeout-minutes: 15`, and the `lint` job
+`timeout-minutes: 10`, each above what a green run of the job takes and far under the six-hour default GitHub would
+otherwise cancel it at; the reasoning that ceiling serves is the same one the scans below are bounded by. The workflow
+also declares a `concurrency` group of
 `${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}` with
 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. A pull request runs in a lane per ref, and a second
-push cancels the run its own earlier push started rather than leaving two runs racing for a runner and reporting
-checks against a commit nobody is reviewing. Every other run — a push to `main` above all — is keyed on its own run
-id, so it shares a group with nothing. That, rather than the flag, is what makes those runs uncancellable:
+push cancels the run its own earlier push started rather than leaving two runs racing for a runner and reporting checks
+against a commit nobody is reviewing. Every other run — a push to `main` above all — is keyed on its own run id, so it
+shares a group with nothing. That, rather than the flag, is what makes those runs uncancellable:
 `cancel-in-progress: false` protects a run that has started, but GitHub keeps at most one pending run per group and
 cancels the one each newcomer replaces, so under a shared group a third push would evict a queued `main` run while the
 first still held the runner. A CI run on `main` is the record of what that commit does, and no later push may erase it,
 waiting or started.
 [`../../tests/repository/test_ci_workflow.py`](../../tests/repository/test_ci_workflow.py) holds that concurrency
 block, the interpreter matrix and its floor against `requires-python`, `lint` as the one job running the two lint
-commands, on that floor, the pytest step's coverage core, the packaging steps, and this page's versions against the
-matrix that proves them.
+commands, on the matrix's last entry, the pytest step's coverage core, the packaging steps, and this page's versions
+against the matrix that proves them.
+[`../../tests/repository/test_ci_test_jobs.py`](../../tests/repository/test_ci_test_jobs.py) reads the pytest commands,
+each `--ignore` included, and holds every directory under `tests/` to one of the two jobs: `tests/repository/` to
+`repository`, and every other to the matrix.
+[`../../tests/repository/test_workflow_interpreters.py`](../../tests/repository/test_workflow_interpreters.py) fails on
+a job, in any workflow, that names one `python-version` other than the matrix's last entry.
 
 Ruff rules live in [`../../pyproject.toml`](../../pyproject.toml) under `[tool.ruff.lint]`; WPS is selected inline so
 Flake8 does not duplicate Ruff's checks; dev tools are declared in `[dependency-groups]`. The only on-disk Flake8
@@ -2714,7 +2733,7 @@ the generated links, heading anchors, search index, sitemap, [page descriptions]
 buttons of that output instead of building a copy of its own. A directory it names that holds no built site fails the
 check rather than being rebuilt or skipped. Without the variable, the same `pytest` command builds a fresh strict copy
 into a temporary directory. Links in the Markdown sources are checked by `tests/repository/test_doc_links.py`, which
-needs no documentation builder and runs with the rest of the suite in [Continuous integration](#continuous-integration).
+needs no documentation builder and runs in the `repository` job of [Continuous integration](#continuous-integration).
 The `docs` group is separate from runtime and development dependencies, so the default `poetry sync` does not install
 the documentation builder.
 

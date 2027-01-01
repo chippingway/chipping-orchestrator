@@ -18,13 +18,14 @@ nothing else can enter is what keeps it.
 The interpreter matrix decides what "the tests passed" covers. It names the
 versions a run proves rather than the ones the distribution admits --
 `requires-python` sets a floor and no ceiling -- so the floor is the one end
-held against the manifest below.
+held against the manifest below. Which test directories its legs run, and
+which the `repository` job runs once, is held in `test_ci_test_jobs`.
 
 The `lint` job decides whether a run lints at all. Ruff's and WPS's verdicts
 are facts about the tree rather than the interpreter, so one job runs both,
-once per run, on the floor, and no matrix leg repeats them; an edit that drops
-them from every job would leave CI green over a lint failure, and nothing but
-this file reads which job runs them.
+once per run, on the newest interpreter the matrix tests, and no matrix leg
+repeats them; an edit that drops them from every job would leave CI green over
+a lint failure, and nothing but this file reads which job runs them.
 
 The coverage core decides what the pytest step costs. Below 3.14 coverage.py
 traces with its C tracer unless told otherwise, so every leg names the
@@ -56,10 +57,10 @@ _MANIFEST = _REPO_ROOT / "pyproject.toml"
 _ENCODING = "utf-8"
 
 # Every interpreter the workflow installs, tests, and smoke-tests the wheel
-# under, in matrix order. The first is the floor `requires-python` declares,
-# and the one the `lint` job runs on; the last is simply the newest one a run
-# covers.
+# under, in matrix order. The first is the floor `requires-python` declares;
+# the last is the newest one a run covers, and the one the `lint` job runs on.
 _PYTHON_VERSIONS = ("3.12", "3.13", "3.14")
+_NEWEST = _PYTHON_VERSIONS[-1]
 
 # The ref keys a pull request's lane; the run id gives every other run a lane
 # of its own, which no later run can be queued into and evict it from.
@@ -72,9 +73,9 @@ _CONCURRENCY_BLOCK = "\n".join((
 
 _LINT_JOB = "lint"
 _MATRIX_JOB = "ci"
-# The floor as the lint job's setup step names it, on a line of its own rather
-# than in a comment.
-_LINT_INTERPRETER = re.compile(rf'^ +python-version: "{_PYTHON_VERSIONS[0]}"$', re.MULTILINE)
+# The newest tested interpreter as the lint job's setup step names it, on a line
+# of its own rather than in a comment.
+_LINT_INTERPRETER = re.compile(rf'^ +python-version: "{_NEWEST}"$', re.MULTILINE)
 # The two lint commands, over the paths and selection the develop skill lints
 # locally, each a whole command, as a job runs it on a `run:` line or in a block.
 _LINT_COMMANDS = (
@@ -139,7 +140,8 @@ _PYTEST_STEP = (
     f"name: {_PYTEST_STEP_NAME}",
     "        env:",
     "          COVERAGE_CORE: sysmon",
-    "        run: poetry run python -m pytest tests --cov=orchestrator --cov-report=term-missing",
+    "        run: poetry run python -m pytest tests --ignore=tests/repository"
+    + " --cov=orchestrator --cov-report=term-missing",
 )
 
 _BUILD_COMMAND = "run: poetry build"
@@ -228,7 +230,7 @@ class CiPythonMatrixTest(unittest.TestCase):
 
 
 class CiLintJobTest(unittest.TestCase):
-    def test_one_job_lints_once_on_the_floor(self) -> None:
+    def test_one_job_lints_once_on_the_newest(self) -> None:
         ci_jobs = jobs(_workflow())
         linting = [
             job for job in ci_jobs

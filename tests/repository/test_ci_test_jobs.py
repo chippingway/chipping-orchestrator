@@ -1,0 +1,147 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+"""Which CI job runs the tests in which directory.
+
+The `repository` job runs `tests/repository/` once, on one interpreter, and
+every leg of the `ci` matrix runs the rest. The two are separate pytest
+commands, so a directory one leaves out runs only where the other names it: a
+directory both leave out runs nowhere, while every job stays green. The
+directories are read off disk and off the commands themselves, each `--ignore`
+included, so a directory added under `tests/` has a job the day it lands.
+
+Nothing in the tree runs the workflow -- GitHub does -- so a pytest command
+written in a form this reader cannot follow is refused rather than guessed at.
+"""
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+from tests.repository.layout_test_support import TESTS_ROOT, module_directories
+from tests.repository.workflow_jobs_test_support import jobs, run_commands, step_lines, workflow_text
+
+_REPO_ROOT = TESTS_ROOT.parent
+_REPOSITORY_TESTS = TESTS_ROOT / "repository"
+_GIT_TESTS = TESTS_ROOT / "git"
+_REPOSITORY_JOB = "repository"
+_MATRIX_JOB = "ci"
+
+# The repository job's pytest step, line for line, so nothing beside the
+# command can narrow it or forgive its failure.
+_REPOSITORY_STEP_NAME = "Repository tests (pytest)"
+_REPOSITORY_STEP = (
+    f"name: {_REPOSITORY_STEP_NAME}",
+    "        run: poetry run python -m pytest tests/repository",
+)
+_REPEAT = re.compile(r"^ +strategy:", re.MULTILINE)
+# A key that would skip a job or one of its steps, or let it pass over a
+# failing one.
+_SKIP = re.compile(r"^ +(?:- )?(?:if|continue-on-error):", re.MULTILINE)
+
+_PYTEST = re.compile(r"\bpytest\b")
+# A pytest run as a job spells one, and the arguments it passes.
+_PYTEST_RUN = re.compile(r"(?:poetry run )?(?:python -m )?pytest (.+)")
+_IGNORE = "--ignore="
+# The options that change what a run reports and not which tests it runs.
+_REPORTING = ("--cov=", "--cov-report=")
+
+_ALL = "poetry run python -m pytest tests"
+# Forms whose tests this reader cannot tell: a run narrowed by an expression,
+# by a test, by a pattern, or to one file, an option holding its value in the
+# next word, a run given no path, and one behind another word of its command.
+_UNREAD = (
+    f"{_ALL} -k layout",
+    f"{_ALL} --deselect=tests/git/test_imports.py::GitImportTest",
+    f"{_ALL} --ignore-glob=tests/g*",
+    f"{_ALL} --ignore=tests/repository/test_ci_workflow.py",
+    f"{_ALL} --ignore tests/git",
+    "poetry run pytest tests/repository/test_ci_workflow.py",
+    "poetry run pytest",
+    f"echo {_ALL}",
+)
+
+
+def _directories(arguments: list[str]) -> set[Path]:
+    """Each directory with a module in or under it that a pytest run given `arguments` collects from."""
+    named: list[Path] = []
+    ignored: list[Path] = []
+    for argument in arguments:
+        if argument.startswith(_REPORTING):
+            continue
+        path = _REPO_ROOT / argument.removeprefix(_IGNORE)
+        if not path.is_dir():
+            raise ValueError(f"A pytest run takes an argument this reader does not read: {argument}")
+        (ignored if argument.startswith(_IGNORE) else named).append(path)
+    return {
+        directory for directory in module_directories(TESTS_ROOT)
+        if any(map(directory.is_relative_to, named))
+        and not any(map(directory.is_relative_to, ignored))
+    }
+
+
+def _run_directories(job: str) -> set[Path]:
+    """Each directory the pytest commands of `job` collect from, none where it runs no pytest."""
+    collected: set[Path] = set()
+    for command in run_commands(job):
+        if not _PYTEST.search(command):
+            continue
+        run = _PYTEST_RUN.fullmatch(command)
+        if run is None:
+            raise ValueError(f"A command names pytest in a form this reader does not read: {command}")
+        collected |= _directories(run[1].split())
+    return collected
+
+
+def _job(steps: str) -> str:
+    """The block of a job taking `steps`, read as the workflow's own jobs are."""
+    return jobs(f"jobs:\n  {_MATRIX_JOB}:\n    steps:\n{steps}")[_MATRIX_JOB]
+
+
+class CiTestJobsTest(unittest.TestCase):
+    def test_every_test_directory_runs_in_one_job(self) -> None:
+        own = set(module_directories(_REPOSITORY_TESTS))
+        testing = {
+            job: directories
+            for job, block in jobs(workflow_text("ci.yml")).items()
+            if (directories := _run_directories(block))
+        }
+        self.assertEqual(testing, {
+            _REPOSITORY_JOB: own,
+            _MATRIX_JOB: set(module_directories(TESTS_ROOT)) - own,
+        })
+
+    def test_no_testing_job_is_skipped(self) -> None:
+        ci_jobs = jobs(workflow_text("ci.yml"))
+        for job in (_REPOSITORY_JOB, _MATRIX_JOB):
+            with self.subTest(job=job):
+                self.assertNotRegex(ci_jobs[job], _SKIP)
+
+    def test_the_repository_tests_run_once(self) -> None:
+        job = jobs(workflow_text("ci.yml"))[_REPOSITORY_JOB]
+        # The job's last step, so the blank line before the next job is its last line.
+        step = tuple(filter(None, step_lines(job, _REPOSITORY_STEP_NAME)))
+        self.assertEqual(step, _REPOSITORY_STEP)
+        self.assertNotRegex(job, _REPEAT)
+
+
+class PytestCommandReadingTest(unittest.TestCase):
+    """What the reader above counts as a directory a job runs."""
+
+    def test_an_ignored_directory_is_left_out(self) -> None:
+        on_disk = set(module_directories(TESTS_ROOT))
+        git = set(module_directories(_GIT_TESTS))
+        cases = (
+            (f"      - run: {_ALL} --cov=orchestrator\n", on_disk),
+            (f"      - run: {_ALL} --ignore=tests/git\n", on_disk - git),
+            ("      - run: poetry run pytest tests/git\n", git),
+            (f"      - name: {_ALL}\n        run: 'true'  # {_ALL}\n", set()),
+        )
+        for steps, directories in cases:
+            with self.subTest(steps=steps):
+                self.assertEqual(_run_directories(_job(steps)), directories)
+
+    def test_an_unread_run_is_refused(self) -> None:
+        for command in _UNREAD:
+            with self.subTest(command=command), self.assertRaises(ValueError):
+                _run_directories(_job(f"      - run: {command}\n"))

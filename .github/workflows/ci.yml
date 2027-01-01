@@ -26,8 +26,10 @@ concurrency:
 
 jobs:
   # The lint verdict is a fact about the tree, not about the interpreter, so
-  # one job reaches it once per push on the oldest version the distribution
-  # supports instead of every matrix leg spending minutes on the same answer.
+  # one job reaches it once per push instead of every matrix leg spending
+  # minutes on the same answer. Like every job that runs on one interpreter,
+  # it runs on the newest the matrix below tests; Ruff still refuses syntax
+  # newer than the floor, which it reads from `requires-python`.
   lint:
     runs-on: ubuntu-latest
     # The WPS pass takes a few minutes; a hung one fails well inside this
@@ -38,7 +40,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Install Poetry
         run: pipx install "poetry==2.5.1"
@@ -57,6 +59,38 @@ jobs:
 
       - name: Lint (wemake-python-styleguide)
         run: poetry run flake8 orchestrator tests fuzz .github/scripts --select=WPS
+
+  # The tests under `tests/repository` check the repository's own files --
+  # Compose files, shell scripts, workflows, Dockerfiles, docs, layout -- and
+  # few of them could answer differently on another interpreter, so one job
+  # runs the directory once and every matrix leg leaves it out.
+  repository:
+    runs-on: ubuntu-latest
+    # A green run takes several minutes, most of them importing each module in
+    # a process of its own; a hung one fails here rather than at GitHub's
+    # six-hour default.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry
+        run: pipx install "poetry==2.5.1"
+
+      - name: Select the interpreter
+        run: poetry env use "$(command -v python)"
+
+      - name: Check the lockfile
+        run: poetry check --lock
+
+      - name: Install from lock
+        run: poetry sync --no-interaction
+
+      - name: Repository tests (pytest)
+        run: poetry run python -m pytest tests/repository
 
   ci:
     runs-on: ubuntu-latest
@@ -103,7 +137,7 @@ jobs:
       - name: Tests (pytest)
         env:
           COVERAGE_CORE: sysmon
-        run: poetry run python -m pytest tests --cov=orchestrator --cov-report=term-missing
+        run: poetry run python -m pytest tests --ignore=tests/repository --cov=orchestrator --cov-report=term-missing
 
       - name: Build distributions
         run: poetry build
