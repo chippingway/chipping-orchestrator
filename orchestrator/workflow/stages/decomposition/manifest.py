@@ -1,13 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""One fenced block at the end of a decomposer reply, or a reason it is not one.
-
-The decompose prompt promises exactly one `orchestrator-manifest` fence and
-nothing after it, and this is where that promise is held to. The three answers
-callers branch on are deliberate: a manifest, a manifest-shaped payload with a
-reason it was rejected, and no fence at all. Only the middle one is the agent
-getting it wrong; the last one is the agent asking a question, and the stage
-parks those differently.
+"""The one fenced block at the end of a decomposer reply, the reason it is refused, or neither.
 
 Both envelope rules exist because a decomposer message is prose around the
 block. Taking the FIRST fence would let a manifest quoted from the prompt --
@@ -16,11 +9,8 @@ it actually settled on, so more than one fence is an error rather than a
 choice; and content after the closing fence means the block was not the reply's
 conclusion.
 
-Both of those rules are answered by `_fenced_payload`, which the late mode's
-parser beside this one asks about its own fence. What differs between the two
-modes is not the envelope but what an ABSENT block means -- a question here, a
-protocol failure there -- so the rule they share is spelled once and the
-meaning each takes from it stays with its own caller.
+What the stage does with each answer is step 7 of
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing` ("`_handle_decomposing`").
 """
 from __future__ import annotations
 
@@ -47,16 +37,12 @@ def _fenced_payload(
 ) -> tuple[str | None, str | None]:
     """Extract the one final fenced payload of `block_name` from a reply.
 
-    The envelope rules are the pattern's caller's, not the pattern's, so they
-    are answered once here and the late mode beside this one asks the same
-    question of its own fence: one block, and nothing after it. `fence` ends
-    on `_CLOSING_FENCE`, as both modes' patterns do.
+    `fence` has to end on `_CLOSING_FENCE`, where the scan stops (`_closed_prefix`).
 
-    `(None, None)` is "no fence at all", which is not the same answer as a
-    malformed one -- what each caller does with it is the caller's contract.
+    `(None, None)` is "nothing `fence` matches", which is not the same answer as an error -- what
+    each caller does with it is the caller's contract. A block matched with nothing in it is found,
+    and answers its empty payload.
     """
-    # The prompt requires exactly one final fenced block. Accepting the first
-    # match would let a quoted sample manifest override the agent's answer.
     matches = list(fence.finditer(_closed_prefix(last_message)))
     if not matches:
         return None, None
@@ -102,11 +88,6 @@ def _decode_manifest(
         manifest = json.loads(payload)
     except json.JSONDecodeError as error:
         return None, f"invalid JSON: {error.msg}"
-    # Past the syntax, the decoder refuses what it will not build: an integer
-    # longer than the interpreter's digit limit is a plain ValueError, and
-    # nesting deeper than it recurses a RecursionError. Each is a payload no
-    # reader takes, refused like a syntax error rather than raised into the
-    # stage that asked.
     except ValueError:
         return None, "invalid JSON: an integer literal is too long to decode"
     except RecursionError:
@@ -139,11 +120,9 @@ def _parse_manifest(
         `"single"` only `decision` is validated -- the optional context
         fields (`rationale`, `affected_files`, `notes`) pass through
         unvalidated and are sanitized where rendered.
-      * `(None, error)` -- a fence was present but the payload was invalid.
-        `error` is a short human-readable reason (used in the HITL park
-        message).
-      * `(None, None)` -- no fenced block at all. The caller treats this as
-        "agent ended without a manifest" and parks as a question.
+      * `(None, error)` -- a block was found, but the envelope or the payload
+        was refused. `error` is a human-readable reason, of no bounded length.
+      * `(None, None)` -- no block `_MANIFEST_RE` matches.
     """
     payload, payload_error = _extract_manifest_payload(last_message)
     if payload is None:

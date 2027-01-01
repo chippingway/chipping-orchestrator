@@ -187,8 +187,9 @@ file is the durable record.
   stage and the reason cannot: `question_round` and `discussion_round` are a tick that opened the conversation's
   round, `question_resume` and `discussion_resume` a tick answering a reply to the park this stage was already
   sitting on. It is read once from durable state at the top of the tick — the road is chosen and reported from the
-  same reading, and by the time a park is published a resume has already cleared the flag the two were told apart
-  by. Nothing here is read out of the answer or the analysis: a question park's reason is picked from whether the
+  same reading, and by the time a park is published a question's resume has already cleared the flag the two were told
+  apart by. Nothing here is read out of the answer or the analysis: a question park's reason is picked from whether the
+  run timed out, then from the commits and the dirty files its checkout is found with, and past those from whether the
   final message was empty, and a discussion round's analysis is quoted on the thread, but neither text reaches
   either sink.
 - `retry_cap` — the per-issue spawn budget's park, emitted through the park's notice spec,

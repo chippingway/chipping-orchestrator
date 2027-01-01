@@ -1,26 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The records one question tick hands between its owners.
-
-`_QuestionRun` is the tick itself, and it is the one mutable record here
-because `keep_worktree` is a policy the tick revises: it opens holding whatever
-the prior park implies, so a run that never reaches its disposition still tears
-down (or preserves) the right tree, and the assessment overwrites it before any
-park side effect can fail. Bundling the four handles also keeps the owners from
-re-reading pinned state -- the session id, the usage counters, and the park all
-have to land on the same `state` object the handler read at the top.
-
-`route` is the one field decided before anything runs and never revised, and it
-is settled here rather than where the two roads part because the flag it is read
-off does not survive the tick: a resume clears `awaiting_human` on its way to
-the disposition, so a park published afterwards could no longer tell which road
-it came off. Taken at the top, the same value both picks the road and is what
-the park reports having taken.
-
-`_QuestionOutcome` is what the assessment decided without the router re-deriving
-it: the park to publish, the cleanup policy it requires, and the answer or dirty
-paths that park's comment quotes.
-"""
+"""The records one question tick hands between its owners."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,7 +17,15 @@ from orchestrator.workflow.stages.question import state as _state
 
 @dataclass
 class _QuestionRun:
-    """Mutable cleanup policy, road, and stable inputs for one question tick."""
+    """One question tick: its handles, the state read at its top, its road, and its cleanup policy.
+
+    `keep_worktree` opens holding whatever the prior park implies, so a run that
+    never reaches its disposition still tears down (or preserves) the right tree.
+    `state` is the one object the session id, the run's accounting, and the park
+    are staged on, since the park writes it whole. `route` is settled at the top
+    and never revised: a resume clears the `awaiting_human` it is read off before
+    the park that reports it.
+    """
     gh: GitHubClient
     spec: _config_models.RepoSpec
     issue: Issue
@@ -68,7 +56,10 @@ class _QuestionRun:
 
 @dataclass(frozen=True)
 class _QuestionOutcome:
-    """Post-agent route and the cleanup policy it requires."""
+    """The park an assessment selected, None for none, with the cleanup policy it requires.
+
+    `answer` and `dirty_files` are what that park's comment quotes.
+    """
     park_reason: str | None
     keep_worktree: bool
     answer: str = ""

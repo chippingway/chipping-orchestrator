@@ -1,27 +1,9 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The two shapes a question tick can take, and the park every exit lands on.
+"""The two roads a question tick can take, the spawn they share, and the park an outcome earns.
 
-`awaiting_human` is the only thing that tells the two apart: set, the issue is
-parked on an answer and the tick is looking for a human reply to feed back into
-the locked session; clear, this is the conversation's first round. The tick's
-record settles that at the top and carries the answer as its route, so the road
-is chosen and reported from one reading. Both routes end in the same spawn,
-which is why the worktree preparation differs only in whether the checkout
-already exists -- a resume reuses the tree the prior round inspected, and
-re-creates it only when a safe teardown removed it.
-
-The spawn sits here rather than with the session it carries because retaining a
-returned session id is the last thing a run does, not a disposition its caller
-is trusted to make: a CLI that fails after handing one back still has to leave
-the next resume pointed at the same conversation.
-
-`_park_question` is the funnel every exit lands on, and it is what keeps the
-stage-specific reason on each park: without it the implementing relabel guard
-loses the `question_` prefix it refuses on. It is also where the record every
-park emits picks up the identifiers beside its reason, for the same structural
-reason the reason itself is kept here: one funnel is what keeps five endings
-reporting the same shape.
+The order each road keeps is in
+`docs/state-machine.md#_handle_question-label-question` ("`_handle_question`").
 """
 from __future__ import annotations
 
@@ -47,7 +29,9 @@ def _execute_question_prompt(
     worktree: Path,
     resume_session_id: str | None = None,
 ) -> AgentResult:
-    """Run one question prompt and retain any session id it returns."""
+    """Run one question prompt and stage any session id it returns, whatever else came of the run:
+    the park over a CLI that failed after handing one back still names the conversation to resume.
+    """
     question_result = _usage._run_agent_tracked(
         run.gh,
         _run_charge_state.AgentRunBudget(issue=run.issue, state=run.state),
@@ -68,14 +52,11 @@ def _execute_question_prompt(
 def _resume_question_on_human_reply(
     run: _models._QuestionRun,
 ) -> AgentResult | None:
-    """Resume the question session with new issue-thread comments.
+    """Answer new issue-thread comments, on the question session where one is recorded.
 
-    Returns the AgentResult, or None if no new comments arrived since
-    the last park (caller should return without writing state). The branch
-    is resolved before the replies are consumed, so a record naming no
-    branch live work may use is refused whether or not the checkout is still
-    on disk, and a checkout still standing is resumed in only once it is
-    proven the issue's own (`creation._retained_checkout`).
+    Returns the AgentResult, or None if no reply is waiting above the watermark.
+    A branch or checkout refused raises `naming.BranchRefused`, which leaves
+    every reply unread.
     """
     branch = _naming._resolve_branch_name(run.state, run.spec, run.issue.number)
     new_comments = _session._consume_new_human_replies(
@@ -96,14 +77,13 @@ def _resume_question_on_human_reply(
         worktree,
         session.session_id,
     )
-    # Result routing will establish the next park; until then this consumed
-    # reply is no longer waiting on a human response.
+    # The reply answered that park; whether another stands is the outcome's to say.
     run.state.set(_pinned_keys.AWAITING_HUMAN, False)
     return question_result
 
 
 def _spawn_fresh_question(run: _models._QuestionRun) -> AgentResult:
-    """Create a clean worktree and execute the initial question prompt."""
+    """Open a new session on the full prompt in the issue's worktree, new unless one is reused."""
     worktree = _worktree_creation._ensure_worktree(
         run.spec,
         run.issue.number,
@@ -112,7 +92,7 @@ def _spawn_fresh_question(run: _models._QuestionRun) -> AgentResult:
         ),
     )
     session = _session._read_question_session(run.state)
-    # Persist the full spec before the spawn so a run that returns no session
+    # Stage the full spec before the spawn so a run that returns no session
     # id still locks future replies to the backend and args that actually ran.
     run.state.set(_state._QUESTION_AGENT_KEY, session.spec)
     prompt = _session._build_first_round_question_prompt(run)
@@ -122,12 +102,9 @@ def _spawn_fresh_question(run: _models._QuestionRun) -> AgentResult:
 def _select_question_run(
     run: _models._QuestionRun,
 ) -> AgentResult | None:
-    """Resume a parked conversation or start its first agent run.
+    """Resume a parked conversation or open a new session, by the road the record opened on.
 
-    The road is read off the record rather than off pinned state a second time,
-    so the park that follows reports the road that was actually taken: the
-    resume clears `awaiting_human` before it returns, and a second read here
-    would have to happen before that to agree with one taken afterwards.
+    None is a resume with no new reply to answer.
     """
     if run.route == _state._ROUTE_QUESTION_RESUME:
         return _resume_question_on_human_reply(run)
@@ -140,11 +117,8 @@ def _park_question(
     *,
     reason: str,
 ) -> None:
-    """Park the issue awaiting human and emit the `park_awaiting_human`
-    audit event with the question-stage reason tag.
-
-    Keeps that reason as the durable `park_reason`, and persists the completed
-    state mutation.
+    """Park the issue awaiting human with the question-stage reason tag, kept as
+    the durable `park_reason`, and ask for the pinned write.
     """
     _guards._park_awaiting_human(
         run.gh, run.issue, run.state, message,
@@ -156,21 +130,7 @@ def _park_question(
 
 
 def _question_correlation(run: _models._QuestionRun) -> dict[str, Any]:
-    """The bounded identifiers a question park reports beside its reason.
-
-    Every one of them is a structured identifier the tick already holds -- the
-    road it took, the role its agent answers under, the conversation the next
-    resume will continue, and the pull request the issue arrived carrying. None
-    of it is read out of what the agent said: the reason the park is recorded
-    under is already the stage's own closed vocabulary, while a payload built
-    from a completion message would carry the transcript into the audit log and
-    the analytics sink both.
-
-    A `None` is a field this issue has never held, and both sinks drop it --
-    which is why a park on a conversation whose backend returned no session id
-    reports no `session_id` rather than a null one, and why a question that was
-    never about a pull request reports no number.
-    """
+    """The bounded identifiers a question park reports beside its reason, None for one not held."""
     return _guards._screened_correlation({
         "route": run.route,
         "agent_role": _state._QUESTION_STAGE,

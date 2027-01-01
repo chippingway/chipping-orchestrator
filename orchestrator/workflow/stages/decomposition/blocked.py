@@ -1,48 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""A parent waiting on its children, and the issue that is done waiting.
+"""The `blocked` poll of a parent waiting on its children, and the `ready` handler.
 
-`blocked` is a poll: read the children, park on one the orchestrator cannot
-interpret, release the ones whose dependencies are satisfied, and flip the
-parent to `ready` once every child is `done`. A parent with no recorded
-children at all did not get here through a split, so it parks rather than
-guessing -- the label was almost certainly applied by hand. A parent a late
-split made that a genuine edit re-decomposed into children beside work of its
-own settles what that split still owes the remote before the flip, and stays
-`blocked` while a ref is still held for a consumer that has not ended: nothing
-comes back to that ledger once it has left. Settled, the split's cycle is
-retired in a write of its own ahead of the flip, so the implementation it goes
-back to starts a cycle of its own rather than resuming the one it was split
-in. The split's attempt goes with it, but not its rationale: what the split
-kept for the parent's own pass is what the parent goes back to.
+The poll compares no requirements, the parent's or a child's: an edit made while
+an issue waits is the `ready` decision's to compare.
 
-What the issue says is not read here, parent or child. An issue on `blocked` is
-held until its prerequisites permit release, and an edit made while it waits is
-no reason to move it: the poll hashes nothing, records or replaces no baseline,
-and reroutes nothing to `decomposing`, so the baseline, the manifest, the
-dependency graph, and the children it tracks all stand as they were, and
-nothing is told, orphaned, split again, or run. A child waiting on its siblings
-has nothing to poll at all -- its parent's walk is what releases it. Its
-requirements are compared once it legitimately enters `ready`, which decides on
-exactly that baseline before anything implements. A `paused` or `backlog` is
-no edit: a parent whose children all finished is fetched afresh before it
-goes back to `ready`, and an operator's hold applied while the poll ran keeps
-it `blocked` -- and the relabel moves only the workflow label, so no hold
-applied meanwhile is written away.
-
-`ready` is the other end, and it is the entry point for an auto-created child,
-a parent whose children are all done, and a parent whose decomposer voted
-`single`. Its handler only reads the claimed record and hands it to `ready`,
-which compares the requirements against the preserved baseline before
-anything implements: a change -- or a split's child with no baseline at all --
-is rerouted to `decomposing`, and an issue that reads unchanged is handed on
-behind a guarded checkpoint (`ready_handoff`). That handoff seeds the same
-pickup anchor the unlabeled-issue start writes and ratchets
-`last_action_comment_id` past every comment on the thread, which is what keeps
-decomposing-era feedback from being replayed as fresh PR feedback later: the
-implementer reads the whole thread at spawn, so by the time the PR reaches
-`in_review` those comments are already incorporated, and the watermark seed
-would otherwise resume the developer and bounce the PR back out of review.
+What the poll parks, releases, settles, and completes is in
+`docs/state-machine.md#_handle_blocked-label-workflowblocked`, and what `ready` decides in
+`docs/state-machine.md#_handle_ready-label-workflowready--workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -78,15 +43,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 def _handle_ready(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue) -> None:
-    """`ready` is the entry point for an auto-created child, a parent whose
-    children are all done, and a parent whose decomposer voted `single`.
-
-    What it decides is owned by `ready`: whether the requirements still read
-    as the baseline says, rerouting the issue to `decomposing` where they do
-    not, and otherwise the guarded handoff -- pickup, consumption, relabel --
-    behind which the implementer runs on this same tick. It is asked of the
-    reading taken under the issue's writer claim, held to admission here.
-    """
+    """Hand the issue's pinned record, read here and held to admission, to the `ready` decision."""
     _ready.enters(gh, spec, issue, _record_admission.admitted_state(gh, issue))
 
 
@@ -108,10 +65,8 @@ def _handle_empty_blocked_parent(
 def _unheld(gh: GitHubClient, issue: Issue) -> Issue | None:
     """The parent as GitHub answers for it now, where no `paused` or `backlog` stands on it; None otherwise.
 
-    The dispatcher's hold check is as old as the tick, and the scan behind it
-    is a request per child: an operator who applies either hold while it runs
-    has asked the parent to stop, finished children or not. An issue nobody
-    could fetch holds as well, until a tick can say the hold is off.
+    The dispatcher's hold check is taken ahead of the scan, which is a request
+    per child. An issue nobody could fetch holds as well.
     """
     try:
         fetched = gh.get_issue(issue.number)
@@ -133,11 +88,8 @@ def _complete_blocked_parent(
 ) -> None:
     """Say every child resolved and hand the parent back to `ready`, on the issue as it reads right then.
 
-    A hold read behind the notice stops the relabel with nothing written: the
-    parent waits on `blocked`, and the tick after the hold is lifted says it
-    again and goes back. The relabel moves only the workflow label
-    (`move_workflow_label`), so a hold applied at any point -- after that last
-    reading included -- is never written away.
+    A hold read behind the notice, or a parent that will not read there, stops it
+    with neither label nor pinned state written.
     """
     _comments._post_issue_comment(
         gh, issue, state,
@@ -156,33 +108,17 @@ def _retired_for_implementation(
 ) -> bool:
     """Whether a settled parent may go back to its own work, its late cycle retired first.
 
-    Asked once what a late split recorded on it is settled -- see
-    `_settled_before_implementation` -- and retired in a pinned write of its
-    own BEFORE the label leaves `blocked`. The size gate the implementation
-    reaches reads a live cycle as a candidate of this issue's still to be
-    measured, so a parent handed back over its split's cycle would try to
-    recover that superseded commit from a worktree long gone, and a later
-    split of its own would read the old register as slices already cut. The
-    retirement drops the candidate, the register, and the cycle identity, and
-    keeps both ledgers and the cycle it retired -- exactly what the umbrella's
-    terminal keeps, which is what lets a later split of this issue prove its
-    lineage and number its own cycle past this one.
-
     The ordinary split's attempt goes too: every child its receipts name has
     resolved, so there is nothing left for a recovery to adopt by it. It goes
-    in the retirement's write where there is a cycle, and in a write of its
-    own where there is none -- either way while the label is still `blocked`,
+    in the write that retires or ends the cycle where there is one, and in a write
+    of its own where there is none -- either way while the label is still `blocked`,
     because the flip sets the label before it writes, and a pass that died
     between the two would leave the attempt standing on a `ready` parent. A
-    parent recording no attempt costs no write here. The split's rationale
-    stays: its children are done, and what it kept for the parent's own pass
-    is the work this hands the parent back to.
+    parent recording neither costs no write here. What the retirement drops and
+    keeps, and why, is in the `_handle_blocked` section the module links.
 
-    A retirement is taken inside the window the umbrella's terminal takes it
-    in, for the same reason: a close latched in front of it ends the cycle
-    instead, and one observed during the write puts the cycle back and
-    cancels it there, so the ending has something to run from. Either keeps
-    the parent `blocked`.
+    A close latched ahead of the retirement, or observed during its write
+    (`umbrella._reinstated`), ends the cycle instead and answers False.
     """
     attempt = state.get(_state._SPLIT_ATTEMPT)
     state.set(_state._SPLIT_ATTEMPT, None)
@@ -200,28 +136,7 @@ def _retired_for_implementation(
 
 
 def _handle_blocked(gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue) -> None:
-    """Poll children to decide whether the parent unblocks (or one of the
-    children unblocks).
-
-    The orchestrator's parallel tick path (see
-    `dispatch._FAMILY_AWARE_LABELS`) submits the whole family-aware
-    bucket as a single drain task on one worker thread, so only one of
-    `decomposing`, `blocked`, or `umbrella` runs at a time within a
-    process's tick -- even when other issues fan out across worker
-    threads. Issues outside the family-aware bucket (`implementing`,
-    `validating`, `in_review`, `resolving_conflict`) may run
-    concurrently alongside, but their handlers do not write across
-    parent/child boundaries. Neither holds across processes: another
-    poller on this host dispatches a child under the child's own writer
-    claim, so every write this tick makes to a child is made under that
-    claim too, and the release walk reads the child again behind it.
-
-    No content check runs first: an edit made while the issue waits leaves
-    its baseline, manifest, and graph as they stand, and the dependency
-    progress below goes on regardless -- the walk releases what its graph
-    permits, and a parent whose children all resolved finishes waiting on
-    `ready`, where the requirements are compared.
-    """
+    """Poll the children, and park, release, or complete by what their labels and states read."""
     state = _record_admission.admitted_state(gh, issue)
     children = state.get(_state._CHILDREN) or []
 

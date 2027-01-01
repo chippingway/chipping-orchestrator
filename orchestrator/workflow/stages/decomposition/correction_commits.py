@@ -2,40 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What one write over a decomposer manifest correction is bound to, and what it can come to.
 
-Every write over the attempt -- its arming, its exhaustion, its retirement --
-and its read-back is asked over the pinned comment the caller holds, read
-afresh and admitted again (`pinned_commit.reread`): unreadable, unparsed,
-unsupported, deleted, or replaced, it is refused with the guarded commit's own
-reason and nothing is sent. A write is bound to the source invocation of the
-attempt it is about, which has to name that comment, its repository, and its
-issue, and the workflow cycle the comment is on; a cycle identity or a claim
-no reader can name is damage, refused rather than taken for an absence, and a
-claim the field holds damaged is never replaced, cleared, or acted on here.
+LANDED, STANDING, UNCONFIRMED, and REFUSED mean here what `engine/completion_commits`
+says they mean over a capture. Only the first two settle anything, and each carries
+what the comment it settled on says of the attempt (`correction_standing.read`).
 
-Each write owns `decomposer_correction` and nothing else, so it moves no
-session pin, requirements baseline, park, counter, or run charge, whatever the
-caller staged; every other field, unknown ones included, is the fresh
-reading's. Each is decided on the field and the cycle, and on what its
-caller names beside them, so a reading that moved under it refuses it.
-
-Each answer is one of four, as the guarded commit's are. LANDED is a write
-this call landed and STANDING a record that already read as asked -- a
-read-back's answer, and every repeat's -- so nothing was sent. UNCONFIRMED went
-out and was never confirmed: the record may read either way, and only a
-read-back says which. REFUSED wrote nothing and says why. Only the first two
-settle anything, and each carries what the comment it settled on says of the
-attempt (`correction_standing.read`).
-
-What a write landed, or a read-back found, is laid back onto the caller's
+What a write landed, or found standing, is laid back onto the caller's
 state as the comment's (`pinned_adoption.lays_back`), so the caller's own
 whole-state write keeps it rather than putting back a record without it -- a
-spent attempt armed again. A write sent and never confirmed withholds the
-caller's state from every whole-state write instead, since that write would
-put back the record as it read before, over an attempt that may have moved.
-So does every answer given over a comment that no longer reads as the one the
-caller read, or that would not be read at all, and a write that landed over a
-comment another road or a human moved after it was read: the commit keeps
-that move, and the caller, which does not hold it, would write it away.
+spent attempt armed again. When that state is withheld instead is in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -84,7 +59,7 @@ class CorrectionStatus(enum.Enum):
 
 
 class CorrectionRefusal(enum.Enum):
-    """Why a write over an attempt was refused before its commit was asked; a refused commit names its own reason."""
+    """Why a write over an attempt was refused; any other refusal is the guarded commit's own."""
 
     # The source invocation names another repository, issue, or pinned comment.
     FOREIGN = "foreign"
@@ -96,27 +71,25 @@ class CorrectionRefusal(enum.Enum):
     DISPLACED = "displaced"
     # Another source's attempt is still pending.
     UNRESOLVED = "unresolved"
-    # The source is covered by a resolved attempt, or another charge -- or an
-    # owed start -- followed it on the record.
+    # The source is covered by a resolved attempt, or the ledgers do not show it
+    # the last charge with no start behind it.
     SUPERSEDED = "superseded"
     # The record carries no attempt of this source.
     ABSENT = "absent"
     # The attempt already resolved otherwise than asked.
     RESOLVED = "resolved"
     # The record's requirements baseline or decomposer pins are not the ones
-    # the source names.
+    # the source names, or do not read.
     UNSAVED = "unsaved"
     # The attempt a write would land would not read back as itself: a member
-    # past its bound -- a source, a correction, or a floor no record holds.
+    # past its bound -- a source or a correction no record holds.
     UNRECORDABLE = "unrecordable"
     # The correction named is not one charged after the source on its record.
     UNRELATED = "unrelated"
     # A retirement asked of a reading that proves no move of its context.
     NO_EVIDENCE = "no_evidence"
-    # A resolution asked of a reading whose run ledger count, or the usage
-    # meter beside it, reads as no count, or as one below a charge the owed
-    # start or a usage receipt records: no floor could be shown to cover every
-    # charge taken.
+    # A resolution asked of a reading on which no floor can be shown to cover
+    # every charge taken (`correction_records.CorrectionAttempt.floor_on`).
     UNCOUNTED = "uncounted"
     # The comment has no room for the write, or for the attempt's widest resolution.
     NO_ROOM = "no_room"
@@ -131,10 +104,11 @@ class CorrectionOutcome:
     """One answer: its status, what the comment it was given over says, and for a refusal why and the fields it named.
 
     `reading` is what that comment says of the attempt it carries -- the one a
-    write landed on or a read-back found, or the one a refusal was decided over
-    -- and None where no reading was taken. Of a refusal it is that comment's
-    own attempt, whichever source it names (`reading.attempt`), never a grant
-    to the write that was refused: `status` decides.
+    write landed on or a read-back found, or the one a refused write was made over
+    -- and None where no reading was taken, or the write was never confirmed. Of a
+    refusal it is that comment's own attempt, whichever source it names
+    (`reading.attempt`), never a grant to the write that was refused: `status`
+    decides.
     """
 
     status: CorrectionStatus
@@ -144,7 +118,7 @@ class CorrectionOutcome:
 
     @property
     def settled(self) -> bool:
-        """Whether the record durably reads as `reading` says: the only answers dependent work may follow."""
+        """Whether the answer is LANDED or STANDING, the only ones dependent work may follow."""
         return self.status in {CorrectionStatus.LANDED, CorrectionStatus.STANDING}
 
 
@@ -160,8 +134,8 @@ class CorrectionCommit:
     def fresh(self) -> PinnedState | CorrectionOutcome:
         """The caller's comment read afresh and admitted, bound to the source; or why it cannot be acted on.
 
-        A comment that no longer reads as the one the caller read withholds
-        the caller's state, whatever is answered over it.
+        A comment that no longer reads as the one the caller read, or would not
+        be read, withholds the caller's state, whatever is answered over it.
         """
         guard = _commit_models.PinnedCommit.capture(self.state)
         fresh = _pinned_commit.reread(self.gh, self.issue, guard)
@@ -173,7 +147,7 @@ class CorrectionCommit:
         return fresh if unbound is None else self.refused(unbound, fresh)
 
     def standing(self, reading: PinnedState) -> CorrectionOutcome:
-        """A record already reading as asked: the attempt field laid back, and nothing sent."""
+        """The answer over a record left as `reading` found it: the attempt field laid back, and nothing sent."""
         _adoption.lays_back(self.state, reading, (_FIELD,))
         return CorrectionOutcome(CorrectionStatus.STANDING, _standing.read(reading, self.issue.number))
 
@@ -187,8 +161,8 @@ class CorrectionCommit:
         """Commit `attempt` as the record's over `fresh`, owning that field alone, decided on `decided_on` too.
 
         Only an attempt that reads back as itself is sent: a write that landed
-        a record its own reader refuses would leave a damaged claim where an
-        attempt stood, whatever answer it gave.
+        a record its own reader refuses would leave a damaged claim, whatever
+        answer it gave.
         """
         if not attempt.recordable():
             return self.refused(CorrectionRefusal.UNRECORDABLE, fresh)
@@ -227,8 +201,8 @@ class CorrectionCommit:
     ) -> CorrectionOutcome:
         """One refusal, said locally; nothing was written for it.
 
-        `over` is the reading it was decided over, where one was taken, which
-        the answer carries what it says of. `reread` is a refusal the commit
+        `over` is the reading the write was made over, where one was taken; the answer carries
+        what that reading says of its attempt. `reread` is a refusal the commit
         reached over a reading of its own, which the comment may have moved
         before: it is read again, and a caller whose reading it no longer is
         is withheld.

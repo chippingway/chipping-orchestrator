@@ -2,77 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The ready ping's publication: armed before it is posted, found again rather than posted twice, recorded after.
 
-The ping is a comment, and nothing makes posting it and recording it one
-operation: a post GitHub took whose response was lost names no id, a process
-can die between the post and the write behind it, and that write can be
-refused or never confirmed. Recorded only after, a ping whose record never
-landed would be posted again by the next tick, and a human told twice. So the
-ping goes out in an order a later tick can always finish from: arm, prepare,
-prove, re-read, post, settle (`publishes`).
-
-Arming lands `ready_ping_pending` -- the head the ping names and a receipt
-minted for it -- as a checkpoint of its own, and the comment carries that
-receipt in a hidden marker. Only a write GitHub confirmed licenses the post:
-refused or unconfirmed, nothing is posted, and the next tick reads whether the
-arming landed. The settlement -- `ready_ping_sha` stamped on the head, the
-pending record dropped, and the comment's id entered in the ledger of this
-orchestrator's comments -- is prepared over the comment before the post, with
-that ledger entry reserved at its widest, so a comment that would not take it
--- unreadable, replaced, moved, or full -- is told nothing; and it is landed
-behind the post. Both writes are guarded commits over the reading the tick
-last confirmed (`report_commits.ReportCommit`), decided on the records the
-readiness proof was read over (`review_comment._IN_HAND_RECORDS`), every
-record a report debt is read from (`report_delivery.REPORT_DEBT`), the final
-docs pass's completion (`final_docs_records`), the docs stamps that qualified
-the head, and the ping's own two fields: a record that reads otherwise was
-moved by no write of this tick's, and refuses the write with nothing put
-back, adopted, or repaired. Anything but a candidate measured
-or a write confirmed stops the ping there, with the tick's state withheld from
-every whole-state write behind it.
-
-Those checkpoints guard the pinned comment and nothing else, and each is a
-request: a push, an edit of the issue or the report, or the verification
-artifact deleted or edited while they are written is one no record shows. So
-the readiness proof the merge gate takes is taken once more behind them
-(`publishes`' `proves`): refused or unread, nothing is posted, the arming
-stands for the next tick to read, and the settlement prepared is written
-nowhere. That proof reads the records the tick holds and the pull request,
-and its requests are as long a time for a maintainer to edit the pinned
-comment -- the approval, the report records, a final docs pass's completion --
-as for a push. So behind it the settlement is prepared once more over the
-comment read afresh: a record the ping is decided on that reads otherwise
-refuses it the same way, with nothing posted and the arming left standing.
-That reading is a request too, and the ping names a head of an open pull
-request, so the pull request is read once more behind it, its state and head
-together, the last thing asked before the post: one pushed past the head
-refuses, and one merged, closed, or unread holds, nothing posted either way.
-Whatever is asked last, the request it takes is the one window no reading
-closes: a hand edit of the comment landing during that last reading of the
-pull request is seen only by the settlement, whose guarded commit then
-records nothing over it.
-
-A ping pending over the head the gate would ping is looked for on the issue
-thread before anything else is asked of it (`recovers`). A comment of this
-orchestrator's carrying the receipt is that ping made -- a post whose response
-was lost, or one whose settlement was refused, lost, or never reached -- and
-is settled without another post: it is a record of what was said, which needs
-no eligibility. A thread nobody could read proves neither, and holds the ping
-for a later tick. One that reads without it is a ping never made: the merge
-gate asks its eligibility again -- the whole readiness proof over the
-evidence among it -- and only then is it posted, under the same receipt and
-behind the same last proof and re-reading. A post that raises is looked for
-the same way at once, and settled where it landed.
-
-The receipt is what tells a retry from a fresh approval. A fresh approval
-retires the pending record beside `ready_ping_sha`
-(`review_subjects.record_approved`), so the ping it earns on the very head an
-earlier one named is armed with a receipt of its own, and a comment the
-earlier one left on the thread is never taken for it. A pending record of any
-other shape names no ping, and the next arming replaces it.
-
-The ping moves no watermark: it is no park, and its ledger entry and the
-hidden orchestrator marker every post carries are what keep a later feedback
-scan from reading it as a human's.
+The order its steps keep, the records each write is decided on, how a comment is
+known for the ping, and what each interruption leaves are in
+`docs/state-machine.md#_handle_in_review-label-in_review` ("The ready-ping
+publication contract").
 """
 from __future__ import annotations
 
@@ -106,17 +39,11 @@ _HEAD = "sha"
 
 _RECEIPT = "receipt"
 
-# The hidden marker a ping's comment carries its receipt in. Closed right after
-# the receipt, so one receipt that is a prefix of another claims no comment of it.
 _MARKER = "<!--orchestrator-ready-ping:receipt={receipt}-->"
 
 # What every write of the ping is decided on: the records the readiness proof
-# was read over -- a final docs pass's completion among them, which both
-# qualifies the head it names and chooses the proof, and every record a
-# report debt is read from (`report_delivery.owes_a_report`), which the proof
-# reads through the subject guard and the completion's own refusal of a
-# report owed -- the docs stamps that qualified the head, and the ping's own
-# two fields.
+# was read over, the docs stamps a head can qualify by, and the ping's own two
+# fields.
 _DECIDED_ON = frozenset((
     *_review_comment._IN_HAND_RECORDS,
     *_report_delivery.REPORT_DEBT,
@@ -127,31 +54,24 @@ _DECIDED_ON = frozenset((
     _PENDING,
 ))
 
-# The arming, which owns the pending record alone.
 _ARMING = _commits.ReportWrite(owned=frozenset((_PENDING,)), decided_on=_DECIDED_ON)
 
-# The settlement, which owns the stamp, the pending record it drops, and the
-# ledger entry the comment adds.
 _SETTLING = _commits.ReportWrite(
     owned=frozenset((_READY_PING_SHA, _PENDING, _comments._ORCH_COMMENT_IDS)),
     decided_on=_DECIDED_ON,
 )
 
-# What the pull request read last answers where it is still open.
 _OPEN = "open"
 
-# What a guarded commit comes to that lets the ping go on past it.
 _GOES_ON = frozenset((_commit_models.CommitStatus.PREPARED, _commit_models.CommitStatus.COMMITTED))
 
 
 def recovers(ctx: _models._InReviewContext, head_sha: str) -> bool:
-    """Settle a ping pending over `head_sha` that the thread already carries; whether the tick is answered.
+    """Ask for the settlement of a ping pending over `head_sha` that the thread already carries.
 
-    Asked by the merge gate ahead of the readiness proof, since settling a
-    ping already made posts nothing. A thread nobody could read answers the
-    tick too, with nothing posted or written: it proves neither that the ping
-    was made nor that it was not. False where no ping is pending over the head,
-    or the thread reads without it.
+    Returns whether the tick is answered. A thread nobody could read answers it
+    too, with nothing posted or written. False where no ping is pending over the
+    head, or the thread reads without it.
     """
     receipt = _pending_receipt(ctx.state, head_sha)
     if receipt is None:
@@ -174,15 +94,11 @@ def recovers(ctx: _models._InReviewContext, head_sha: str) -> bool:
 
 
 def publishes(ctx: _models._InReviewContext, head_sha: str, proves: Callable[[], bool]) -> None:
-    """Tell a human `head_sha` is ready: arm, prepare, prove, re-read, post, settle.
+    """Ask for the ping over `head_sha` to be posted and recorded, under the receipt armed for it.
 
-    Asked by the merge gate once every gate in front of the ping has passed,
-    the readiness proof has been taken at the ping, and no comment carrying a
-    ping pending over `head_sha` was found (`recovers`). That pending ping is
-    posted under its own receipt; otherwise one is armed first. `proves` is
-    that readiness proof, taken again behind the checkpoints with the comment
-    and then the pull request read afresh behind it, immediately ahead of the
-    post: it says whether the ping may still go out.
+    A ping already pending over the head keeps its own receipt; otherwise one is
+    armed over whatever pending record stands. `proves` is the readiness proof,
+    taken again ahead of the post. Nothing says what came of it.
     """
     ping = _Ping.over(ctx, head_sha)
     receipt = _pending_receipt(ctx.state, head_sha) or ping.arms()
@@ -202,9 +118,8 @@ def _pending_receipt(state: PinnedState, head_sha: str) -> str | None:
 def _found(ctx: _models._InReviewContext, receipt: str) -> tuple[bool, int | None]:
     """Whether the issue thread read, and the id of a comment of ours on it carrying `receipt`.
 
-    The thread is read whole save the pinned comment, which is told by
-    identity: the marker is hidden, so only its author tells this
-    orchestrator's ping from a copy anybody could paste.
+    The thread is read from its beginning, less the pinned comment, told by its
+    id. The author is asked beside the marker, which anybody could paste.
     """
     gh, issue = ctx.gh, ctx.issue
     marker = _MARKER.format(receipt=receipt)
@@ -220,9 +135,8 @@ def _found(ctx: _models._InReviewContext, receipt: str) -> tuple[bool, int | Non
 def _stops(ctx: _models._InReviewContext, outcome: _commit_models.CommitOutcome, write: str) -> bool:
     """Whether `outcome`, of the ping's `write`, stops it: anything but a candidate measured or a write landed.
 
-    Logged, with the tick's state withheld from every whole-state write
-    behind it: a refusal wrote nothing, and an answer that was lost may or
-    may not have landed, which only a later reading can say.
+    A stop is logged, with the tick's state withheld from every whole-state write
+    behind it.
     """
     if outcome.status in _GOES_ON:
         return False
@@ -249,7 +163,7 @@ class _Ping:
         return cls(ctx, head_sha, _commits.ReportCommit(ctx.gh, ctx.issue, ctx.state))
 
     def arms(self) -> str | None:
-        """Land a fresh receipt for the ping as a checkpoint; the receipt, or None where it did not land."""
+        """Land a fresh receipt for the ping as a checkpoint; None where refused or unconfirmed."""
         receipt = _receipts.mint()
         staged = self.commit.staging()
         staged.set(_PENDING, {_HEAD: self.head, _RECEIPT: receipt})
@@ -258,18 +172,12 @@ class _Ping:
         return receipt
 
     def posts(self, receipt: str, proves: Callable[[], bool]) -> None:
-        """Prepare the settlement, prove the ping still stands, re-read the comment, post, and settle where it landed.
+        """Post the ping where every reading ahead of the post stands, and ask for its settlement.
 
-        The proof is taken behind the preparation, so nothing the checkpoints
-        spent their requests over -- the head, the issue, the report, the
-        artifact -- can move unseen between them; the settlement is prepared
-        once more behind the proof, so no record the ping is decided on -- a
-        completion among them -- is edited on the comment unseen while the
-        proof reads; and the pull request is read behind that, the last
-        request ahead of the post, so no push or end lands unseen during the
-        comment's reading (`still_open`). Refused or unread, nothing is posted
-        and the arming stands: the next tick reads the thread without the ping
-        and asks again.
+        Refused or unread ahead of the post, nothing is posted and the arming
+        stands. A post that raised is settled only where the thread then shows it.
+        A settlement that does not land leaves the ping posted and still pending,
+        for `recovers`.
         """
         stands = self.prepared("settlement's preparation") and proves()
         if not (stands and self.prepared("re-reading behind the proof") and self.still_open()):
@@ -301,12 +209,7 @@ class _Ping:
         return not _stops(self.ctx, prepared, step)
 
     def still_open(self) -> bool:
-        """Whether the pull request, read last, is still open on the head the ping names.
-
-        By the terminals' own reading, its state and head together: pushed
-        past the head it refuses, and merged, closed, or unread it holds for
-        the next tick, the terminals answering an end.
-        """
+        """Whether the pull request, read last, is still open on the head the ping names."""
         ctx = self.ctx
         linked = _terminal_reading._linked_pull_request(
             ctx.gh, ctx.issue, ctx.state, "reading the pull request last before posting a ready ping",
@@ -320,7 +223,7 @@ class _Ping:
         return False
 
     def settles(self, landed: int | None) -> None:
-        """Land the ping as made, entering `landed` -- a comment found rather than posted -- in the ledger."""
+        """Ask for the ping recorded as made, entering `landed`, where given, in the ledger."""
         state = self.ctx.state
         if landed is not None:
             _comments._track_orchestrator_comment(state, landed)

@@ -1,44 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The records one discussion tick hands between its owners.
-
-`_DiscussionRun` bundles the four handles a tick is driven by so the owners
-never re-read pinned state: the session id the spawn retains, the usage the
-assessment folds, and the park the routing publishes all have to land on the
-one `state` object the handler read at the top, or the single write at the end
-drops whichever mutation was made against a second copy.
-
-Its road rides with them, settled from that same first read. Whose turn it is
-turns on durable state a tick goes on to overwrite -- every ending of this
-stage is a park, so by the time one is published the issue is parked either way
--- and reading it once at the top is what lets the handler take the road and
-the park report the road taken without the two being able to disagree.
-
-`_DiscussionRound` carries the finished run beside the HEAD the checkout was
-sitting on when the round opened, because "did this agent commit?" is not a
-question the worktree can answer on its own: the issue may have arrived here
-from a PR stage with commits already on its branch, and a base-relative probe
-would read those as this round's work.
-
-`_DiscussionPrompt` pairs what a round is asked with the replies asking it has
-therefore consumed, because the two are one decision made once. A full-context
-round reads the thread to build its text and the ceiling it may record from the
-same snapshot; splitting them would let a comment land between two reads, reach
-the agent through one, and stay above the watermark set by the other -- and a
-stage that reads no comment twice would then send it again next tick.
-
-`_DiscussionOutcome` is what the assessment decided, so the routing publishes
-it without re-deriving anything: the park to post, plus the response or the
-dirty paths that park's comment quotes.
-
-`_PlanArtifact` is one read of what the branch is carrying, taken before
-anything is pushed, and it travels whole because the answer and the reasons for
-it are needed together: `publishable` decides, and the same paths are what the
-refusal quotes back to the human. The checkout and the branch ride with it for
-the same reason the probes were run against them -- a publication pushes the
-tree it inspected, and re-deriving either between the check and the push would
-mean the two could name different things.
-"""
+"""The records one discussion tick hands between its owners."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -57,7 +19,12 @@ from orchestrator.workflow.stages.discussion import state as _state
 
 @dataclass(frozen=True)
 class _DiscussionRun:
-    """The stable inputs one discussion-stage tick is driven by, and its road."""
+    """The stable inputs one discussion-stage tick is driven by, and its road.
+
+    Every owner stages on the one `state` read at the top, since a pinned write
+    carries only the copy it is handed. `route` is settled off that same read,
+    because a publication or a park overwrites the fields it is read from.
+    """
 
     gh: GitHubClient
     spec: _config_models.RepoSpec
@@ -85,7 +52,7 @@ class _DiscussionRun:
 
 @dataclass(frozen=True)
 class _DiscussionRound:
-    """One finished agent round and the checkout it started from."""
+    """What one agent round handed back, and the `HEAD` it opened on, "" where unreadable."""
 
     agent_result: AgentResult
     head_before: str
@@ -101,13 +68,9 @@ class _DiscussionPrompt:
 
 @dataclass(frozen=True)
 class _CheckoutReading:
-    """What one tick found in the checkout before it decided anything.
+    """What one tick found in the checkout before a round could open over it.
 
-    The pair travels together because neither half is worth acting on alone:
-    `moved` is what a publication follows, and it is only ever true of a
-    `state` that could be read -- an unresolvable `HEAD` compares unequal to
-    every anchor, so a checkout nothing could be established about would
-    otherwise be the one most likely to answer "a round committed here".
+    `moved` stays False where `state` could not be read.
     """
 
     state: _WorktreeStatus
@@ -116,7 +79,10 @@ class _CheckoutReading:
 
 @dataclass(frozen=True)
 class _DiscussionOutcome:
-    """The park a finished run earned, and what its comment quotes."""
+    """What a finished run is routed by, with the response or the paths its park quotes.
+
+    `park_reason` is None for a run that gets no disposition.
+    """
 
     park_reason: str | None
     response: str = ""
@@ -128,8 +94,10 @@ class _PlanArtifact:
     """What the branch is carrying, judged against what may be published.
 
     Every field is filled at the one site that probes for it -- none of them
-    defaults -- because each is a way the publication can be wrong and a
-    default would be this stage deciding one of them without asking.
+    defaults -- because each probe answers for a way the publication can be wrong,
+    and a default would be this stage deciding one of them without asking. The
+    checkout and the branch ride with the probes run against them, so a push is
+    made from the tree that was inspected.
     """
 
     branch: str
@@ -145,32 +113,12 @@ class _PlanArtifact:
 
     @property
     def publishable(self) -> bool:
-        """True when the branch is the plan file and nothing besides.
+        """True when every probe vouches for publishing the plan.
 
-        Seven conditions, and each one is a way the branch can look right and
-        not be. The tip has to have been read at all, since it is the commit
-        the push names -- publishing "whatever HEAD is by then" is exactly what
-        a validated artifact must not do. HEAD also has to BE the branch: a
-        commit made on a detached HEAD, or on some other ref, is one the push
-        would send to `refs/heads/<branch>` while the local branch stayed where
-        it was -- and everything downstream reads that branch. The records
-        would name a commit its own ref does not carry, the relabel guard would
-        convict the stale tip of being unreviewed work, and a checkout rebuilt
-        from that ref would come back without the plan. Nothing here advances a
-        ref an agent left behind, so what is published is what the branch is
-        on. The base has to have been read too,
-        and from the remote: a diff is only as good as the commit it measures
-        from, and the local ref that names the base is one the agent's own
-        worktree could have moved. The tree has to have been READ, since an
-        unreadable one is not a clean one and a push may not rest on a probe
-        that never ran. It has to be clean, because uncommitted work beside the
-        plan is work the PR would not show. The base-relative diff has to be exactly the one path,
-        because a second plan, a missing one, or any code or configuration
-        change is a round that did something other than write down what was
-        agreed. And the plan has to actually BE in HEAD: deleting a plan the
-        base branch already carries changes exactly that path too, and
-        publishing a deletion as the agreed design is the same mistake as
-        publishing no plan at all.
+        The tree has to be clean because uncommitted work beside the plan is work
+        the PR would not show. What the other conditions rule out is in
+        `docs/state-machine.md#_handle_discussion-label-discussion`
+        ("`_handle_discussion`").
         """
         return all((
             self.head_sha,

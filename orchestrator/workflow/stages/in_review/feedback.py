@@ -2,27 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The four surfaces a human can answer a finished PR on, read as one batch.
 
-Issue thread, PR conversation, inline review, and review summary all count as
-PR feedback here. The first two share the IssueComment id namespace, so they
-merge into a single stream -- but each is read against its own cursors before
-the merge (`surfaces._unread_issue_thread` and `_unread_pr_conversation`),
-because sharing a numbering is not sharing a delivery record. What has to be
-stripped from that stream is everything the orchestrator itself said: by
-recorded id AND by the hidden body marker, because the id ledger is capped and
-evicts while the marker stays on the comment forever. Missing one is how the
-stage reads its own HITL ping as human feedback and routes the issue to
-`fixing` against it. A bare `/orchestrator add-agent-runs` comes out beside
-them: it is an operator control, never anybody's review, and a grant can leave
-one unread above the reply its park interrupted.
-
-The trusted-author filter sits above all four surfaces rather than inside the
-route, so an outsider commenting on a public PR cannot bookmark a pending fix
-or steer the stage.
-
-`_stay_parked` is the one case where fresh comments are deliberately ignored.
-A park filed by the base-sync retry loop owns the comment that answers it: the
-human's "retry the rebase" nudge belongs to `_sync_pr_worktree_to_base`, and
-consuming it here as PR feedback would silently drop the retry intent.
+What each surface is scanned past, and what a fresh batch earns, is in
+`docs/state-machine.md#_handle_in_review-label-in_review` ("`_handle_in_review`").
 """
 from __future__ import annotations
 
@@ -44,15 +25,11 @@ from orchestrator.workflow.stages.in_review import (
 
 
 def _drop_orchestrator_comments(comments, orchestrator_ids) -> list:
-    """Keep only genuine human feedback from an issue-thread / PR-conversation
-    comment stream.
+    """Drop this orchestrator's own posts and bare run-grant commands from an
+    issue-thread / PR-conversation comment stream.
 
-    Issue-thread and PR-conversation comments share the IssueComment id
-    namespace. Filter orchestrator comments by recorded id AND by the hidden
-    body marker: the bounded id list evicts its oldest entries, but the
-    marker stays on the GitHub comment. A bare
-    run-grant command is dropped too, since it is a control rather than
-    feedback on any surface.
+    A post is known by its recorded id or by the hidden body marker. The
+    command is a control rather than feedback on either surface.
     """
     return [
         comment
@@ -65,17 +42,8 @@ def _drop_orchestrator_comments(comments, orchestrator_ids) -> list:
 
 def _fresh_issue_space(ctx: _models._InReviewContext, orchestrator_ids) -> list:
     """Merge fresh issue-thread and PR-conversation feedback -- one shared
-    IssueComment id namespace -- into a single stream: drop orchestrator
-    comments, drop untrusted authors, sort ascending by id. Filtering untrusted
-    authors here keeps an outsider's issue / PR comment from bookmarking a
-    pending fix or steering the `in_review` -> `fixing` route.
-
-    Each surface is read against its OWN cursors first
-    (`_unread_issue_thread` / `_unread_pr_conversation`) and merged only
-    afterwards, so the shared id space decides the order of the stream and
-    nothing else. Merging the reads instead -- one watermark asked of both --
-    is what lets an issue reply a developer already answered come back as
-    feedback, or a PR comment numbered below it never arrive.
+    IssueComment id namespace -- into a single stream, ascending by id: trusted
+    authors' comments, less what `_drop_orchestrator_comments` drops.
     """
     unread = _drop_orchestrator_comments(
         _surfaces._unread_issue_thread(ctx.gh, ctx.issue, ctx.state)
@@ -86,15 +54,12 @@ def _fresh_issue_space(ctx: _models._InReviewContext, orchestrator_ids) -> list:
 
 
 def _scan_fresh_pr_feedback(ctx: _models._InReviewContext):
-    """Collect fresh, human-authored feedback across the four in_review
+    """Collect fresh feedback from trusted authors across the four in_review
     surfaces (issue thread, PR conversation, inline review, review summary).
 
     Returns `(issue_space_new, review_space_new, review_summary_new)`, each
-    already sorted ascending by id. The issue-thread and PR-conversation
-    streams share one id namespace and are merged into `issue_space_new`.
-    Untrusted authors are dropped from every surface (see `filter_trusted`) so
-    outsider feedback cannot bookmark a pending fix or route to `fixing`; the
-    orchestrator marker/id filtering is layered underneath it.
+    already sorted ascending by id, the first holding both the issue thread and
+    the PR conversation.
     """
     orchestrator_ids = _comments._orchestrator_ids(ctx.state)
     issue_space_new = _fresh_issue_space(ctx, orchestrator_ids)
@@ -116,18 +81,8 @@ def _scan_fresh_pr_feedback(ctx: _models._InReviewContext):
 def _stay_parked(state: PinnedState, new_comments: list) -> bool:
     """True when an awaiting-human park must stay silent this tick.
 
-    Two cases collapse here:
-
-    * A prior tick already parked on an unrecoverable state and nothing
-      changed since -- the human action that unsticks us is a comment, a
-      relabel, or closing / merging the PR. The first two land in
-      `new_comments`; the last two are caught by the terminal drain above.
-    * The park belongs to the `_sync_pr_worktree_to_base` retry loop
-      (`_AUTO_REBASE_PARK_REASONS`). A fresh human comment there is the
-      operator's "retry the rebase" signal that the base-sync refresh owns,
-      NOT fresh PR feedback to route to `fixing`. Staying silent keeps the
-      refresh in control of the comment; routing here would consume it as
-      feedback and silently drop the retry intent.
+    Nothing new was said, or the park is the base refresh's, whose reply is not
+    feedback to route (`docs/state-machine.md#base-refresh`).
     """
     if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
@@ -143,23 +98,11 @@ def _consume_fresh_feedback(ctx: _models._InReviewContext) -> bool:
     fresh human feedback to `fixing`.
 
     Returns True when the tick is fully handled here (stayed parked or routed to
-    `fixing`); False when no fresh feedback exists and the caller should fall
-    through to the drift / mergeability gates.
+    `fixing`); False when no park stands and nothing fresh was said.
 
-    The scan runs FIRST -- BEFORE the user-content drift check -- because
-    `user_content_hash` covers title + body + every human issue-thread comment,
-    so without this ordering a normal issue-thread review comment would also
-    flip the hash and the drift path would resume the dev + bounce to
-    `validating` instead of recording `pending_fix_*` and flipping to `fixing`,
-    violating the documented in_review -> fixing contract for issue-thread
-    feedback.
-
-    Ahead of the scan, every watermark this issue carries unset is
-    initialized and recorded (`watermarks._initialize_unset_watermarks`): a
-    manual relabel or an approval whose snapshot would not read leaves one
-    unset, and the scan reads each surface past its own mark. Feedback found
-    is handed to a stage that resumes a developer on the branch, so the branch
-    and a standing checkout are admitted before anything is recorded here.
+    Feedback is handed to a stage that resumes a developer, so the branch and a
+    standing checkout are admitted before anything is recorded here; one
+    refused raises `naming.BranchRefused`, with or without fresh feedback.
     """
     _dev_worktree._admitted_resume(ctx.spec, ctx.issue, ctx.state)
     _watermarks._initialize_unset_watermarks(ctx.gh, ctx.issue, ctx.pr, ctx.state)

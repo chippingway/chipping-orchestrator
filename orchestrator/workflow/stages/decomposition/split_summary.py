@@ -2,22 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The summary an ordinary split posts on its parent as it finalizes, once per split attempt.
 
-Posted by the split, or by its recovery where the split stopped short -- a
-crash, a child another poller on this host held, or one whose pinned record
-admission refused. It ends on a hidden
-receipt naming the parent and the attempt, which a recovery posts behind only
-where no comment of ours carries it: a post GitHub refused is posted again,
-and one that landed ahead of a label write that did not is not posted twice.
-A split recorded without `split_attempt` names no receipt to look for, and
-gets none.
-
-Beside the children it quotes the decomposer's rationale off the parent's
-record rather than off the manifest in hand: the split writes it there ahead
-of its first child, and the record is the one thing a split and its recovery
-both hold -- the manifest is not kept and the decomposer is never asked
-again -- so the two publish the same words. A record holding nothing a reader
-can use, as an older binary or a hand edit may leave it, is said to have
-none.
+It quotes the decomposer's rationale off the parent's record, which a split and
+its recovery both hold. When a recovery posts it, and the receipt it looks for
+first, are in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 
@@ -35,14 +23,8 @@ from orchestrator.workflow.state import WorkflowLabel
 
 _RECEIPT = "<!--orchestrator-split-summary:issue={issue}:attempt={attempt}-->"
 
-# The decomposer's account of the split, named as its own and quoted after the
-# children it explains. It is agent prose on a markdown thread, so it is fenced
-# (`late_notice_fences`): a fence line of its own would otherwise close the
-# block around it, and an HTML-comment opener outside one would hide the rest
-# of it from the page.
 _RECORDED_RATIONALE = "Decomposer rationale:\n\n{quoted}"
 
-# What the summary says where the record holds no rationale a reader can use.
 # Said rather than left out, so a human can tell a split nobody explained from
 # a summary that dropped its explanation.
 _UNRECORDED_RATIONALE = "Decomposer rationale was not recorded."
@@ -67,7 +49,11 @@ def announced(
 def recovered(
     gh: GitHubClient, issue: Issue, state: PinnedState, children: list,
 ) -> WorkflowLabel:
-    """Post the summary a recovered split still owes -- none where ours carries the receipt -- and answer the label."""
+    """Post the summary a recovered split still owes, and answer the parent's final label.
+
+    None is owed where a comment of ours already carries this attempt's
+    receipt, or where the record names no attempt.
+    """
     attempt = str(state.get(_state._SPLIT_ATTEMPT) or "")
     # The pinned comment is named by identity: the marker test would also
     # hide a summary listing a child whose title quotes the state marker.
@@ -88,7 +74,7 @@ def _titled(gh: GitHubClient, child_number) -> tuple[int, str]:
 def _announcement(
     created: list[tuple[int, str]], final_label: WorkflowLabel, rationale: str | None,
 ) -> str:
-    """The summary's visible text: the count, the parent's new role, each child, and the decomposer's rationale."""
+    """The summary's visible text: the count, an umbrella's role, each child, and the rationale."""
     listed = "\n".join(
         f"- #{number}: {title}" for number, title in created
     )
@@ -118,7 +104,7 @@ def _final_label(state: PinnedState) -> WorkflowLabel:
     """The label the manifest asked the parent to wait on its children under.
 
     `umbrella` is persisted ahead of the first child, so a recovery finalizes
-    to it too: an umbrella resumed as `blocked` would re-enter implementation
+    to it too: an umbrella resumed as `blocked` would enter implementation
     once every child resolved.
     """
     return WorkflowLabel.UMBRELLA if state.get(_state._UMBRELLA) else WorkflowLabel.BLOCKED

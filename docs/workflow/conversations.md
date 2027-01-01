@@ -15,11 +15,12 @@ grants and forbids, where the agent is invoked, and how its session is continued
 
 ## Question stage
 
-`_handle_question` runs the configured `DECOMPOSE_AGENT` backend in the issue's per-issue worktree (recreated from
-`<remote>/<base>` each spawn) with a read-only prompt that forbids modifying, committing, or pushing files. The
-agent's answer (or its own clarifying follow-up question) is posted as a comment pinging `HITL_HANDLE`; no PR is ever
-opened and no branch is ever pushed. Subsequent human replies resume the locked session
-(`_build_question_followup_prompt`), so a multi-turn Q&A keeps the same backend + args.
+`_handle_question` runs the configured `DECOMPOSE_AGENT` backend in the issue's per-issue worktree with a read-only
+prompt that forbids modifying, committing, or pushing files. The agent's answer (or its own clarifying follow-up
+question) is posted as a comment pinging `HITL_HANDLE`; no PR is ever opened and no branch is ever pushed. Subsequent
+human replies resume the locked session (`_build_question_followup_prompt`), and a multi-turn Q&A keeps the same backend
+and args. Where no session id was recorded, or a reply is too long to quote, the agent gets the full prompt instead, as
+steps 2 and 3 of [`_handle_question`][question-handler] describe.
 
 Violating that contract — commits, a dirty tree, a run that timed out — ends the round awaiting a human with the
 worktree kept for inspection rather than torn down. Closing the issue is the terminal signal. The park reason each
@@ -246,7 +247,7 @@ repo whose history carries references from an earlier setting reads the same eit
 The note is not the only guard, and the code enforces the same rule at each of the three places an agent-written
 subject is read back out. PR-title selection (`git/publication/titles.py`) takes the tracked issue's own trailing
 reference off whichever line it reuses — the branch's first commit subject, or the issue title — so a commit written
-before this contract, one a human wrote by hand, and an issue title with the number typed onto the end each still
+before this contract, one a human wrote by hand, and an issue title with that reference typed onto the end each still
 yield a title without it. Nothing is appended in its place: a title is picked before the pull request has a number.
 The two publishers decide the whole of it instead, because each has a pull request to name: the approval squash
 reads that same first commit subject for the commit it collapses or rewrites to, and the documenting pass reads the
@@ -473,8 +474,10 @@ rather than being pushed, and stays unpublished until a reply brings the report.
 outcome is published onto the head the pull request already carries — over a tree proved clean, or parked on the
 tree with nothing recorded — and routed as an `ACK:` is, and the reviewer waits until the report is confirmed on the
 pull request. `ACK:` and a question keep their own roads. Each of those resumes, and the reply `workflow:validating`
-or `workflow:resolving_conflict` answers as its continuation, is captured on the drift road as it returns, so a
-report a live hold, a lost write, or a restart kept is recorded later, from its capture, through the same disposition
+or `workflow:resolving_conflict` answers as its continuation, is captured on the drift road as it returns, where
+the road takes the report it finished on and the capture lands, so a
+report a live hold, a lost write, or a restart kept can be recorded later, where the recovery still admits its
+capture, through the same disposition
 and on the same round, under the revision its own frozen read fingerprints -- never one an edit since has moved the
 issue to.
 
@@ -533,7 +536,7 @@ reviewer road or the drift resume to answer it. The run is launched on the `repo
 -- but only where no account quota stopped it and it left the checkout clean on the rewritten head, read as it
 returns, and its own disposition answers on that same reading, so a cleanup during a hold, or before that
 disposition, never makes such a return a refresh; a verification, a timeout, an unfinished
-command, a quota stop, a commit, loose work, and every other return that road refuses keep their accounting alone --
+command, a quota stop, a commit, loose work, and every other return that road refuses are not captured --
 and a park that hands a captured report to nobody withdraws the capture first. A report a live hold, a lost write, or
 a restart kept is recorded, bound, and settled by the dispatcher's recovery through the refresh's own disposition
 (`workflow/stages/validating/captured_refresh.py`), with no developer or reviewer run, no round spent, and no
@@ -956,7 +959,7 @@ other round. `tests/workflow/stages/validating/test_evidence_aware_rounds.py` dr
 
 The final-docs pass behind an approval is the last automated delivery stage, and it verifies the head it completes on
 itself rather than buying another review. Where it replies `DOCS: NO_CHANGE` with nothing
-to publish, the pull request is still on the head the approval moved there, and the evidence that approval rests on is
+to publish, over a head its `docs_settled_sha` receipt does not name, the evidence the approval rests on is
 kept only once it proves current again behind the pass (`stages/documenting/retention.py`, through the proof a
 reviewer's hand-off takes): the repository and pull request, the published head and the branch, the tested and target
 trees, the configured context, the requirements, the settled developer report re-read at its location, and the

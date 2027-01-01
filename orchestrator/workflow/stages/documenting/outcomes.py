@@ -3,35 +3,14 @@
 """Reading a finished docs run, in the order the checks have to happen.
 
 A run an account quota stopped is asked about before either check below
-would park it: past its timeout or over a dirty tree it parks as the session
-limit, through the shared question park, since both of those parks would
-leave the operator without the reset and the retry a quota needs. A timeout
-is answered next because nothing the run left on disk can be trusted, and
-parks as `agent_timeout`. The dirty-tree check is third and blocks every
-outcome after it: a push ships only committed work, so an agent that edited
-files without committing would have its edits silently dropped by the
-publication path and silently abandoned by the no-change and question paths
-alike.
+would park it (`_parks_a_quota_stop`). A timeout is answered next because
+nothing the run left on disk can be trusted, and parks as `agent_timeout`. The
+dirty-tree check is third and blocks every outcome after it, and a run that
+fell short of success is refused every outcome past that. Only then is HEAD
+compared with `before_sha` for a commit to publish.
 
-A run that did not succeed is refused every outcome past that
-(`failed_pass._fell_short`): an unfinished tool step, the failure record a
-backend keeps of a run it normalized to a failure -- Antigravity's error,
-cancelled, interrupted, or missing terminal result -- or an Antigravity
-process that exited nonzero behind a terminal that said it succeeded. Its
-commit, the tool calls it completed, and a `DOCS: NO_CHANGE` it wrote are none
-of them a finished pass, so it parks through the shared question classifier,
-handed no final message, which names a quota as the session limit, an
-unfinished step as an execution failure, and the rest as a silent exit. The
-commit stays on the branch unpublished, and the retry a human authorizes
-reruns the full documentation prompt over it, so only a pass that succeeds
-publishes it. Only then does the `before_sha` comparison get to say whether
-THIS run produced a commit.
-
-On a clean tree with no new commit the agent either checked the diff and found
-nothing to write, or it stopped for some other reason. The explicit
-`DOCS: NO_CHANGE` marker is the only thing that distinguishes the two -- an
-absent marker is not agreement, so anything else parks for a human rather than
-advancing an issue whose docs were never actually reviewed.
+What each outcome parks under or goes on to is in
+`docs/state-machine.md#_handle_documenting-label-workflowdocumenting` ("`_handle_documenting`").
 """
 from __future__ import annotations
 
@@ -56,10 +35,9 @@ def _dispose_documenting_clean(
     run: _models._DocumentingRun,
     after_sha: str,
 ) -> None:
-    """No new commit on a clean tree: the agent either declared no change or
-    asked a question. The explicit `DOCS: NO_CHANGE` marker is the only signal
-    that confirms the diff was checked and nothing was needed; anything else
-    parks via `_on_question`."""
+    """No readable change of HEAD: answer a declared `DOCS: NO_CHANGE`, or park. That explicit
+    marker is the only signal that confirms the diff was checked and nothing
+    was needed; anything else, silence included, parks via `_on_question`."""
     verdict, body = _completion_verdicts._parse_documentation_verdict(
         run.agent_result.last_message or "",
     )
@@ -75,14 +53,9 @@ def _parks_a_quota_stop(
     """Park a run an account quota stopped as the session limit where a timeout or an unclean tree would park it.
 
     Returns True where it parked. Unclean is anything short of a status that
-    PROVED the tree clean: a status nobody could take lists no paths, and read
-    as clean it would hand the publication a checkout nothing vouched for. The timeout's park would drop the quota,
-    its reset, and the diagnostics, and the dirty-tree park pins no retryable
-    reason, so the bare continue a quota needs would be refused. Nothing is
-    published either way, and the uncommitted edits stay in the checkout for
-    the developer that continue resumes. A quota stop over a clean tree reads
-    on to the failed-run park below, whose classifier names it the session
-    limit too.
+    PROVED the tree clean. The timeout's park would drop the quota,
+    its reset, and the diagnostics. A quota stop that did not time out over a
+    clean tree is left to the checks behind this one.
     """
     agent_result = run.agent_result
     if not _session_read._is_session_limit(agent_result):
@@ -96,16 +69,10 @@ def _parks_a_quota_stop(
 def _dispose_documenting_outcome(
     ctx: _models._DocumentingContext, run: _models._DocumentingRun,
 ) -> None:
-    """Route the post-agent outcome: timeout / dirty / failed run / commit /
-    no-change / question.
-
-    Writes pinned state on every terminal branch; the caller returns
-    unconditionally.
-    """
+    """Route the post-agent outcome, in the order the module docstring gives.
+    Every branch finishes the tick."""
     wt = _worktree_paths._worktree_path(ctx.spec, ctx.issue.number)
-    # Every branch below writes pinned state, and that write records what
-    # answers for the launch -- a park or a publication -- so the record the
-    # launch landed goes with it.
+    # Dropped here so whichever write this disposition ends in carries the drop too.
     _failed_pass._forget(ctx.state)
     if _parks_a_quota_stop(ctx, run, wt):
         return
@@ -120,12 +87,10 @@ def _dispose_documenting_outcome(
 
     after_sha = _verification_probes._head_sha(wt)
 
-    # A dirty worktree blocks every downstream outcome -- commit + push would
-    # publish a branch that omits the dirty files, and the no-change /
-    # on_question paths would silently leave docs edits behind on disk that the
-    # eventual reviewer never sees. Check before any other decision so an agent
-    # that edited files without committing (and then either emitted
-    # `DOCS: NO_CHANGE`, asked a question, or produced nothing) cannot slip past.
+    # A dirty worktree blocks every downstream outcome: a push omits the
+    # uncommitted files, and neither a no-change completion nor a question park
+    # says that docs edits were left behind on disk, where whoever merges never
+    # sees them.
     dirty = _worktree_status._worktree_dirty_files(wt)
     if dirty:
         _parks._park_documenting_dirty(ctx, run.agent_result, dirty)

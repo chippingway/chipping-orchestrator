@@ -695,8 +695,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the size gate settled
       session.py            the locked decomposer session: the spec read, the fresh spawn that pins it, the human-reply
                             resume on the pinned command and session, and the retirement
-      replies.py            the one read of a parked thread a `decomposing` tick decides on: what the park had already
-                            read, and the replies past its boundary
+      replies.py            the one read of the thread a `decomposing` tick decides on: what a park had already read,
+                            and the replies past its boundary
       drift.py              what a body edit resets on an issue already wearing this label: the manifest markers
                             wiped in one step and the session retired, the wipe the `ready` and umbrella reroutes take
       manifest.py           the fenced-block envelope rules both modes are held to, the JSON decode, and the parse entry
@@ -747,7 +747,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             reading under it (`admitted_child`, `admitted_children`), and the seed write (`write_seed`)
       child_baseline.py     the drift baseline a split's child is seeded with: `user_content_hash` over the title and
                             body its create answered (`at_creation`), and the rule that records it once (`seed`)
-      child_creation.py     ordinary child creation, parent receipts, and pinned-state seeding
+      child_creation.py     ordinary child creation, the parent's record of each child, and pinned-state seeding
       split.py              decide the children's lineage, persist the dependency graph, create the planned children,
                             and publish the summary and parent label before activating children without dependencies
       split_summary.py      the summary an ordinary split finalizes its parent with, and the `blocked` or `umbrella`
@@ -964,8 +964,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             what that recovery asks before each write behind its reads, and how it lands them: guarded
                             commits (`committing`) and the owner read's question of the issue it fetches (`holds`)
       captured_revision_closes.py
-                            the closes that recovery reads, kept until the cycle they end reads cancelled, and the
-                            cancellation a close observed there earns
+                            the closes that recovery reads, the cancellation each asks for, and what leaves one
+                            latched for its cycle instead
       late_relabel.py       the `workflow:decomposing` label a live generation pins: the kill-switch route and dispatch
                             it refuses, the hand relabel it repairs, and the dispatcher's own pinned-comment reading
       late_restart_effects.py
@@ -1014,7 +1014,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       plan_pr.py            the plan's own pull request: the open one reused or the new one opened and announced, its
                             title and body, and the refusal of a plan no session can be named for
       records.py            what a finished publication writes down: the adoption of a PR already carrying the commit,
-                            and the plan path, branch, number, PR head, and moved round anchor
+                            and the plan path, branch, number, the tip the artifact was read at, and the round anchor
+                            moved onto it
       parks.py              the funnel every way the stage hands the issue back goes through, which stamps each park's
                             reason, restores the consumed ceiling, and builds the bounded correlation the park reports
       checkout_parks.py     the endings the per-issue checkout earns: the agent's loose edits, the tree that would not
@@ -1060,8 +1061,7 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the PR notice, the relabel to `in_review` -- and the hand-back to `workflow:validating`
       parks.py              the shared awaiting-human park, the missing-PR, dirty-tree, and question parks, and the hold
                             a park taken during a drift unwind applies inside its own write
-      models.py             the frozen records the owners hand each other, including the one reading of whether a
-                            finished run ended on a report
+      models.py             the frozen records the owners hand each other
       state.py              the pinned-state keys they share, the unwind sentinel and the boundary its silence is kept
                             behind among them
     fixing/                 `workflow:fixing`

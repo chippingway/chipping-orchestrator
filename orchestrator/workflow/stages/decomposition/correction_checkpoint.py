@@ -1,68 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Arm, read back, exhaust, and retire one decomposer manifest correction, each in one guarded commit.
+"""Arm, read back, exhaust, and retire one manifest correction, each write one guarded commit.
 
-The initial decomposition's rejection arms through here (`correction_road`),
-its correction's answer and a later tick's reconciliation resolve through here
-(`correction_settlement`, `correction_reconcile`), and nothing else writes the
-field.
-
-`arm` lands the one allowance a rejected decomposer answer earns as the issue's
-pending `decomposer_correction`, through the guarded pinned-state commit
-(`pinned_commit.commit`) owning that field and nothing else
-(`correction_commits`), decided on the field, the workflow cycle, the
-requirements baseline, the two decomposer pins, the run ledger, and the usage
-receipts. The source has to be what the record says it is: charged on this
-comment in its cycle, the last charge the run ledger counts with no start the
-ledgers record at or past it, handed the requirements the baseline records, and saved under the command and session the
-pins name -- so an allowance is never armed for a conversation nobody saved,
-or for a run something has run behind. One attempt is held at a time: another
-source's pending attempt refuses it, and so does a resolved attempt covering
-this source's charge -- the correction's own invocation, and every charge made
-before the attempt resolved -- so asking again, a restart, or a correction's own
-rejected answer never re-arms a spent attempt. A damaged or displaced claim
-refuses it and is never replaced, and so does a comment with no room for the
-attempt's widest resolution (`correction_room.resolves`). Room for its launch
-is the admission's to measure (`correction_standing`), so an attempt armed on a
-comment too full for that reads CROWDED and grants nothing. The same source's
-pending attempt already standing
-is the read-back of an earlier attempt -- a lost response, a retry -- and
-nothing is sent.
-
-`read_back` is the fresh, admitted reading alone, bound to no source, so a
-process that restarted holding nothing reconstructs what stands from the
-comment, and the field is laid onto its state as the comment's.
-
-`exhaust` spends a pending attempt -- its correction answered, a start nobody
-can account for was given up on, or no launch is to be made -- naming the
-correction's own invocation where one returned, and covering every charge up to
-the run count it reads (`correction_records.CorrectionAttempt.floor`). It
-grants nothing, so it is taken whatever the reading says of the launch's start.
-`retire` ends a pending attempt only on evidence: a reading that proves its
-context moved (`correction_standing.moved`), held to that very evidence, so a
-baseline or pin nobody can read, or one put back meanwhile, retires nothing.
-Each resolution's floor is the run count read strictly, and only where it
-covers every charge the ledgers still record
-(`correction_records.CorrectionAttempt.floor_on`): a charge count nobody can
-read, or a usage meter beside it nobody can, bounds nothing -- the meter alone
-is only a floor of what was spent -- and neither does a count below the charge
-an owed start or a usage receipt records, or beside either record unread. A
-floor under any of those would let a correction charged above it, its own
-rejected answer, arm again once the count read as it should, so each is
-refused as UNCOUNTED, the attempt left pending and granting nothing until a
-count reads that covers them.
-Either asked again over an attempt already where it asks is STANDING; over one
-resolved the other way, refused. Every write sends only a record that reads
-back as itself, so a member past what a record holds -- a correction charged
-beyond the widest recorded number -- refuses the write as UNRECORDABLE rather
-than leaving a damaged claim where the attempt stood; a run count past it
-resolves under the widest floor a record holds, which covers every source one
-could name.
-
-None of them charges, starts, or invokes anything: the one launch an eligible
-attempt buys is the run circuit's, owed once (`correction_standing.owed_launch`).
-A write sent and never confirmed withholds the caller's state, and only a
-read-back says what landed.
+What an arming, an exhaustion, and a retirement are each decided on, and why a
+resolution over a run count that does not cover every charge is refused, is in
+`docs/state-machine.md#pinned-state` ("Pinned state"). None of them charges,
+starts, or invokes anything.
 """
 from __future__ import annotations
 
@@ -95,8 +38,8 @@ def arm(
 ) -> _commits.CorrectionOutcome:
     """Land the one correction allowance `source`'s rejected answer earns, over the comment `state` names.
 
-    LANDED is this call's write and STANDING an earlier one of the same source
-    read back; either way the attempt is laid onto `state` as the comment's,
+    STANDING is an earlier arming of the same source read back, with nothing
+    sent. On that or on LANDED the attempt is laid onto `state` as the comment's,
     and what that comment says of it -- ELIGIBLE where its launch may be made
     now -- rides the answer.
     """
@@ -136,8 +79,8 @@ def exhaust(
 ) -> _commits.CorrectionOutcome:
     """Spend `attempt`, naming `correction` where its launch returned one, over the comment `state` names.
 
-    `correction` has to have run on the source's record and cycle under a
-    later charge. One already exhausted is STANDING, whatever it names.
+    `correction` has to pass `CorrectionSource.charged_after`. An attempt already
+    exhausted is STANDING, whatever correction its record names.
     """
     commit = _commits.CorrectionCommit(gh, issue, state, attempt.source.invocation)
     pending = _pending_attempt(commit, attempt, _STAGE.EXHAUSTED)
@@ -197,10 +140,10 @@ def _pending_attempt(
 def _arming_refusal(fresh: PinnedState, attempt: _records.CorrectionAttempt, issue_number: int) -> _REFUSAL | None:
     """Why `attempt` may not be armed over `fresh`, or None.
 
-    Whatever the record carries has to be bound to it and give way -- resolved, and covering no charge at or
-    past this source's -- and the source has to be the last charge the ledger
-    counts, with no owed start at or past it, its requirements and saved
-    conversation the ones the record names.
+    Whatever the record carries has to be bound to it and give way -- resolved, and
+    covering no charge at or past this source's -- and the source has to be the last
+    charge the ledger counts, with no start behind it the ledgers show or cannot
+    rule out, its requirements and saved conversation the ones the record names.
     """
     standing = _records.read(fresh)
     owed_at = attempt.owed_at

@@ -1,36 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The notice a `ready` reroute owes its thread, said once whichever tick finishes the reroute.
+"""The notice a `ready` reroute owes its thread, looked for by its receipt before it is said.
 
-The words it says when the requirements changed (`changed`) are the ones the
-reset an issue already on `decomposing` takes (`drift.py`) and an umbrella's
-reroute (`parents.py`) post too, so a thread reads the same notice whichever
-of those roads reset it.
-
-A reroute records what its notice is owed beside its reset (`minted`): the
-children the reset stopped tracking, whether the baseline it compared against
-was missing rather than moved, and a receipt minted for the notice, which the
-notice carries in a hidden marker. Two ticks may say it (`says`): the `ready`
-tick behind its relabel to `decomposing`, and -- where that one was held, or
-never got that far -- the `decomposing` tick ahead of retiring the marker. Each
-looks for the receipt on its thread reading first, and a comment of this
-orchestrator's carrying it is the notice already said, so it is said once
-however often the issue comes back to `ready` before the marker is retired.
-
-A `paused` or `backlog` applied while the tick ran, or a relabel back to
-`workflow:blocked`, stops the notice (`ready_readings.held`), and the caller
-goes no further -- asked first, so a notice already on the thread settles
-nothing past a hold either: the reroute is still owed, and the tick after the
-hold comes off finishes it. A post that fails is logged and left to the next
-tick that finishes the reroute while the marker stands: the `decomposing` tick
-tries it again ahead of retiring the marker, as does a `ready` tick an
-operator's relabel back brings first. Once a retirement lands behind a post
-that failed again, the notice is abandoned -- nothing reads the marker after it
--- so a thread that will not take a comment costs the reroute that one retry
-and never holds it; a post whose answer was lost after it landed is found by
-its receipt rather than said twice. A record carrying no receipt of the minted
-shape -- a hand edit -- names nothing to look for, and its notice is said, as
-is a member of any other shape read as naming no child and no missing baseline.
+Which tick says it, what stops it, and when it is abandoned are in
+`docs/state-machine.md#_handle_ready-label-workflowready--workflowimplementing` ("`_handle_ready`").
+A record carrying no receipt of the minted shape -- a hand edit -- names nothing to look for, and
+its notice is said; a member of any other shape reads as naming no child and no missing baseline.
 """
 from __future__ import annotations
 
@@ -71,7 +46,7 @@ _ORPHANED = (
 
 
 def changed(orphans: list) -> str:
-    """The notice of a reroute the requirements' change ran, naming the children it orphaned."""
+    """The notice a reset over changed requirements earns, naming the children it orphaned."""
     if not orphans:
         return _CHANGED_NOTICE
     return _CHANGED_NOTICE + _ORPHANED.format(orphans=_state._issue_ref_list(orphans))
@@ -85,11 +60,10 @@ def minted(orphans: list, *, unbaselined: bool) -> dict:
 def says(gh: GitHubClient, issue: Issue, state: PinnedState, owed: object, comments: list) -> bool:
     """Say the notice the reroute recorded as `owed`, unless `comments` already carries it; whether it is settled.
 
-    False only where a hold stands, with nothing said -- whether or not the
-    notice is already on the thread, since what the caller does past a
-    settled notice is an effect of its own. Posting records the comment in
-    this orchestrator's ledger on `state`, for the caller's next write to
-    carry.
+    False only where the issue is held (`ready_readings.held`), with nothing
+    said, whether or not the notice is already on the thread. A post that fails
+    is logged and answered True, so a thread that takes no comment never holds
+    the reroute. A post's ledger entry is staged on `state` alone.
     """
     if _readings.held(gh, issue):
         return False

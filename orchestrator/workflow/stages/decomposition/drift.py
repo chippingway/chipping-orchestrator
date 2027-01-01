@@ -1,69 +1,11 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a body edit resets on an issue that is already `decomposing`.
+"""What a requirements edit resets on an issue that is already `decomposing`.
 
-The reset runs at the very top of the tick, ahead of the half-finished
-recovery, because the manifest markers recovery reads are exactly what an edit
-invalidates: a body rewritten during a crash window would otherwise be
-finalized to `blocked` or `umbrella` against a split the human has already
-moved on from. Everything the fresh spawn would read back is wiped in one
-step -- the children, the dep graph, the expected count, the seal that says
-that count is final, the umbrella flag, the split's recorded rationale, and
-the park flags -- so the tick falls through and re-derives a manifest against
-the updated body rather than returning the way the pre-implementation drift
-routes do.
-
-Those routes take the same wipe and say the same notice. An umbrella's reroute
-(`parents.py`) and a `ready` reroute (`ready.py`) record the new baseline and
-clear through `_clear_decomposition_manifest`, and `ready` decides the guarded
-commit landing it on every field that wipe owns, `_SPLIT_MARKERS` included;
-the notice all three post is `ready_notice.changed`.
-
-Three things survive it. The locked agent spec stays, since a mid-flight
-`DECOMPOSE_AGENT` flip must not retarget an issue whose pinned session id was
-written by another backend; only the session id is retired, and through the
-session owner, which is where that retirement is spelled for every caller that
-decides the next run is a fresh one. Children the wiped manifest tracked stay
-open on GitHub: the orchestrator stops tracking them, so the notice names them
-as orphans and leaves it to the operator to decide which no longer apply.
-
-And a late generation a split left stays exactly as it was written, because
-it is not manifest tracking. Its register, its snapshot, and its consumer
-ledger are what the remote is owed and who that ref was preserved for, and an
-edit changes neither: the orphans the notice names are still the consumers
-the umbrella's cleanup proves the ref against, whatever manifest replaces
-them. Nothing here adopts, relabels, or reopens one of them -- but a split of
-this issue's own that pointed its replacements at that ref may have one the
-ledger does not name yet, and the attempt this reset drops is what held the
-ref for it, so it is written onto that ledger first (`_account_discarded`).
-
-The notice is posted before the reset touches state, so a tick that dies
-between the two re-detects the same edit next time rather than throwing a
-manifest away nobody was told about.
-
-On a parked tick the edit is measured off the one read the tick froze
-(`replies.py`): the requirements are what the park had already read, so a
-reply past its boundary is the park's answer for the resume, never an edit,
-and only a change the replies do not explain -- the title, the body, a comment
-the park had already read -- resets, whatever reply stands beside it. The
-fresh decomposition the reset buys is handed the same read
-(`DecomposerReplies.conversation`), and that read's fingerprint is recorded as
-the baseline by its settlement rather than by the reset, so only a run that
-read the edit answers it. A tick spending an attempt a retry-cap continuation
-bought froze its thread too, and its edit is measured off that read the same way.
-
-An issue `ready` rerouted here arrives with that reset already landed, beside
-the marker saying its relabel was owed (`ready.py`). The label now answers
-it, so the marker is dropped before the reset is asked -- and before recovery,
-the kill switch, or a decomposer run -- in a guarded commit of its own
-(`_retires_ready_reroute`): left standing, the next entry to `ready` would read
-a finished reroute as one still owed and send the issue straight back here.
-The reroute's notice is said first where the thread does not carry it yet --
-a hold may have stopped the `ready` tick between its relabel and its notice --
-found by the receipt the marker names, so it is said once
-(`ready_notice.says`). A thread nobody could read, a hold read ahead of the
-notice, behind it, or behind the retirement, or a retirement that does not
-land holds the tick, and the next one asks again.
+The edit, the reset, and the retirement of a `ready` reroute's marker ahead of them are step 2 of
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing` ("`_handle_decomposing`").
+What a reset leaves of a late split, and what becomes of the children it stops tracking, is in
+`docs/state-machine.md#user-content-drift-detection` ("User-content drift detection").
 """
 from __future__ import annotations
 
@@ -98,11 +40,11 @@ _RETIRING = _commits.ReportWrite(
 )
 
 # What the discarded split wrote beside its register. The seal is a fact
-# about that count, the attempt about the receipts its children carry, and
-# the rationale about the scope it kept for the parent against the body this
-# edit replaced, so all of them go with it: a register called final, a child
-# a recovery would adopt, or residual scope a later implementation would
-# read belongs to the manifest this reset is throwing away.
+# about that register, the attempt about the receipts its children carry, and
+# the rationale about the scope it kept for the parent, so all of them go
+# with it: a register called final, a child a recovery would adopt, or
+# residual scope a later implementation would read belongs to the split being
+# thrown away.
 _SPLIT_MARKERS = (
     _pinned_keys.EXPECTED_CHILDREN_COUNT,
     _state._SPLIT_LEDGER_SEALED,
@@ -120,7 +62,7 @@ def _clear_decomposition_manifest(state: PinnedState) -> None:
 
 
 def _drop_split(state: PinnedState) -> None:
-    """Forget the split this issue records: its register, its graph, and every marker beside them."""
+    """Forget the recorded split: its register, its graph, and each of `_SPLIT_MARKERS`."""
     state.set(_state._CHILDREN, [])
     state.set("dep_graph", {})
     for marker in _SPLIT_MARKERS:
@@ -130,16 +72,9 @@ def _drop_split(state: PinnedState) -> None:
 def _retires_ready_reroute(gh: GitHubClient, issue: Issue, state: PinnedState) -> bool:
     """Drop the marker of a reroute `ready` landed, now the label it owed reads `decomposing`; whether the tick goes on.
 
-    An issue carrying none costs nothing. The notice the marker records is
-    said first where the thread does not carry its receipt yet, and its
-    ledger entry rides the retirement. A thread nobody could read, or a hold
-    -- read ahead of the notice and again behind it -- holds the tick with
-    the marker standing; so does anything but a write GitHub confirmed, with
-    the tick's state withheld: a decomposer run, or a decision handing the
-    issue back to `ready`, would otherwise leave behind a marker that sends
-    the next entry to `ready` straight back here. A hold read once more
-    behind a retirement that landed holds the tick too, the marker gone: the
-    next tick, once the hold is off, has nothing to retire and goes on.
+    No marker is nothing to retire. A thread nobody could read, a hold read ahead of the notice,
+    behind it, or behind a retirement that landed, and a retirement GitHub did not confirm each
+    stop the tick, the last with the tick's state withheld.
     """
     owed = state.get(_state._READY_REROUTE)
     if owed is None:
@@ -167,29 +102,14 @@ def _retires_ready_reroute(gh: GitHubClient, issue: Issue, state: PinnedState) -
 def _reset_decomposing_on_drift(
     gh: GitHubClient, issue: Issue, state: PinnedState, replies: _replies.DecomposerReplies | None = None,
 ) -> None:
-    """Detect a user-content edit and clear what it invalidated, in place.
+    """Detect a user-content edit, say so, and stage the reset it asks for, for a later write.
 
-    Returns having changed nothing when the body still matches the recorded
-    baseline. Otherwise the caller falls through with a state that carries no
-    manifest and no park, which is what makes the decomposer spawn this tick
-    read the updated body -- the pre-implementation handlers answer the same
-    edit by relabelling and returning, but this issue already wears the label
-    that re-derives a manifest.
+    `replies` is the thread the tick froze (`replies.reads_the_thread`): the edit is measured off
+    it, and the reset then records no baseline, leaving that to the fresh run that reads the edit.
+    A first baseline is written here either way, so a tick that resumes nothing still keeps it.
 
-    A tick that froze its thread -- a parked one, or one spending an attempt a
-    continuation bought (`replies.reads_the_thread`) -- hands in that read
-    (`replies.freeze`), and the edit is measured off it: the requirements are what the park had already read
-    (`DecomposerReplies.answered`), so a reply past the boundary is the park's
-    answer for the resume to deliver rather than an edit, and only a change to
-    the title, the body, or a comment the park had read takes this road -- a
-    reply beside it included. The reset records no baseline then: the
-    reading's own fingerprint is settled by the fresh run it buys, and only
-    where that run read it (`DecomposerReplies.conversation`), so a run a
-    shutdown killed -- whose dirty worktree still parks the issue -- leaves the
-    edit owed and the next tick resets again rather than resuming a session
-    that never read it. A first baseline that read stages is written here, as
-    the check writes one it read for itself, so a tick that resumes nothing
-    still keeps it.
+    The notice goes out before the reset is written, so a tick that dies between the two re-detects
+    the same edit next time rather than throwing a manifest away nobody was told about.
     """
     recorded = state.get(_pinned_keys.USER_CONTENT_HASH)
     if replies is None:
@@ -211,17 +131,13 @@ def _reset_decomposing_on_drift(
 
 
 def _account_discarded(gh: GitHubClient, issue: Issue, state: PinnedState) -> list:
-    """Put every child the discarded split may have pointed at the snapshot on its consumer ledger; those children.
+    """Stage each child the discarded split may have pointed at the snapshot on the consumer ledger.
 
-    The manifest a reset throws away takes `split_attempt` with it, and that
-    is what held the snapshot for a replacement the ledger does not name --
-    see `late_cleanup_proof`. So first every child that split recorded goes
-    onto `late_consumers`, a lost slot included, and so does every issue this
-    orchestrator opened carrying the receipt of the slice a crash can leave
-    created and unrecorded, found as a recovery would find it. Each then holds
-    the ref until it ends, as an orphan the notice names. A split an older
-    binary made, an issue no late split charged, and a consumer ledger nobody
-    can type owe the ledger nothing.
+    Those children are answered. The reset drops `split_attempt`, which is what held the snapshot
+    for a replacement the ledger does not name (`late_cleanup_proof`), so every recorded child goes
+    onto `late_consumers`, a lost slot included, and so does each `_unrecorded_children` finds. A
+    split that recorded no `split_attempt`, an issue no late split charged, and a consumer ledger
+    nobody can type each stage nothing, and answer the recorded children alone.
     """
     register = state.get(_state._CHILDREN) or []
     recorded = [number for number in register if _state._names_an_issue(number)]
@@ -237,11 +153,11 @@ def _account_discarded(gh: GitHubClient, issue: Issue, state: PinnedState) -> li
 
 
 def _unrecorded_children(gh: GitHubClient, issue: Issue, state: PinnedState, recorded: int) -> list[int]:
-    """Every issue carrying the receipt of the slice a crash can leave unrecorded, while the register is short.
+    """The issues `find_issues_carrying` answers for the slice a crash can leave unrecorded, the register being short.
 
-    Asked only of an attempt this binary minted whose register has not
-    provably reached its count, since that is the one window such a child can
-    exist in; the walk it costs is the one a recovery would have made.
+    Asked only of an attempt of the shape `split_receipts` mints whose register
+    has not provably reached its count, since that is the one window such a
+    child can exist in.
     """
     attempt = state.get(_state._SPLIT_ATTEMPT)
     expected = state.get(_pinned_keys.EXPECTED_CHILDREN_COUNT)

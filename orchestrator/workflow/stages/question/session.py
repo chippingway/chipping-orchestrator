@@ -2,50 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What keeps a multi-turn Q&A on one agent, and what it is fed each round.
 
-A question thread can run for many ticks, and each helper here exists because
-something between two rounds is allowed to change underneath it. The configured
-`DECOMPOSE_AGENT` can be flipped, so the spec that actually ran is pinned and
-read back rather than re-resolved, under this stage's own keys, by the reader
-every role's lock shares (`engine/locked_session.py`). The issue thread can
-gain an untrusted reply, so the consume filter drops those before they can
-steer the agent OR advance the watermark. And the CLI can hand back no session
-id, which is why both prompt builders sit together: the resume degrades to the
-full first-round prompt in that case, because a followup handed to a fresh
-agent would arrive with no issue body to answer against.
-
-The reads here advance the watermark only past what a prompt was built from.
-The park a run ends on carries it further only through the stage's own notices,
-never past a comment written while the agent was out (`park_watermarks`), so a
-human's comment from that window is still above the mark on the next tick --
-and so, whenever one is, is the notice that landed over it. That is why the
-consume filter drops the stage's own comments as well, by the id the ledger
-recorded at the post -- the same evidence that walk reads. Not by login, since
-a token shared with a human's account would swallow that human's real replies
-as bot noise; and not by the marker, which that human, or any other, can quote
-or paste back. A post that came back with no id to record is read like any
-comment: nothing knows it as ours, and a park, bounded or not, then leaves the
-mark where it was.
-
-The ledger is bounded, though, and a backlog answered one park at a time
-leaves a notice above the mark per park, so the oldest of them can be evicted
-while still above it. Below the oldest id a full ledger holds, then, a comment
-our login wrote is ours as well where the whole of it reads as one of this
-stage's notices, and it carries the marker, which survives eviction: mentions,
-then one of the five as its writer lays it out, free parts in the only shape
-the writer gives them (an answer as quoted lines, a stderr tail as quoted lines
-closed by one of the two exit-code lines, dirty files as list items of one
-quoted path each), then at most the trailer. That is the one stretch where the
-ledger can no longer say. The mentions are any handles at all, since the ones
-configured can change while a conversation waits, and a notice keeps those it
-went out with. Where the marker sits does not decide it, since a notice quoting
-an answer that carries the marker gets no trailer of its own, while a human can
-end a question on one; a comment carrying anything a notice does not -- a
-question written after a pasted notice, or between its quote and its trailer
--- is a reply there, whatever marker it carries. Above that floor the ledger
-alone decides. The pinned comment
-is left out by the id the state was read from, as the walk leaves it out, so a
-reply quoting the pinned-state marker is still a reply; only a state read from
-no comment falls back to that marker.
+Which comments count as a reply, how many of them one round answers, and which
+prompt a round gets are in `docs/state-machine.md#_handle_question-label-question`
+("`_handle_question`"). A notice whose post came back with no id to record is in
+no ledger, so above the ledger's floor it is read like any comment.
 """
 from __future__ import annotations
 
@@ -68,21 +28,15 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.question import models as _models, state as _state
 
-# The question stage's own pair: a separate lock from any decomposing session
-# on the same issue, though it borrows the decomposer's configured agent.
 _QUESTION_PINS = _locked_session.SessionPins(
     agent_key=_state._QUESTION_AGENT_KEY,
     session_key=_state._QUESTION_SESSION_KEY,
 )
 
-# A whole notice of this stage: any mentions, then one of the five as its
-# writer lays it out -- the fixed wording, the count two of them carry, and
-# what the other free parts can be: the answer and the stderr tail each a run
-# of quoted lines, the stderr's between the label line and one of the two
-# exit-code lines `agent_diagnostics` writes, and the dirty files a run of
-# list items, each a path in backticks with any it carries escaped, the last
-# perhaps the count of those left out -- then the trailer, which a notice
-# whose free part already carries the marker goes without.
+# A whole notice of this stage: mentions of any handles, then one of the five as
+# its writer lays it out, then the trailer, which a notice whose free part already
+# carries the marker goes without. What each free part may be is in the section
+# the module links.
 _QUOTED_REST = r"[^\n]*(?:\n> [^\n]*)*"
 _LISTED = r"- `(?:[^\n`]|(?<=\\)`)*`"
 _FILES = rf"{_LISTED}(?:\n{_LISTED})*(?:\n- \.\.\. \(\d+ more\))?"
@@ -111,13 +65,8 @@ _NOTICE = re.compile(
 def _read_question_session(state: PinnedState) -> _locked_session.LockedSession:
     """Return the locked question-agent identity for an issue.
 
-    `spec` is the full configured command string the next run will use.
-    Callers persist it verbatim BEFORE invoking `run_agent` so a fresh spawn
-    that yields no `session_id` (CLI hiccup, empty `-o` file) still records
-    the role identity and a later `DECOMPOSE_AGENT` env flip cannot retarget
-    the next awaiting-human resume at a different backend. An issue that has
-    never spawned a question agent reads the current decomposer command with
-    no session id; any pinned session id but None is kept.
+    An issue that pins no question agent reads the current decomposer command
+    with no session id.
     """
     return _locked_session.read_locked_session(
         state, _QUESTION_PINS, _locked_session.configured_decomposer(),
@@ -127,27 +76,18 @@ def _read_question_session(state: PinnedState) -> _locked_session.LockedSession:
 def _consume_new_human_replies(
     gh: GitHubClient, issue: Issue, state: PinnedState
 ) -> list | None:
-    """Return new issue-thread comments since the last park, advancing the
-    consume watermark past them.
+    """Return the new trusted replies one follow-up can quote, oldest first and
+    the first whatever its length, staging the consume watermark past the
+    newest of them.
 
-    Returns None when nothing new arrived (caller returns without writing
-    state). Mirrors `_resume_developer_on_human_reply`: the watermark advances
-    BEFORE the spawn so a crashed / timed-out resume still records the comments
-    as consumed (the agent did see them via the followup prompt).
+    Staged ahead of the run, so the park a timed-out or failed run earns carries
+    it too. It is a first mark: a resume that needs the full prompt stages its
+    own, at the newest reply that prompt delivers (`_build_question_resume_prompt`).
 
-    Untrusted authors are dropped up front: the live resume path feeds these
-    comments straight into `_build_question_followup_prompt`, so with
-    `ALLOWED_ISSUE_AUTHORS` set an outsider's reply must not steer the question
-    agent NOR advance the consumed watermark. Only trusted comments are
-    consumed, so an outsider reply trailing a trusted one is left unconsumed
-    rather than persisted as the watermark; an all-untrusted batch leaves
-    nothing to act on and is treated as "no new reply". The stage's own
-    comments are dropped the same way, so a notice standing above the mark
-    over a reply written mid-run is neither answered nor counted as one.
-
-    The batch is as many, oldest first, as a follow-up quoting them stays one
-    argument a command line takes (`_deliverable`); the rest stay above the
-    mark for the next tick.
+    Returns None when nothing new arrived. Neither an untrusted reply nor a
+    comment `_replies_in` takes for ours is in the batch, and one standing above
+    its newest stays above the mark, as do the replies that do not fit
+    (`_deliverable`).
     """
     new_comments = _replies_in(gh, issue, state, state.get(_pinned_keys.LAST_ACTION_COMMENT_ID))
     if not new_comments:
@@ -165,19 +105,11 @@ def _build_first_round_question_prompt(run: _models._QuestionRun) -> str:
     """Assemble the prompt an agent with no cached context needs: the issue
     body and title plus the trusted conversation so far.
 
-    The conversation is rendered from one read of the thread, and the
-    watermark is carried past every trusted comment that read held, including
+    The watermark is carried past every trusted comment of the thread, including
     any the excerpt's bound cut from this prompt: on a first round the thread
-    is the question's history, not replies owed an answer. The park the run
-    ends on moves the mark only through the stage's own notices, so without
-    this a later tick would hand those comments over again. That takes in a
-    comment quoting the pinned-state marker, which no prompt's history shows:
-    with no pinned comment yet, nothing could tell it from one here, while
-    every later read knows the pinned comment by its id and would take it for
-    a reply. Passing the stage's own comments as well loses nothing, since no
-    read takes them for replies. One read is what keeps the two agreeing: a
-    comment landing between two reads would be shown and left above the mark,
-    or the reverse.
+    is the question's history, not replies owed an answer. The conversation and
+    the mark come from one read: a comment landing between two reads would be
+    shown and left above the mark, or the reverse.
     """
     thread = list(run.issue.get_comments())
     _read_through(run.state, filter_trusted(thread))
@@ -197,9 +129,8 @@ def _replies_in(
     """The trusted comments above `after_id`, of `thread` or a fresh read, that are not ours.
 
     Ours is a comment the ledger names, or, below the oldest id a full ledger
-    holds, one our own login wrote that reads as a notice of this stage's; the pinned comment is
-    left out by the id `state` was read from (the module docstring says why
-    each).
+    holds, one our own login wrote whose whole body reads as a notice of this stage's and carries
+    the marker. What is left out as the pinned comment is `comments_after`'s rule.
     """
     posted_here = _comments._orchestrator_ids(state)
     floor = min(posted_here) if len(posted_here) >= _comments._ORCH_COMMENT_ID_CAP else 0
@@ -257,41 +188,12 @@ def _build_question_resume_prompt(
 ) -> str:
     """Assemble the resume prompt for a human reply.
 
-    When we have a live session to resume, the brief follow-up prompt is
-    enough -- the agent already has the issue body / title / prior
-    conversation cached in its session state. Without a session id (the prior
-    tick's CLI hiccup left `question_session_id` empty), `_run_agent_tracked`
-    starts a fresh agent that has no cached context, so a followup-only prompt
-    would arrive without an issue body, title, or prior conversation and the
-    agent would have nothing to answer against. Switch to the full question
-    prompt in that case, so the recovery spawn sees the trusted thread a
-    first-tick run would. A live session is resumed on that prompt too when
-    its batch is one reply too long for a follow-up quoting it whole to stay
-    one argument: the full prompt's excerpt cuts it, so the session is shown
-    only the reply's tail, and the reply still counts as read.
-
-    That prompt is built off its own read of the thread, and its conversation
-    is one excerpt under the usual bound, cut again from its head where the
-    whole prompt would outgrow one argument. So the replies the round answers
-    are taken again from that read -- the consumed batch and anything written
-    since -- and delivered oldest first, as many as both cuts leave whole
-    (`_deliverable`): within the excerpt's characters, and within the bytes
-    one argument has left beside the rest of the prompt. The first goes
-    whatever its length, by its tail where it alone is longer. They go last,
-    after the rest of the trusted thread, quoted as a follow-up quotes them,
-    under a heading that marks them as what the round answers, outside the
-    excerpt's characters: an allowlist of humans alone keeps none of our
-    notices in that history to show where an earlier round ended. The byte
-    cut reaches them and their heading only after that rest and the issue
-    body's tail have given way for them (`reserved`), so a body leaving them
-    too little room is cut instead; the replies left over are not shown at
-    all, and the watermark is moved back to the newest reply delivered, so
-    they are read from the next tick on, on whichever prompt each builds.
-
-    The rest of the thread is history, replies an earlier round delivered
-    among them: a recovery's agent is fresh and remembers none of it, and a
-    live session resumed here already holds it. What is done once is handing
-    a reply over as one to answer, and the history is not that.
+    A live session gets the follow-up quoting `new_comments`, where that stays
+    one argument. Any other resume gets the full question prompt, built off its
+    own read of the thread: the replies from the first of `new_comments` on are
+    taken again from that read, delivered oldest first as far as the bounds
+    allow (`_deliverable`), and the watermark is staged at the newest one
+    delivered, so the replies left over are read by a later round.
     """
     if question_session_id is not None:
         follow_up = _conversation_prompts._build_question_followup_prompt(new_comments)

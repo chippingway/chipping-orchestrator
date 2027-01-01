@@ -2,73 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The handoff an issue `ready` found unchanged takes to implementation, behind the checkpoint licensing it.
 
-Three things ride it, and each has always been what this label writes: the
-pickup comment an issue that has none is announced with, its id as the anchor
-the validating handoff seeds its watermark past, and `last_action_comment_id`
-ratcheted past every comment on the thread -- the consumption that keeps
-decomposing-era feedback the implementer reads at spawn from being replayed as
-fresh pull-request feedback later. Beside them goes the baseline the drift
-check staged on a first encounter, or over the observed reading it confirmed,
-so what the issue is handed on over is the reading it was compared on.
-
-What is consumed is exactly what was compared. The ratchet is taken off one
-reading of the thread (`ready_readings.thread`), read last of all ahead of the
-checkpoint -- behind the pickup and every other request the handoff makes --
-and the requirements are compared again on that same reading, with the title
-and body of the issue fetched again behind it (`ready_readings.fresh`) rather
-than the object the tick was dispatched with: a trusted comment or an edit
-that landed while the pickup was announced is drift, handed back to the
-decision for the reroute rather than consumed and implemented, and a comment
-that lands after that reading is not consumed at all, so the implementing
-stage meets it as an edit. Every other fetch ahead of a handoff effect is
-compared the same way (`ready_readings.compared`): the one ahead of the
-pickup, so a title or body edited while the decision read the thread is
-rerouted with no pickup announced, and the one ahead of the relabel, so one
-edited while the checkpoint landed is rerouted over the handoff that landed --
-its pickup and consumed reading recorded -- rather than implemented. The
-issue that last fetch answered is the one the relabel is made on.
-
-The order is the crash contract: prepare, announce, read, land, relabel,
-launch. The handoff is landed as one guarded commit over the reading the tick
-last confirmed (`report_commits.ReportCommit`), owning those fields and
-decided on the records the ready decision read -- the baseline, the observed
-reading, the parent link, the reroute marker, and the pickup anchor -- so a
-record a human moved since the claimed read refuses it with nothing put back.
-Where a pickup is owed the commit is prepared first, with its anchor, the
-watermark, and the notice's ledger entry reserved at their widest, so a
-comment that would not take it -- unreadable, replaced, moved, or full -- is
-announced nothing. An issue that pinned no comment at all has nothing a
-guarded commit could land over, since the strict edit never creates one: its
-preparation is a fresh reading that still finds no pin, and so is the reading
-taken right before its first record is created by the whole-state writer
-(`lands`), stamped version 1 -- a pin any other hand posted meanwhile, one
-admission refuses above all, holds the handoff with nothing created beside it
--- and that record is read back as the issue's own, with the rest of the
-checkpoint, before the relabel. The relabel and the implementing run go out
-only behind a write GitHub confirmed, and only while the record, read back
-behind it, still carries it in every field the decision rested on -- one a
-human edited since, a child's baseline taken off above all, is left on `ready`
-for the next tick to decide on, since the implementer's own reading would take
-a missing baseline as its first one. Refused or never confirmed, nothing is
-relabelled, consumed, or launched, the tick's state is withheld from every
-whole-state write behind it, and the next tick reads what landed. The issue is
-fetched again (`ready_readings.fresh`) ahead of the pickup, behind the reading
-the checkpoint consumes, ahead of the relabel, and behind it ahead of the
-launch, and a `paused` or `backlog` an operator applied meanwhile -- or a
-relabel back to `workflow:blocked` -- stops the handoff there. Behind the
-relabel the issue is the implementing stage's, so the fetch ahead of the launch
-asks for a hold alone: that stage's own drift check reads an edit made from
-there on. A captured developer completion the record carries is asked about
-behind that fetch too, as the dispatcher asks ahead of every handler it
-reaches (`completion_recovery`), so a capture a dependency hold kept waiting
-is decided before the implementer could run its work again.
-
-A pickup is posted at most once. A handoff whose write landed with its answer
-lost reads its own anchor back on the next tick and posts nothing; one whose
-write never landed -- refused after the post, or a process that died between
-the two -- left the comment on the thread with no anchor naming it, so the
-decision's reading is asked for this orchestrator's own pickup sentence before
-another is posted, and the one found is anchored instead.
+The order is the crash contract: prepare, announce, read, land, relabel, launch. What each step
+rests on, and what one that fails leaves for the next tick, is in
+`docs/state-machine.md#_handle_ready-label-workflowready--workflowimplementing` ("`_handle_ready`").
 """
 from __future__ import annotations
 
@@ -101,8 +37,8 @@ PICKUP_NOTICE = ":robot: orchestrator picking this up; starting implementation."
 
 # What the ready decision reads before it hands an issue on or reroutes it: the
 # baseline and the observed reading compared against, the parent link that
-# says whether a missing one may stand in, and the reroute a crash may have
-# left owed. Each has to read as the claimed reading did for either to land.
+# says whether an issue with neither is rerouted, and the reroute a crash may
+# have left owed. Each has to read as the tick last synced it for either to land.
 DECIDED_ON = frozenset((
     _pinned_keys.USER_CONTENT_HASH,
     _content_hash.OBSERVED_USER_CONTENT_HASH,
@@ -128,7 +64,6 @@ _HANDING_OFF = _commits.ReportWrite(
 # which comment it is.
 _NO_FIELDS: frozenset = frozenset()
 
-# What a guarded commit comes to that lets the handoff go on past it.
 _GOES_ON = frozenset((_commit_models.CommitStatus.PREPARED, _commit_models.CommitStatus.COMMITTED))
 
 
@@ -140,11 +75,8 @@ def hands_off(
     `state` is the claimed reading the ready decision found unchanged, with
     whatever baseline that decision staged on it, and `comments` the thread
     reading it compared. Answers the fingerprint of requirements that moved
-    -- by the issue fetched ahead of the pickup, by the reading the checkpoint
-    consumes and the issue fetched behind it, or by the issue fetched ahead of
-    the relabel -- for the decision to reroute on, and None where the issue was
-    handed on or the handoff stopped. The issue fetched last is the one
-    relabelled and handed to the implementer.
+    ahead of the relabel, for the decision to reroute on, and None where the
+    issue was handed on or the handoff stopped.
     """
     commit = _commits.ReportCommit(gh, issue, state)
     if state.get(_PICKUP_COMMENT_ID) is None:
@@ -163,24 +95,13 @@ def hands_off(
 def lands(issue: Issue, commit: _commits.ReportCommit, write: _commits.ReportWrite, named: str) -> bool:
     """Land the state `commit` holds as `write`, the ready decision's `named` write; whether it stands confirmed.
 
-    An issue that pinned no comment has nothing a guarded commit could land
-    over, since the strict edit never creates one: its first record is the
-    genuine new pin, created by the whole-state writer, which stamps it
-    version 1 and raises over a record admission refuses rather than post one
-    beside it. That writer creates a pin wherever its caller names none, so
-    the record is read again right before it (`_pinned_as`): a pin another
-    hand posted since holds the decision with nothing created beside it, and
-    the next tick decides on that record.
+    An issue that pinned no comment gets its first record from the whole-state writer, behind a
+    fresh reading that still finds none.
 
-    A write that landed is confirmed only once the issue's record, read back
-    behind it, is the comment it wrote and still spells every field `write`
-    is decided on as the tick holds it -- the baseline and the reroute marker
-    among them. A first pin some other pin landing in between shadows is no
-    record anything rests on, since every reader takes the pin ahead of it;
-    a record a human edited since the write -- a child's baseline taken off
-    above all -- is not the one the decision landed. Either withholds the
-    tick's state, and nothing the write licenses is made: no relabel, notice,
-    or launch. Anything but a write that landed stops the decision there too.
+    A write stands confirmed once the issue's record, read back behind it, is the comment it wrote
+    and still spells every field `write` is decided on as the tick holds it: a child's baseline a
+    human took off since would be replaced by the implementer's own first reading. False withholds
+    the tick's state, whichever of these stopped it.
     """
     state = commit.state
     if state.comment_id is not None:
@@ -199,8 +120,7 @@ def stops(issue: Issue, state: PinnedState, outcome: _commit_models.CommitOutcom
     """Whether `outcome`, of the ready decision's `write`, stops it: anything but a candidate measured or landed.
 
     Logged, with the tick's state withheld from every whole-state write
-    behind it: a refusal wrote nothing, and an answer that was lost may or
-    may not have landed, which only a later reading can say.
+    behind it. What each outcome says of the comment is `pinned_commit_models`'s.
     """
     if outcome.status in _GOES_ON:
         return False
@@ -220,12 +140,9 @@ def _picks_up(
 
     The issue, where the handoff goes on; otherwise None, beside the
     fingerprint the requirements moved to where they moved. Posted only once
-    the handoff it is announced for is prepared over the record as it stands
-    (`_prepared`), and only over the issue fetched right ahead of it standing
-    unheld and reading as the decision compared it: a title or body edited
-    while the decision's thread was read, or while the preparation ran, is
-    rerouted with no pickup announced. A pickup this orchestrator already
-    posted is anchored rather than posted twice.
+    the handoff is prepared over the record as it stands (`_prepared`), and only
+    where the issue fetched right ahead of it still reads unchanged over `comments`.
+    A post answered without an id anchors nothing, and the handoff goes on.
     """
     state = commit.state
     if not state.get(_state._CREATED_AT):
@@ -256,24 +173,9 @@ def _starts(
     Answers the fingerprint the requirements moved to where the issue fetched
     ahead of the relabel reads changed, and None otherwise.
     `last_action_comment_id` moves past every comment on `consumed`, never
-    below where it stands: nothing there is a reply to anything. That hands
-    nobody the thread and records no delivery: only what the implementer's
-    bounded prompt records as quoted (`thread_delivery`) counts as answered
-    feedback. The relabel goes behind a write `lands` confirmed
-    by reading the record back: a record a human edited since -- a child's
-    baseline taken off it above all -- would otherwise reach the implementer,
-    whose own reading takes a missing baseline as the first one, so the issue
-    stays on `ready` for the next tick to decide on that record. The issue is
-    fetched again last, right ahead of the relabel and with no request
-    between them, and the relabel is made on that very object: a hold applied
-    while the read-back ran stops it there, and no relabel made on labels
-    read before it can write the hold away. That fetch is compared too
-    (`ready_readings.compared`): a title or body edited while the checkpoint
-    landed is handed back for the decision to reroute over the handoff that
-    landed, with nothing relabelled to `implementing` or launched. The launch
-    goes behind a hold read again after the relabel, on the issue that last
-    reading fetched; from the relabel on, the issue is the implementing
-    stage's, whose own drift check reads any edit made later.
+    below where it stands: nothing there is a reply to anything. No request
+    stands between that fetch and the relabel made on it, so a hold applied
+    before it is not written away by labels read earlier.
     """
     state = commit.state
     latest = max((posted.id for posted in consumed), default=None)
@@ -298,11 +200,8 @@ def _prepared(issue: Issue, commit: _commits.ReportCommit, reserved: PinnedState
     """Whether the handoff `reserved` stages would land over the record as it stands; nothing is written.
 
     Over a pinned comment, the guarded commit's own preparation. Over an
-    issue that pinned none, a fresh reading that still finds none: a record
-    another hand pinned since, and one admission refuses above all, is one
-    the first pin may not be created beside, so the pickup it would announce
-    is never posted -- and the tick's state is withheld from any whole-state
-    write that would land on that record.
+    issue that pinned none, a fresh reading that still finds none. False
+    withholds the tick's state.
     """
     state = commit.state
     if state.comment_id is not None:
@@ -315,15 +214,8 @@ def _pinned_as(
 ) -> bool:
     """Whether the issue's record, read now, is the comment `expected` names, spelling `fields` as the tick holds them.
 
-    None names no pin at all. Asked of an issue that pinned nothing when its
-    handler read it -- ahead of its pickup and of its first pin -- and of
-    every checkpoint the decision landed, a first pin included, with the
-    fields that write is decided on (`lands`). A pin another hand posted since
-    -- one admission refuses above all -- is one the first may not be created
-    beside, and the record every reader takes ahead of a first pin created
-    after it; a record whose decided fields a human edited since the
-    checkpoint is not the one the decision handed on. Anything else withholds
-    the tick's state.
+    None names no pin at all. A record nobody could read, one admission does
+    not take, and any other record withhold the tick's state.
     """
     try:
         fresh = commit.gh.read_pinned_state(issue)

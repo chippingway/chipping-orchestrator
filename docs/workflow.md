@@ -86,9 +86,9 @@ human can still change while the candidate is frozen:
 
 The `question` workflow label is operator-applied: there are no automatic transitions in or out. `_handle_question`
 runs the configured `DECOMPOSE_AGENT` backend in the issue's per-issue worktree with a read-only prompt that forbids
-modifying, committing, or pushing files, posts the answer as a comment pinging `HITL_HANDLE`, opens no PR, and resumes
-the session pinned to `question_agent` / `question_session_id` on every human reply. A read-only violation parks
-awaiting human and preserves the worktree; closing the issue flips it to `done`. Full contract:
+modifying, committing, or pushing files, posts the answer as a comment pinging `HITL_HANDLE`, opens no PR, and answers
+human replies under the pinned `question_agent`, resuming `question_session_id` where one is recorded. A read-only
+violation parks awaiting human and preserves the worktree; closing the issue flips it to `done`. Full contract:
 [`workflow/conversations.md#question-stage`](workflow/conversations.md#question-stage). Per-`park_reason` semantics:
 [`state-machine/conversation-stages.md#_handle_question-label-question`][question-handler].
 

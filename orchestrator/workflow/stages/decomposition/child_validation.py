@@ -3,13 +3,8 @@
 """Split-child text and dependency validation before graph traversal.
 
 A dependency must be a real integer naming another child in this manifest.
-Invalid text or dependency shape is reported before the graph is walked.
-
-Every child states its list -- `[]` for none -- whoever wrote it: the prompt
-asks a fresh reply for one, and a recorded manifest is held to the same rule,
-since the record is that reply kept. A missing or null one is refused naming
-the child and the field: read as "no prerequisites" it would create and
-release a child its own body says must wait.
+Why a missing or null `depends_on` is refused rather than read as none is in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 

@@ -1359,32 +1359,45 @@ pinned into an in-flight session — are in
   `retry_cap`-parked `workflow:decomposing` or `workflow:implementing` issue, but never a `paused` hold. Applying
   `paused` while a developer agent is mid-run also takes effect: every stage that resumes a dev agent (`implementing`,
   `validating`, `documenting`, `in_review`, `fixing`, `resolving_conflict`) re-reads the label after the run returns,
-  before any post-agent side effect, and discards the result rather than pushing, opening a PR, relabeling,
-  advancing watermarks, or posting comments, so the committed work stays on the branch and republishes once the label
-  is removed -- except a reviewer-requested fix that captured no report and left a commit the recovery's branch reading
-  finds missing from the pull request, its change request still handed, which is parked for the report that commit
-  owes instead, nothing pushed. The two conversation stages
-  honor it on the same terms: a `paused`
-  that lands while a `question` or
-  `discussion` round is running suppresses every disposition below it, so nothing is posted, parked, or written to
-  pinned state. The one write a paused run still leaves, in every stage, is its own usage accounting: the exit is
-  counted on the per-issue usage counters once as it returns, before the pause is read, and buys the run no replay.
-  A run that finished on its report also leaves that report captured (`developer_completion`) -- an implementing
-  run (the first implementation, a human-reply resume, or an `/orchestrator continue` retry), the fix a reviewer's
+  once its accounting and any quota retirement it owes have settled and ahead of its disposition, and where that read
+  shows the hold discards the result rather than pushing, opening a PR, relabeling, advancing watermarks, or posting
+  comments, so the committed work stays on the branch. A read that fails shows no hold, and the stage goes on to the
+  result. Once the label is removed, the stage's own
+  recovery decides what becomes of it: ordinarily it republishes, behind any park the stage still has to answer. A
+  reviewer-requested fix that captured no report and left a commit the recovery's branch reading finds missing from the
+  pull request, its change request still handed, is parked for the report that commit owes instead,
+  nothing pushed; and a documentation pass under a pinned Antigravity command, with no such park standing, is parked for
+  an `/orchestrator continue` before anything it left is published ([documenting
+  recovery](state-machine/delivery-stages.md#_handle_documenting-label-workflowdocumenting)). The two conversation
+  stages honor it on the same terms: a `paused` that same read shows once a `question` or `discussion` round returns
+  suppresses every disposition below it, so nothing of it is posted, parked, or written to pinned state. What a paused
+  run may still write, in every stage, is [C-10](contracts.md#c-10-pauses-and-parks)'s to say. Its accounting is
+  one checkpoint on the per-issue usage counters, attempted as the run returns and before the pause is read, and
+  buys the run no replay.
+  An accounting or a retirement left unsettled suspends the disposition as the hold does, with the label unread. A run
+  that finished on its report has it captured as it returns (`developer_completion`), unless its road refuses the
+  report or the capture does not land -- an implementing run (the first
+  implementation, a human-reply resume, or an `/orchestrator continue` retry), the fix a reviewer's
   change request hands its developer (the run its handoff launches, or the `workflow:fixing` resume of its parked
   round), the `workflow:fixing` resume answering a pull request's human feedback, the session resume a
   requirements edit buys on any stage, a reply that answers its park included, the `workflow:validating` resume
   asking for a rewritten head's fresh report, and the `workflow:decomposing` revision a human's guidance buys under a
   late adjudication, which consumes none of that guidance and advances no generation while held: once the label comes
   off, the
-  dispatcher publishes it with no second developer run, settling only what that run was handed -- a comment posted
+  dispatcher recovers a report so captured with no second developer run, settling only what that run was handed -- a
+  comment posted
   after the run's prompt was built stays unread for the next round, and an edit meanwhile retires the capture for the
-  next tick to answer afresh
-  ([captured-completion recovery](state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch)).
-  An `ACK:`, a question, or a failure is no report, so a paused one leaves only its accounting, and the input it was
-  handed is answered afresh once the label comes off.
-  A discussion round that had just committed the confirmed plan keeps that commit on its branch and has it published
-  by the tick after the label comes off, classified against the round anchor the stage wrote before the spawn.
+  next tick to answer afresh. What the work still has to pass before the report is published is the
+  [captured-completion recovery](state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch)'s to
+  say.
+  An `ACK:`, a question, or a failure is no report, so a paused one captures nothing, and the input it was handed is
+  still unanswered once the label comes off.
+  A discussion round that had just committed the confirmed plan keeps that commit on its branch. Where the tick after
+  the label comes off finds the tip moved off the round anchor the stage wrote before the spawn, it takes a valid plan
+  to the
+  publication the round would have reached, which parks one with no recorded session to name instead of publishing it;
+  anything else parks too. A tip it does not find moved, on a clean checkout, opens the round again ([when a commit is
+  missed](state-machine/conversation-stages.md#_handle_discussion-label-discussion), under **Preflight**).
 - `workflow:community_contribution` — Applied automatically (not by an operator) by the per-tick open-PR sweep: any
   open PR whose author is outside `ALLOWED_ISSUE_AUTHORS` is labeled and `HITL_HANDLE` is @-mentioned once per PR so a
   human reviews the community-submitted work. Bot authors (Dependabot, Renovate, CI bots) are skipped, and so are an

@@ -323,17 +323,22 @@ than a second source of truth: where the two disagree, the handler pages are aut
      agent timeout / dirty tree after the run ─► park (discussion_timeout / discussion_dirty / discussion_silent)
        / agent silent
      paused mid-run                           ─► nothing published; the next tick classifies by the pre-spawn round SHA
-     on entry, HEAD moved off the recorded    ─► judged without spawning: the agreed plan published as the ended round
-       round SHA                                 would have, anything else ─► park (discussion_plan_invalid)
+     on entry, HEAD moved off the recorded    ─► judged without spawning: the agreed plan taken to the ended round's own
+       round SHA, that round still open          publication and its parks, anything else ─► park
+                                                 (discussion_plan_invalid)
      on entry, a dirty / unreadable tree      ─► no spawn; park (discussion_stranded / discussion_unreadable_worktree)
      plan-shaped commit under a park, with no ─► park (discussion_commits)
        round open and no recorded tip
-     recorded tip the branch has moved off    ─► park (discussion_stale_publication), once; a branch back at the round's
-                                                 anchor, once the remote is shown not to carry that commit ─► the marker
-                                                 cleared, and the conversation continues
-     a publication left in flight: a resumed round paused or cut short after committing the plan, or a recorded tip
-       under a park other than discussion_push_failed
-                                              ─► finished by the next tick, with no reply and no new round
+     recorded tip the branch has moved off,   ─► park (discussion_stale_publication), once; a branch back at the round's
+       with no decided or amended PR for it      anchor, once the remote is not found carrying that commit ─► the marker's
+                                                 removal staged, saved only if the tick goes on to write, and the
+                                                 ordinary reply gate below asked
+     a resumed round paused or cut short      ─► taken up by the next tick that finds a trusted reply unread, as the
+       after committing the plan, with no        one that opened the round still is, and HEAD off a recorded round SHA,
+       recorded tip                              with no new round; a round SHA recorded empty, HEAD having been
+                                                 unreadable as the round opened, shows no move ─► another round
+     a recorded tip under a park other than   ─► taken up by the next tick with no reply; no new round where that ends
+       discussion_push_failed                    the tick, which the reset above does not
      parked by discussion, no reply           ─► hold: no agent, no comment, no write
      parked by any other stage                ─► the first round opens anyway
      plan PR recorded and still open, or not  ─► hold: the label stays, which keeps a closed issue in the closed-issue

@@ -2,49 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The dispatch hold on a split's child whose seed is not the one its receipt says it was owed.
 
-Every stage that could run a child of an ordinary split reads its lineage off
-the pinned seed: its own decomposition asks it how deep the child sits before
-splitting it again, and its size gate mints the generation of a split of its
-own from it. A seed that never landed, or lost or changed the late ancestry
-it was written with, reads as an issue no split made -- a fresh root at depth
-0 with room for generations past the bound -- or as one at another place in
-the lineage. The parent's walk refuses to release such a child, but a hand
-relabel or an edit's reroute reaches the child's own handler without that
-walk, so the dispatcher asks here before any of them runs -- pickup of a child
-whose label was taken off included, the adjudication of a candidate of the
-child's own too, and ahead of the reuse guard, which would otherwise ask the
-remote about a pointer this refuses to believe.
-
-What the child was owed is read off the last receipt in its body
-(`owed_by`, over the receipt `split_receipts` writes), so the question costs
-no request. Only a receipt on an
-issue this orchestrator opened counts, since a body is a field anyone can
-paste into. The seed has to carry a `parent_number` that is exactly the
-parent the receipt names, and the late ancestry group exactly as the receipt
-owes it: none of it on a child owed none, and the whole group -- written back
-exactly as the comment carries it, at that root, depth, parent, cycle, and
-generation -- on one owed a lineage. A pointer is the one part a seed may
-lack, because the child's own reuse guard takes the ref and its commit off
-together once the ref is gone; a pointer it does carry has to be that pair
-whole, naming the snapshot the parent's own split preserved under that
-identity, since half of one names no commit or no ref to fetch it from.
-
-A child held here is parked with the reason a split whose lineage cannot be
-proved parks under, once: a park already standing keeps it held without the
-notice being said again, and a reply to it is no seed. A pinned comment that
-will not parse is held too, with nothing written and nothing said but the log
-on every tick: it reads back empty, and the park's write would replace
-whatever it carries with that substitute. A tick that finds the seed whole
--- written by its parent's recovery, which lifts the park with the seed, or by
-hand -- dispatches it as usual. Its terminals are left to their own no-op.
-
-The seed outlives the child's own cycles for the same reason: an operator's
-restart of a cycle the child's close cancelled keeps it (`carried_seed`),
-since a restarted child is still the split's child its receipt names. And
-because this hold reads the receipt, a recovery and a release ask the other
-half before they seed or start a child (`stamp_lapse`): the receipt itself has
-to be the one the split stamped for the child's slot, or the child would be
-seeded or released there and held here.
+Where the hold stands, why it stands there, and what lifts it are in
+`docs/state-machine.md#stage-handlers` ("The seed hold"). What a seed has to
+carry, and what of it a restart keeps, is in
+`docs/workflow.md#the-size-gate-and-the-late-adjudication` ("What an ordinary
+re-decomposition holds its children to").
 """
 from __future__ import annotations
 
@@ -96,17 +58,16 @@ _MISSTAMPED = (
     "another slice's, or one owing a lineage this split does not owe it"
 )
 
-# What a split writes onto its child's pinned record, and so what the receipt
-# in that child's body holds the record to.
+# The part of a child's seed the receipt in its body holds its record to.
 _SEED_KEYS = (_state._PARENT_NUMBER, *_lineage.LATE_ANCESTRY_KEYS)
 
 
 def holds_unseeded(gh: GitHubClient, issue: Issue, label: str | None, state: PinnedState) -> bool:
     """Whether this issue is a split's child whose seed is not what it was owed, held rather than dispatched.
 
-    Asked by the dispatcher of an issue under any label but a terminal --
-    whose handler runs nothing -- ahead of the stage handler it names, and
-    answered off the issue and the record the dispatcher already holds.
+    False under a terminal label (`_ENDED`). A held child is parked only where
+    no park stands on it yet, and one whose pinned comment will not parse is
+    held with nothing written.
     """
     owed = None if label in _ENDED else _owed(gh, issue)
     if owed is None:
@@ -129,11 +90,7 @@ def holds_unseeded(gh: GitHubClient, issue: Issue, label: str | None, state: Pin
 def carried_seed(gh: GitHubClient, issue: Issue, state: PinnedState) -> dict[str, object]:
     """The seed fields a split's receipted child carries, kept across a restart; none for any other issue.
 
-    A restart keeps what is true about the issue rather than the attempt that
-    ended, and a split's child's seed is that: where it sits in its tree, held
-    to its receipt on every later dispatch. Kept exactly as carried -- the
-    pointer too, which the reuse guard checks the body's instructions by --
-    and nothing of the cycle that ended: no candidate or authorization.
+    Kept exactly as carried, the pointer the reuse guard reads included.
     """
     if _owed(gh, issue) is None:
         return {}
@@ -145,11 +102,9 @@ def stamp_lapse(
 ) -> str | None:
     """Why a recorded child of `parent` is not the slice its receipt says it is, as a refusal notice; or None.
 
-    Asked by a recovery and a release before they seed or start a child,
-    since this hold later holds its seed to the receipt: its last whole
-    receipt has to be exactly the one stamped for the slot the register names
-    it in, once -- this parent, the recorded attempt, that slice, and `owed`.
-    A child with no receipt (an older binary's split) answers the rest alone.
+    The register has to name it once, and its last whole receipt has to be the
+    one stamped for that slot under the recorded attempt and `owed`. A child
+    `_owed` reads no receipt off is asked about the register alone.
     """
     register = state.get(_state._CHILDREN) or []
     if register.count(child.number) != 1:
@@ -167,11 +122,6 @@ def stamp_lapse(
 
 def owed_by(body: object) -> LateAncestry | None:
     """The lineage the last whole receipt in a body says its split owed, or None where it carries none.
-
-    The last, because the split writes the receipt after the declared slice
-    and nothing but reuse instructions after it, and an ordinary manifest's
-    slice may quote the body of a parent that was itself a split's child --
-    receipt and all -- so the first could be the parent's own.
 
     Its `parent_issue` is the parent that receipt names; a split that owed no
     lineage answers that parent and nothing else, which `is_present` reads
@@ -193,11 +143,7 @@ def owed_by(body: object) -> LateAncestry | None:
 
 
 def _owed(gh: GitHubClient, issue: Issue) -> LateAncestry | None:
-    """The lineage the last receipt in this issue's body says its split owed it, or None.
-
-    Only on an issue this orchestrator opened, since a body is a field anyone
-    can paste a receipt into.
-    """
+    """What `owed_by` reads off its body, or None where this orchestrator did not open the issue."""
     if not authored_by_us(issue, bot_login=gh.bot_login):
         return None
     return owed_by(getattr(issue, "body", None))
@@ -206,9 +152,10 @@ def _owed(gh: GitHubClient, issue: Issue) -> LateAncestry | None:
 def _lapse(state: PinnedState, owed: LateAncestry, number: int) -> str | None:
     """Why this child's seed is not the one `owed` describes, or None where it is.
 
-    The recognition a recovery and a release hold a recorded child to, with
-    the parent link required rather than left for a recovery to backfill --
-    nothing here writes one -- and with a lineage owed required to be there.
+    The recognition a recovery and a release hold a recorded child to, less the
+    snapshots its text names, with the parent link required rather than left
+    for a recovery to backfill -- nothing here writes one -- and with a lineage
+    owed required to be there.
     """
     if not _state._links_to(state.get(_state._PARENT_NUMBER), owed.parent_issue):
         return _UNLINKED.format(parent=owed.parent_issue)
@@ -222,12 +169,12 @@ def _lapse(state: PinnedState, owed: LateAncestry, number: int) -> str | None:
 
 
 def _pointer_lapse(state: PinnedState, owed: LateAncestry) -> str | None:
-    """Why the pointer a recognized seed carries is not the one its split preserved, or None.
+    """Why a recognized seed's pointer is half of one, or names a ref not its split's, or None.
 
     Only a seed owed a lineage reaches here carrying any of the group, and the
     one ref that lineage could point at is the one its identity mints. The ref
-    and its commit stand or go together: neither half is a pointer anything
-    can fetch.
+    and its commit stand or go together (`LateAncestry.has_snapshot`). Which
+    commit it names is not compared: no receipt records one.
     """
     recorded = _lineage.read_late_ancestry(state)
     pair = (recorded.snapshot_ref, recorded.snapshot_sha)

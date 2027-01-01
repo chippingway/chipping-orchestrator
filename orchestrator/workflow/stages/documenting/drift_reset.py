@@ -2,24 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Putting the PR worktree back on the real PR head, or refusing to continue.
 
-Every step here fails closed, and the thing it is failing closed against is
-specific: a local docs commit authored before the body edit is exactly what the
-next tick's recovered-commit shortcut would push without spawning an agent, and
+The fetch, probe, reset, and clean each fail closed, against something specific:
+a local docs commit authored before the body edit is exactly what a later pass's
+recovered-commit shortcut would push without spawning an agent, and
 under `SQUASH_ON_APPROVAL=off` it would apply cleanly on top of the next
 approval. So a fetch, probe, reset, or clean that cannot prove the worktree is
 back on `<remote>/<branch>` parks the issue rather than letting the unwind
-report success.
-
-The ahead/behind probe is spelled out here rather than reached through the
-shared divergence reading, and what it buys is the DETAIL: this park is the one
-an operator has to debug a git invocation from, so the exit code, stderr, and
-stdout the probe answered with go into the log beside it. Both fail closed --
-neither reports a reading that did not happen as a clean worktree, which is
-what would let the stale commit survive. The reset is paired with `git clean -fd` because
-`reset --hard` leaves untracked files -- and a docs agent's output is often a
-new file or a new directory under `docs/` that no reviewer ever approved.
-Since the pair discards whatever the tree holds, the checkout is proven the
-issue's own again before them, behind the fetch and the probe.
+report success. The unwind these steps belong to is in
+`docs/state-machine.md#_handle_documenting-label-workflowdocumenting` ("`_handle_documenting`").
 """
 from __future__ import annotations
 
@@ -37,12 +27,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 def _documenting_drift_fetch(ctx: _models._DocumentingContext, wt) -> bool:
-    """Fetch `<remote>/<branch>` before the drift-unwind ahead/behind probe.
-
-    Returns True on success; on a fetch failure parks with `fetch_failed` and
-    returns False -- a stale local docs commit against the OLD body silently
-    riding into the next approval is worse than parking.
-    """
+    """Fetch `<remote>/<branch>`; on a failure, park with `fetch_failed` and return False."""
     spec = ctx.spec
     branch = ctx.branch
     fetch_branch = _branch_transport._authed_fetch(
@@ -76,10 +61,7 @@ def _documenting_drift_probe(ctx: _models._DocumentingContext, wt):
     which answers the same question and fails closed the same way: what this
     road wants beside its park is the exit code, stderr, and stdout git
     answered with, since this is the park an operator debugs a git invocation
-    from. A reading that established nothing is a park either way -- read as
-    "in sync" it would silently let an unpushed local docs commit against the
-    OLD body survive into the next final-docs hop's recovered-commit
-    shortcut.
+    from.
 
     Returns `(ahead, behind)` on success; on a probe failure parks with
     `worktree_reset_failed` and returns None.
@@ -119,20 +101,13 @@ def _documenting_drift_hard_reset(ctx: _models._DocumentingContext, wt) -> bool:
     """Hard-reset + clean the worktree to `<remote>/<branch>`.
 
     `git reset --hard` drops local docs commits / tracked edits; the follow-up
-    `git clean -fd` removes untracked docs files and any under-`docs/` subdirs
-    the docs agent created but the reviewer never approved. Returns True on
-    success; on a git failure parks with `worktree_reset_failed` and returns
-    False.
+    is one `git clean -fd`, which takes untracked paths but no ignored one and no
+    nested Git repository. Returns True where both exited 0; on a git failure
+    parks with `worktree_reset_failed` and returns False.
 
-    The checkout is proven the issue's own again first
-    (`creation._proven_checkout`): the unwind proved it before the fetch and
-    the probe, and a tree switched onto another branch since raises
-    `naming.BranchRefused` with nothing reset or cleaned. It is proven once
-    more between the two, because the clean deletes whatever untracked files
-    the tree holds and the reset is a window of its own: a tree switched
-    while it ran raises the same way with its files in place, nothing parked,
-    and the pending unwind left on the record for the tick that finds the
-    checkout restored.
+    The checkout is proven the issue's own again before each of the two
+    (`creation._proven_checkout`): a tree switched onto another branch since raises
+    `naming.BranchRefused` with nothing more reset or cleaned and nothing parked.
     """
     spec = ctx.spec
     branch = ctx.branch
@@ -186,28 +161,15 @@ def _reset_documenting_drift_worktree(
     """Reconcile the PR worktree to `<remote>/<branch>` while routing
     documenting drift back to `validating`.
 
-    A recovered local docs commit (a prior tick committed but parked
-    before the push landed -- ahead > 0 vs. `<remote>/<branch>`) was
-    authored against the OLD body; leaving it on disk would let the next
-    final-docs tick's recovered-commit shortcut push it without ever
-    spawning a fresh docs agent against the new requirements --
-    especially under `SQUASH_ON_APPROVAL=off`, where the
-    reviewer-approved head is the dev's PR head (no rewrite gap), so the
-    recovered docs commit applies cleanly on top of the next approval.
-    Fetch the branch, probe ahead/behind, and hard-reset + clean any
-    local docs work (including uncommitted / untracked edits) so the next
-    approved round starts from the actual PR head.
-
     Reset whenever the worktree is ahead (a recovered commit), behind (the
     remote PR head moved past local HEAD, so the reviewer must re-evaluate the
     actual head), or dirty (`_worktree_dirty_files` surfaces both
     modified-tracked and untracked paths, so any non-empty list is a cleanup
-    trigger).
+    trigger; a status git could not take names none and triggers nothing).
 
-    Returns True on success (worktree in sync), once the checkout is proven
-    the issue's own again behind every step here. Returns False when a git
-    step failed and the issue was parked -- a stale local commit silently
-    riding into the next approval is worse than parking.
+    Returns True where nothing called for a reset or the reset succeeded, once
+    the checkout is proven the issue's own again behind every step here.
+    Returns False when a git step failed and the issue was parked.
     """
     if not _documenting_drift_fetch(ctx, wt):
         return False
@@ -219,9 +181,5 @@ def _reset_documenting_drift_worktree(
     drifted = ahead > 0 or behind > 0 or bool(dirty)
     if drifted and not _documenting_drift_hard_reset(ctx, wt):
         return False
-    # A worktree in sync is the unwind complete, and its caller hands the tree
-    # back to validating -- so the checkout is proven the issue's own once more
-    # behind the fetch, the probe, and whatever reset and clean ran, a tree
-    # switched in any of them clean at the same commit included.
     _worktree_creation._proven_checkout(ctx.spec, ctx.issue.number, wt)
     return True

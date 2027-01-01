@@ -2,56 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The one correction a rejected initial decomposer answer earns: asked for at its rejection, and launched once.
 
-The initial decomposition asks it at the rejection
-(`outcomes._dispatch_decomposer_manifest`), and a later tick that finds an
-attempt still owed its launch asks `launch` alone (`correction_reconcile`).
-What the correction's answer comes to is `correction_settlement`'s.
-
-Only the answer `correction_source.earned` names asks for it (`requests`): a
-completed, accounted, read-only run's manifest the parser refused with a
-concrete error, over a conversation the pinned command can resume. Every
-other answer keeps the disposition it always had.
-
-Before anything is armed, the run's own disposition so far -- the session pin,
-the settlement of a frozen read, the stamp -- is written whole, since the
-arming is decided on the comment carrying that very session and baseline
-(`correction_checkpoint.arm`), and a write that does not land holds the tick.
-An arming that lands grants the launch only while the comment reads it
-ELIGIBLE; one that lands crowded hands back the attempt with no launch, given
-up behind the caller's ordinary park, and a refused one hands back nothing, so
-the run parks as it always has. One sent and never confirmed holds the tick
-with the caller's state withheld, for the next tick to read back
-(`correction_reconcile`).
-
-The launch (`launch`) is asked only of an attempt the comment, read back
-unmoved, still reads ELIGIBLE. It is a retry the issue's daily budget pays for
-like any fresh spawn, so a spent budget takes its retry-cap park instead, and the
-`/orchestrator continue` that park waits on buys the fresh decomposition it
-always bought: the session it retires is the one the attempt was saved under,
-so the attempt grants no launch behind it. The daily slot it pays lands in
-the write reserving its lifetime charge (`correction_budget`), so a correction
-whose disposition is never written still counts it, and a reservation standing
-unstarted has paid it already. Then the tracked spawn charges the lifetime
-ledger and accounts the usage once, as for every run, under the attempt's one
-owed launch (`correction_standing.owed_launch`): the circuit refuses it on any
-reading that no longer grants it, and asks the issue afresh right behind the
-charge (`correction_live.resolves`), so a hold, a close, a relabel, or an edit
-invokes nothing, and lands the charge and the start only over the readings
-they were decided on, each asking the issue and the comment once more right
-before it leaves, so a session pinned meanwhile is never written back over and
-resumed, and a hold landing during the editor's walk invokes nothing. It
-resumes the saved session under the pinned command -- backend and arguments
-alike -- handing it the exact error and the whole output contract
-(`engine/decomposition_prompts._build_correction_prompt`), never a replacement
-conversation.
-
-Every park the launch takes on the rejected run's own tick is bounded where
-the tick's scope bounds it or the reply boundary is the one the source's
-requirements were settled through (`bounds`), and the answer says so for the
-parks its run's disposition takes, as a later tick's launch is bounded by the
-read it froze: a reply written while either run was out stays past the
-boundary for the saved session's resume, never marked read and taken for an
-edit.
+What is written ahead of the arming, what refuses the launch, what its charge
+pays, and how its parks are bounded is in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 
@@ -93,11 +46,9 @@ class CorrectionAsk:
     `launched` is the run of `attempt`'s correction, where its launch was
     asked -- a launch the circuit turned away included -- and `held` a tick
     that ends with nothing more, a retry-cap park the launch took among them.
-    Neither is the ordinary park, which the caller takes behind an `attempt`
-    armed with no launch granted, so the park lands before that attempt is
-    given up, as behind no attempt at all.
-    `bounded` is whether every park the launch and its answer take is
-    bounded (`bounds`).
+    Neither is the ordinary park, `attempt` then naming one armed with no launch
+    granted, where one was. `bounded` is whether every park the launch and its
+    answer take is bounded (`bounds`).
     """
 
     attempt: _records.CorrectionAttempt | None = None
@@ -109,23 +60,13 @@ class CorrectionAsk:
 def requests(
     gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan,
 ) -> CorrectionAsk:
-    """Arm and launch the one correction `run_plan`'s rejected answer earns, where it earns one.
+    """Ask for the one correction `run_plan`'s rejected answer earns: armed, and then launched where it may be.
 
-    `run_plan.agent_result` is the run whose manifest the parser refused, and
-    the error the parser refuses it with is the one its correction is handed.
-    The comment is read back before the run's disposition is written whole
-    over it (`correction_checkpoint.read_back`), and the write lands only
-    while the comment still reads as the tick last synced with it
-    (`record_admission.strictly_written`): one another road or a human
-    wrote while the run was out, or between that read and the write -- a
-    session pinned in place of the run's, a cycle moved -- withholds the
-    caller's state and holds the tick, so that write never puts back what it
-    replaced and no correction is armed for a conversation the record no
-    longer names. A write over the attempt that left the caller's state
-    withheld -- sent and never confirmed, or landing over a comment moved
-    since -- holds the tick too, since no whole-state write may follow it.
-    The launch's parks are bounded as `bounds` answers, and the answer says
-    so for its own disposition's.
+    The run's own disposition so far is written first
+    (`record_admission.strictly_written`), since the arming is decided on the
+    comment carrying its session and baseline. That write or the arming leaving
+    the caller's state withheld holds the tick, since no whole-state write may
+    follow it.
     """
     source = _source.earned(issue, state, run_plan)
     if source is None:
@@ -152,15 +93,12 @@ def requests(
 def bounds(gh: GitHubClient, issue: Issue, state: PinnedState, source: _records.CorrectionSource) -> bool:
     """Whether every park a correction launched on its rejected run's tick takes is bounded.
 
-    Where the tick's own scope bounds its parks -- a resume handed a frozen
-    read -- and where the reply boundary `state` carries is the one `source`'s
-    requirements were settled through: the thread through it reads as that
-    revision, so a park walking from it over our own comments stops short of
-    no comment the rejected run read, and of every reply written while the
-    correction was out, which stays past it for the saved session's resume
-    rather than being marked read and taken for an edit. A thread with no
-    boundary, or one nobody could read, bounds nothing: the park stands on its
-    notice, as the rejected run's own would have.
+    Always inside a scope that already bounds the tick's parks -- a run handed a
+    frozen read. Outside one, where the thread through the reply boundary `state`
+    carries reads as `source`'s requirements: a park walking from there over our own
+    comments leaves a reply written while the correction was out to the saved
+    session's resume. There, a thread with no boundary, one that reads otherwise
+    through it, or one nobody could read bounds nothing.
     """
     if _park_watermarks._parks_bounded():
         return True
@@ -184,27 +122,14 @@ def launch(
     state: PinnedState,
     attempt: _records.CorrectionAttempt,
 ) -> AgentResult | None:
-    """Spend a retry and launch `attempt`'s one correction; None where it is held, or the retry budget parked it.
+    """Launch `attempt`'s one correction on the daily retry it pays; None where it never reached the run circuit.
 
     A recorded attempt whose saved command or session no resume may take
     (`correction_source.launchable`) -- a record edited by hand since its
-    arming -- is never launched. The pinned comment and the issue are read
-    afresh next (`_still_owed`),
-    so a spent budget's park is never written or announced over an attempt
-    the comment no longer grants its launch, a hold, a moved owner or
-    requirements, a moved saved context, or a comment another road wrote
-    since the tick read it: each holds the tick with nothing said. The daily
-    retry is staged in the write reserving the lifetime charge
-    (`correction_budget.pays`), a reservation of this launch already standing
-    has paid it, and a spent budget's park lands, and is announced, only over
-    the comment the tick read and an issue that still stands
-    (`correction_budget.admits`). The charge and the start land only
-    over the readings they were decided on (`OwedLaunch.strict`), since the
-    circuit's judge asks the issue behind each of those readings
-    (`correction_live.uncontrolled`): a session a human pins while those
-    requests are out is never written back over and resumed. Each of those
-    edits asks `resolves` and the comment once more right before it leaves,
-    so a hold landing during the editor's walk invokes nothing either.
+    arming -- is never launched.
+
+    The launch is strict (`OwedLaunch.strict`), since its judge asks the issue
+    behind a reading of the comment that grants it (`correction_live.uncontrolled`).
     """
     if not _source.launchable(attempt.source.command, attempt.source.session):
         log.warning("issue=#%d its manifest correction saved no session it may resume; launching nothing", issue.number)
@@ -227,13 +152,7 @@ def launch(
 
 
 def _still_owed(gh: GitHubClient, issue: Issue, state: PinnedState, attempt: _records.CorrectionAttempt) -> bool:
-    """Whether the comment, read back unmoved, still grants `attempt` its launch, and the issue still stands.
-
-    Only an ELIGIBLE attempt is owed one: an attempt started, crowded,
-    unproved, resolved, or no longer the comment's buys no retry, so no
-    retry-cap park is written or announced for a launch the circuit would
-    refuse anyway.
-    """
+    """Whether the comment, read back unmoved, still grants `attempt`, and the issue stands."""
     held = _checkpoint.read_back(gh, issue, state)
     if not held.settled or not held.reading.grants or held.reading.attempt != attempt:
         log.info("issue=#%d its manifest correction is not owed a launch on its comment; holding it", issue.number)

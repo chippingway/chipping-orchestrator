@@ -3,51 +3,15 @@
 """What a manifest correction's answer is allowed to come to, and the exhaustion that spends its attempt.
 
 The answer goes through every disposition an ordinary decomposer answer does
--- the holds, the timeout, the read-only checkout, the interruption, the
-manifest parser -- save one: it earns no correction of its own. Each
-disposition decides what the attempt is left as.
+save one: it earns no correction of its own. A park it reaches is written with
+the attempt still pending, exhausted behind it only where that write landed. A
+usable manifest is acted on only behind the exhaustion, so a split whose
+transaction a crash interrupts is the split recovery's, never an attempt still
+pending beside its children.
 
-- A park -- a timeout, a dirty checkout, a question, silence, or a second
-  invalid manifest -- is taken only over an issue that still stands, read
-  afresh (`parks`): a close, a relabel, or an edit since spends the attempt
-  and parks nothing on an owner the answer no longer belongs to, and a hold
-  or an unread issue parks and spends nothing. A park taken lands first, with
-  the attempt still pending on the state it writes, and the attempt is
-  exhausted behind it only where that write landed
-  (`correction_notices.recorded`, `spends_behind_park`), naming the
-  correction's own invocation. A park standing over a pending attempt is the
-  one a lost exhaustion, or a park write landing unconfirmed, leaves, which the
-  next tick spends with no second notice (`correction_reconcile`); an
-  exhaustion landing ahead of a lost park would leave an issue nobody was told
-  about.
-- A usable manifest is acted on only once the issue, read afresh, still stands
-  where the rejected run left it (`correction_live`), the attempt is exhausted,
-  and the issue, read afresh again behind that write, still stands (`clears`):
-  the exhaustion lands before the first child, split marker, or label, so a
-  split whose transaction a crash interrupts is the split recovery's, never an
-  attempt still pending beside its children. A close, a relabel, or an edit
-  since spends the attempt and makes nothing of the answer, the edit left for
-  the drift reset's fresh decomposition; a hold or a reading GitHub would not
-  answer makes nothing of it and spends nothing -- save one landing behind the
-  exhaustion, which leaves the attempt spent for the next tick to park over
-  (`correction_reconcile.recovers_park`).
-- A hold, an unresolved accounting, or an interruption leaves the attempt
-  pending with its start on the ledgers -- never launched again -- for the
-  next tick to give up behind a human park.
-
-An exhaustion that does not land is said locally and grants nothing: the
-attempt is left pending and started, and no write here retries it. One that
-lands, and a retirement that lands, drop a park notice the record still held
-for the attempt (`discards`): a move or a close took that park away, so nothing
-will post it, and it would otherwise sit on the comment through every stage
-behind.
-
-An attempt whose context moved -- an edit's reset or a continuation retiring
-the session it was saved under -- is retired (`retires`) before any decomposer
-is charged behind it, the tick's own reset landed first where only it shows the
-move, and only over the comment the retirement read, so the resolution covers
-no run the fresh decomposition makes and puts back nothing written meanwhile;
-a retirement that does not land holds the tick with the attempt pending.
+What each reading of the comment and the issue leaves of the answer, the
+attempt, and its notice is in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 
@@ -72,8 +36,8 @@ from orchestrator.workflow.stages.decomposition.models import _DecomposerRunPlan
 
 log = logging.getLogger("orchestrator.workflow")
 
-# What a live reading answers that spends the attempt it was asked for: a move
-# of its requirements or saved context, or of the issue's owner.
+# What a live reading answers that puts the attempt it was asked for to `spends`:
+# a move of its requirements or saved context, or of the issue's owner.
 _SPENDING = frozenset((_live.Live.MOVED, _live.Live.DISOWNED))
 
 
@@ -86,8 +50,9 @@ def spends(
 ) -> bool:
     """Exhaust `attempt`, naming `correction` where its launch returned one; whether the record now reads it spent.
 
-    A notice still held for it is dropped behind an exhaustion that landed
-    (`discards`); one that did not land keeps both.
+    A notice still held for it is dropped behind an exhaustion that settled
+    (`discards`), a drop that does not land leaving the answer as it is; an
+    exhaustion that did not settle drops nothing.
     """
     spent = _checkpoint.exhaust(gh, issue, state, attempt, correction)
     if not spent.settled:
@@ -103,20 +68,12 @@ def spends(
 def discards(
     gh: GitHubClient, issue: Issue, state: PinnedState, attempt: _records.CorrectionAttempt | None = None,
 ) -> bool:
-    """Drop the park notice held for `attempt` -- or any, where None -- that no park will say; whether none stands.
+    """Drop the park notice held for `attempt`, or any where None; whether none such stands.
 
-    A park that landed dropped its notice in its own write, so what is left
-    here is a notice whose park the attempt's move or close took away --
-    spent or retired over it -- which nothing will ever post, and which would
-    otherwise sit on the comment through every stage behind. Asked again
-    before a later tick's run over an attempt already resolved, or none at
-    all, so a drop an earlier tick could not land is taken then, whatever that
-    tick left of the attempt (`correction_reconcile.reconciles`). Written only
-    over the comment the tick last synced with
-    (`record_admission.strictly_written`), so a field written meanwhile is
-    never put back and a write that does not land leaves the caller's state
-    withheld; a notice held for another attempt than the one named is left as
-    it stands.
+    A park that landed dropped its notice in its own write, so what is left here is
+    a notice whose park never did, which would otherwise sit on the comment through
+    every stage behind. The write is strict (`record_admission.strictly_written`). A
+    notice held for another attempt than the one named is left as it stands.
     """
     if attempt is None:
         held = state.carries(_state._DECOMPOSER_CORRECTION_NOTICE)
@@ -137,11 +94,10 @@ def settles_park(
     """Whether a tick may go on behind the park it owed `reading`'s attempt, that park having answered `parked`.
 
     A hold, an unread reading, or a withheld state ends the tick with the
-    attempt as it stands. Otherwise the park stands, or a move or a close took
-    it away, and the attempt is spent behind it -- an exhausted one already is,
-    so only a notice still held for it is dropped (`discards`) -- and the tick
-    goes on only where that landed, so no resume or fresh decomposer is charged
-    beside an attempt still pending, and only on an issue still this label's.
+    attempt as it stands. Any other answer puts the attempt to `spends` -- an
+    exhausted one only has a notice still held for it dropped (`discards`) -- and
+    the tick goes on only where that landed, and only on an issue still this
+    label's.
     """
     answered = parked is _live.Live.STANDS or parked in _SPENDING
     if not answered or state.withheld:
@@ -174,16 +130,13 @@ def spends_behind_park(
 def clears(gh: GitHubClient, issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan) -> bool:
     """Whether the usable manifest `run_plan`'s run answered may be acted on now.
 
-    Every run's but a correction's may. A correction's only where the issue
-    still stands as its rejected run left it, its attempt reads spent over a
-    write that left the caller's state its own -- one landing over a comment
-    moved since the caller read it withholds that state, and no whole-state
-    write a split or a decision makes could land -- and, behind that write, the
-    issue, read afresh once more, still stands and its pinned comment still
-    carries the session, command, and baseline the attempt was armed under: a
-    hold, a close, a relabel, an edit, or a pin moved meanwhile makes nothing
-    of the answer either, the attempt left spent for the next tick to park
-    over or to answer as moved.
+    Every run's but a correction's may. A correction's is held to the issue
+    (`correction_live.reads`), to the exhaustion of its attempt (`spends`), and,
+    behind that write, to the comment and the issue once more
+    (`correction_live.answers`). An issue read moved, closed, or relabelled ahead
+    of that write has the exhaustion asked for all the same, and its answer is
+    dropped whether or not `spends` records it; one held or unread there asks for
+    none.
     """
     attempt = run_plan.correction
     if attempt is None:
@@ -205,18 +158,10 @@ def clears(gh: GitHubClient, issue: Issue, state: PinnedState, run_plan: _Decomp
 def parks(gh: GitHubClient, issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan) -> bool:
     """Whether the park `run_plan`'s run reached may be taken on the issue now.
 
-    Every run's may but a correction's, which only where the pinned comment
-    and then the issue, read afresh, still stand as its rejected run left them
-    (`correction_live.answers`): a session, command, or baseline pinned in
-    place of the saved ones, a close, a relabel, or an edit since spends the
-    attempt and parks nothing on an owner or a conversation the answer no
-    longer belongs to -- the edit left for the drift reset's fresh
-    decomposition -- while a hold, or an issue GitHub would not answer for,
-    parks and spends nothing, the attempt left started for a later tick to
-    park over. The comment is read back first (`correction_checkpoint.read_back`),
-    so one another road or a human wrote since the tick read it withholds the
-    tick's state and nothing is parked over it: the park's whole-state writes
-    would put back what that write replaced.
+    Every run's may but a correction's, which is held to `correction_live.answers`:
+    a move, a close, or a relabel asks for the attempt's exhaustion and parks
+    nothing whether or not `spends` records it, and a hold or an unread reading
+    parks nothing and asks for none.
     """
     attempt = run_plan.correction
     if attempt is None:
@@ -234,16 +179,11 @@ def parks(gh: GitHubClient, issue: Issue, state: PinnedState, run_plan: _Decompo
 def retires(gh: GitHubClient, issue: Issue, state: PinnedState, attempt: _records.CorrectionAttempt) -> bool:
     """Retire a moved `attempt`; whether the tick may go on to the fresh decomposition the move buys.
 
-    A retirement refused for want of evidence is one whose move is this
-    tick's in memory alone -- the drift reset's -- so that state is written
-    first, only over the very comment the retirement read
-    (`record_admission.strictly_written`), and the retirement asked again over
-    it: a session a human pinned, a claim edited, or anything else written
-    since is never put back, and the tick holds with the caller's state
-    withheld. Only a retirement that settled lets the tick go on: one refused
-    for any other reason -- a charge count nobody can read among them --
-    leaves the attempt pending, so no fresh decomposer is charged behind an
-    attempt nobody could resolve.
+    A retirement refused for want of evidence may be one whose move is this
+    tick's in memory alone -- the drift reset's, say: the tick's state is then
+    written (`record_admission.strictly_written`), and the retirement asked again
+    over it. Only a retirement that settled, any notice held for it dropped, lets
+    the tick go on.
     """
     retired = _checkpoint.retire(gh, issue, state, attempt)
     if retired.refusal is _commits.CorrectionRefusal.NO_EVIDENCE and _record_admission.strictly_written(
