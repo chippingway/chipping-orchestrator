@@ -2317,8 +2317,11 @@ against the matrix that proves them.
 [`../../tests/repository/test_ci_test_jobs.py`](../../tests/repository/test_ci_test_jobs.py) reads the pytest commands,
 each `--ignore` included, and holds every directory under `tests/` to one of the two jobs: `tests/repository/` to
 `repository`, and every other to the matrix.
-[`../../tests/repository/test_workflow_interpreters.py`](../../tests/repository/test_workflow_interpreters.py) fails on
-a job, in any workflow, that names one `python-version` other than the matrix's last entry.
+[`../../tests/repository/test_workflow_interpreters.py`](../../tests/repository/test_workflow_interpreters.py) holds
+every workflow to the one-interpreter rule: only a job's `strategy:` section can name several versions, and a
+`python-version` anywhere else in a job has to be the last entry of the `ci` matrix, as does the only version a job's
+own matrix names. A job that sets Python up and names no version fails too, and so does a version written in a layout
+the check does not read, such as an inline mapping or a list spread over several lines, even where it is the newest.
 
 Ruff rules live in [`../../pyproject.toml`](../../pyproject.toml) under `[tool.ruff.lint]`; WPS is selected inline so
 Flake8 does not duplicate Ruff's checks; dev tools are declared in `[dependency-groups]`. The only on-disk Flake8
