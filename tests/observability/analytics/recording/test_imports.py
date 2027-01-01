@@ -10,6 +10,7 @@ from types import MappingProxyType
 from orchestrator.observability.analytics import recording as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
+    _planted_by_owner,
     _under,
 )
 from tests.support.package_owners import package_owners
@@ -125,8 +126,7 @@ class LayeringTest(unittest.TestCase):
         # are read off the `settings` holder inside the call, so a producer
         # that imports a recorder pays for the process configuration when it
         # writes a record rather than when it imports.
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(

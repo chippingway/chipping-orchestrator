@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 from importlib.util import find_spec
 
-from tests.support.import_probes import CONFIGURATION_READS, probe_import
+from tests.support.import_probes import CONFIGURATION_READS, probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.git.base_sync"
@@ -119,9 +119,10 @@ class LayeringTest(unittest.TestCase):
                     )
 
     def test_owners_stay_below_base_sync_leaves(self) -> None:
-        for module in _OWNERS:
+        for module, probe in side_by_side(probe_import, _OWNERS).items():
             with self.subTest(module=module):
-                for imported in self._imports_past_the_label_owner(module):
+                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+                for imported in sorted(probe.orchestrator_modules.difference(_ALLOWED_MODULES)):
                     self.assertFalse(
                         imported.startswith(_FORBIDDEN_PREFIXES),
                         f"{module} inverts the dependency via {imported}",
@@ -139,13 +140,6 @@ class LayeringTest(unittest.TestCase):
                     ),
                     f"{owner} loads the GitHub client library",
                 )
-
-    def _imports_past_the_label_owner(self, module: str) -> list[str]:
-        return [
-            imported
-            for imported in _imported_orchestrator_modules(module)
-            if imported not in _ALLOWED_MODULES
-        ]
 
     def _within_layers(self, imported: str, allowed_roots: tuple) -> bool:
         if imported in _ALLOWED_MODULES:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from tests.support.import_probes import probe_import
+from tests.support.import_probes import probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _ORCHESTRATOR = "orchestrator"
@@ -62,11 +62,11 @@ class ImportCostTest(unittest.TestCase):
     """
 
     def test_each_owner_imports_without_the_cli(self) -> None:
-        for module in _MODULES:
+        for module, probe in side_by_side(probe_import, _MODULES).items():
             with self.subTest(module=module):
-                planted = _planted(module)
+                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
                 self.assertEqual(
-                    sorted(planted & frozenset(_COMPOSITION_MODULES)),
+                    sorted(probe.modules & frozenset(_COMPOSITION_MODULES)),
                     [],
                 )
 

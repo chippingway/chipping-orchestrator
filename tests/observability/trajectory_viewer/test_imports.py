@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 
 from tests.observability.observability_test_support import (
-    _imported_orchestrator_modules,
+    _planted_by_owner,
     _under,
 )
 from tests.support.import_probes import BACKEND_NAMES
@@ -65,8 +65,8 @@ class LayeringTest(unittest.TestCase):
     """
 
     def test_only_a_composer_loads_a_page_owner(self) -> None:
-        for owner in sorted(frozenset(_OWNERS) - _PAGE_COMPOSERS):
-            loaded = _imported_orchestrator_modules(_qualified(owner))
+        below = sorted(frozenset(_OWNERS) - _PAGE_COMPOSERS)
+        for owner, loaded in _planted_by_owner(_PACKAGE, below).items():
             for page_owner in sorted(_PAGE_OWNERS - {owner}):
                 with self.subTest(owner=owner, page_owner=page_owner):
                     # Asked as a truth value, so a failure names the pair
@@ -77,8 +77,7 @@ class LayeringTest(unittest.TestCase):
                     )
 
     def test_no_owner_reaches_outside_observability(self) -> None:
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             for imported in sorted(planted):
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
@@ -89,8 +88,7 @@ class LayeringTest(unittest.TestCase):
                     )
 
     def test_only_the_usage_free_owners_skip_usage(self) -> None:
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             usage = {
                 name for name in planted
                 if _under(name, (_USAGE_TREE,)) or name in BACKEND_NAMES

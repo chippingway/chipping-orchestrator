@@ -3,11 +3,11 @@
 """What a producer that names only the recorders pays for, and still writes."""
 
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-
-from tests.observability.observability_test_support import _run_import_probe
 
 _REPO_SHORT = "o/r"
 
@@ -119,6 +119,16 @@ if not appended.is_set():
 """
 
 
+def _run_probe(script: str) -> subprocess.CompletedProcess[str]:
+    """Run `script` in a fresh interpreter and hand back what it reported."""
+    return subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 class OwnerFirstImportTest(unittest.TestCase):
     """A producer that names only the recorders keeps a working, patchable
     owner -- and an append taken off it keeps the sink lock the prune takes.
@@ -127,7 +137,7 @@ class OwnerFirstImportTest(unittest.TestCase):
     def test_recorders_import_clean_and_still_write(self) -> None:
         with tempfile.TemporaryDirectory() as sink_dir:
             sink = Path(sink_dir) / "a.jsonl"
-            completed = _run_import_probe(_OWNER_FIRST_PROBE.format(
+            completed = _run_probe(_OWNER_FIRST_PROBE.format(
                 path=str(sink),
                 repo=_REPO_SHORT,
                 issue=_PROBE_ISSUE,
@@ -146,7 +156,7 @@ class OwnerFirstImportTest(unittest.TestCase):
     def test_stranded_append_takes_the_prune_lock(self) -> None:
         with tempfile.TemporaryDirectory() as sink_dir:
             sink = Path(sink_dir) / "a.jsonl"
-            completed = _run_import_probe(_STRANDED_APPEND_PROBE.format(
+            completed = _run_probe(_STRANDED_APPEND_PROBE.format(
                 path=str(sink),
                 repo=_REPO_SHORT,
                 issue=_STRANDED_ISSUE,

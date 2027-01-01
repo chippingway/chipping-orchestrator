@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from tests.support.import_probes import probe_import
+from tests.support.import_probes import probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _ORCHESTRATOR = "orchestrator"
@@ -35,8 +35,8 @@ class ConfigFreeImportTest(unittest.TestCase):
     """
 
     def test_each_owner_plants_only_settings(self) -> None:
-        for owner in _OWNERS:
+        owners = (f"{_PACKAGE}.{owner}" for owner in _OWNERS)
+        for owner, probe in side_by_side(probe_import, owners).items():
             with self.subTest(owner=owner):
-                probe = probe_import(f"{_PACKAGE}.{owner}")
                 self.assertEqual(probe.returncode, 0, msg=probe.stderr)
                 self.assertLessEqual(probe.orchestrator_modules, _SETTINGS_ONLY)

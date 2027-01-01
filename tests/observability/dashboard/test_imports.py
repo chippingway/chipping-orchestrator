@@ -7,9 +7,9 @@ import unittest
 
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
-    _run_import_probe,
+    _planted_by_owner,
 )
-from tests.support.import_probes import BACKEND_NAMES
+from tests.support.import_probes import BACKEND_NAMES, probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.observability.dashboard"
@@ -104,12 +104,7 @@ _PERMITTED_PREFIXES = ("orchestrator.observability", "orchestrator._package")
 # dials anything, so a caller that only resolves a preset, hashes a filter set,
 # or reads a color must not pay for it -- nor be unable to do any of the three
 # on a machine with no Postgres client installed.
-_DRIVER_PROBE = """
-import sys
-import {module}
-driver = [name for name in sys.modules if name.split('.')[0] == 'psycopg']
-sys.exit(', '.join(driver) if driver else 0)
-"""
+_DRIVER = "psycopg"
 
 
 def _qualified(owner: str) -> str:
@@ -124,8 +119,7 @@ class LayeringTest(unittest.TestCase):
     def test_no_owner_reaches_outside_the_package(self) -> None:
         # The agent backend names come with the usage parsers that dispatch by
         # them, from an owner that imports nothing.
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
@@ -136,14 +130,11 @@ class LayeringTest(unittest.TestCase):
                     )
 
     def test_no_owner_plants_the_driver(self) -> None:
-        for owner in _OWNERS:
-            completed = _run_import_probe(
-                _DRIVER_PROBE.format(module=_qualified(owner)),
-            )
-            with self.subTest(owner=owner):
-                self.assertEqual(
-                    completed.returncode, 0, msg=completed.stderr,
-                )
+        probes = side_by_side(probe_import, map(_qualified, _OWNERS))
+        for module, probe in probes.items():
+            with self.subTest(module=module):
+                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+                self.assertEqual(sorted(probe.planted_under(_DRIVER)), [])
 
     def test_a_rendered_surface_names_the_tokens(self) -> None:
         # A CSS variable and a figure's gridline are the same value seen twice,

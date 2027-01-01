@@ -9,7 +9,7 @@ from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import patch
 
-from tests.support.import_probes import probe_import
+from tests.support.import_probes import probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.skills"
@@ -73,9 +73,9 @@ class LayeringTest(unittest.TestCase):
         )
 
     def test_no_owner_reaches_the_workflow_layer(self) -> None:
-        for owner, module in _OWNER_MODULES.items():
-            planted = probe_import(module.__name__).orchestrator_modules
-            for imported in planted:
+        owners = (module.__name__ for module in _OWNER_MODULES.values())
+        for owner, probe in side_by_side(probe_import, owners).items():
+            for imported in probe.orchestrator_modules:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertFalse(
                         imported.startswith(_FORBIDDEN_PREFIXES),

@@ -12,7 +12,7 @@ from tests.observability.observability_test_support import (
     _observability_packages,
     _payable_import,
 )
-from tests.support.import_probes import probe_import
+from tests.support.import_probes import probe_import, side_by_side
 
 # What `import orchestrator` alone plants, so the cost check can hold each
 # package to its own chain and nothing besides.
@@ -80,10 +80,11 @@ class LayeringTest(unittest.TestCase):
         # charge the importer for its siblings: a stage that wants the
         # recording path would otherwise pay for the query owners and the
         # database driver under them.
-        for package in frozenset(_observability_packages()) - _PUBLISHING_PACKAGES:
+        markers = frozenset(_observability_packages()) - _PUBLISHING_PACKAGES
+        for package, probe in side_by_side(probe_import, markers).items():
             with self.subTest(package=package):
                 self.assertEqual(
-                    probe_import(package).orchestrator_modules,
+                    probe.orchestrator_modules,
                     _ROOT_PACKAGE_MODULES | _package_chain(package),
                 )
 
@@ -101,8 +102,9 @@ class LayeringTest(unittest.TestCase):
                     self.assertTrue(_payable_import(package, imported))
 
     def test_no_module_reaches_the_workflow_layer(self) -> None:
-        for module in _observability_modules():
-            for imported in probe_import(module).orchestrator_modules:
+        probes = side_by_side(probe_import, _observability_modules())
+        for module, probe in probes.items():
+            for imported in probe.orchestrator_modules:
                 with self.subTest(module=module, imported=imported):
                     self.assertFalse(
                         imported.startswith(_FORBIDDEN_PREFIXES),

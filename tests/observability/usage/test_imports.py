@@ -12,6 +12,7 @@ from types import MappingProxyType
 from orchestrator.observability import usage as _package
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
+    _planted_by_owner,
 )
 from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
@@ -156,8 +157,7 @@ class LayeringTest(unittest.TestCase):
         # would invert that and cycle back through its own caller. The agent
         # backend names a parser dispatches by are the one exception, named
         # exactly: their owner sits below every domain and imports nothing.
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
