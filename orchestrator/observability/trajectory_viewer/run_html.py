@@ -16,8 +16,8 @@ from __future__ import annotations
 import html
 from collections.abc import Sequence
 
-from orchestrator.observability.dashboard import cost_text
 from orchestrator.observability.trajectory_viewer.runs import TrajectoryRun
+from orchestrator.observability.usage import cost_text
 
 REPO_LABEL = "Repo"
 FIXTURE_LABEL_PREFIX = "[fixture] "

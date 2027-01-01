@@ -80,6 +80,18 @@ def every_import(path: Path) -> frozenset[str]:
     )
 
 
+def names_any(target: str, owners: tuple[str, ...]) -> bool:
+    """Whether an import target is one of `owners` or a name inside one.
+
+    Matched on the module boundary rather than on the prefix, so a sibling
+    whose name only begins like an owner's is a different module.
+    """
+    return any(
+        target == owner or target.startswith(f"{owner}.")
+        for owner in owners
+    )
+
+
 def same_name_aliases(path: Path) -> frozenset[str]:
     """The names a module imports under their own spelling.
 

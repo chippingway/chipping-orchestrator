@@ -16,9 +16,10 @@ from decimal import Decimal
 from types import MappingProxyType
 
 from orchestrator.observability.analytics.sync import columns as _sync_columns, evidence as _sync_evidence
-from orchestrator.observability.dashboard import cost_text as _cost_text, spend_text as _spend_text
+from orchestrator.observability.dashboard import spend_text as _spend_text
 from orchestrator.observability.usage import (
     cost_evidence as _cost,
+    cost_text as _cost_text,
     metrics as _metrics,
     protocol as _protocol,
     request_coverage as _coverage,

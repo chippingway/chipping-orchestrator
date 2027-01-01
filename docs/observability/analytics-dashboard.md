@@ -542,12 +542,10 @@ Above the panels those waves feed sit the banners, the headline tiles, and the w
   priced; `Completeness unknown` where some run states no cost evidence; and, where no amount is stated, `Unpriced`,
   `No usage`, `Cost unknown`, or `No runs` for a cohort holding none — never a zero. A move between two windows keeps
   `Subtotal`, `Completeness unknown`, or `Sources differ`.
-- `cost_text.py` — how one cost reads with its basis — on the trajectory viewer, on the terminal usage receipt the
-  workflow posts on an issue, and in the Cost details section's source names: an AGY-only total read as a Gemini API
-  token estimate and never an Antigravity charge, a blended one listing each basis's amount, and an incomplete or
-  unknown one qualified as such.
 - `cost_details.py` — the collapsed **Cost details** section; what it states, draws, and explains is the first entry of
-  the body layout below.
+  the body layout below. It names each source through `usage/cost_text.py`, the owner the trajectory viewer and the
+  workflow's terminal usage receipt word a cost through ([module layout](usage.md#usage-parser)), so an AGY-only total
+  reads as a Gemini API token estimate and never an Antigravity charge.
 - `unpriced_text.py` — why an unpriced or partly priced run has no complete amount: the label each reason the estimators
   record reads as, a listed run's reasons grouped by model or `Reason unavailable` for a run recorded without them, and
   the Cost details section's list of the selection's unpriced runs counted under each model and reason, every reason

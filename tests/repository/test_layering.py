@@ -42,6 +42,11 @@ One edge inside a layer is read the same way: the analytics read side is named
 only by itself and the dashboard that draws it, at any scope, so no workflow
 decision or recorder reads a score, a cost, or a count back out of the
 database the sink is replayed into.
+
+One edge between two layers is closed though it points down: the workflow names
+neither page package nor the vocabulary the usage parsers share, at any scope,
+so a constant a stage branches on or a line the engine posts is never read off
+a page or a parser.
 """
 from __future__ import annotations
 
@@ -51,6 +56,7 @@ from types import MappingProxyType
 from tests.repository.import_test_support import (
     every_import,
     module_scope_imports,
+    names_any,
 )
 from tests.repository.layout_test_support import (
     PACKAGE,
@@ -89,6 +95,13 @@ _ENTRYPOINTS = tuple(f"{PACKAGE}.{domain}" for domain in _LAYERS[_TOP])
 _READ_SIDE = f"{PACKAGE}.observability.analytics.query"
 
 _READ_SIDE_READERS = (_READ_SIDE, f"{PACKAGE}.observability.dashboard")
+
+# The observability owners no workflow module may name: the two pages an operator
+# looks at, and the JSONL vocabulary the usage parsers share.
+_CLOSED_TO_THE_WORKFLOW = tuple(
+    f"{PACKAGE}.observability.{owner}"
+    for owner in ("dashboard", "trajectory_viewer", "usage.protocol")
+)
 
 # Whether a directory is a git checkout, and where the running package sits and
 # an installed one keeps its settings: the service owners the configuration
@@ -224,29 +237,16 @@ def _reads_the_vocabulary(module: str, target: str) -> bool:
     it as the vocabulary would hand every future workflow owner the exemption
     by naming itself carefully.
     """
-    named = any(
-        target == owner or target.startswith(f"{owner}.")
-        for owner in _VOCABULARY
-    )
-    return named and module.startswith(_VOCABULARY_READERS)
+    return names_any(target, _VOCABULARY) and module.startswith(_VOCABULARY_READERS)
 
 
-def _names_a_fact(target: str) -> bool:
-    """Whether an import target is one of the install facts or a name in one.
+def _reads_the_install_facts(module: str, target: str) -> bool:
+    """Whether one import is the configuration reading the install facts.
 
     Matched on the module boundary like the vocabulary: a service owner named
     for one of the two -- `service.paths_writer` -- is a different module.
     """
-    return any(
-        target == fact or target.startswith(f"{fact}.")
-        for fact in _INSTALL_FACTS
-    )
-
-
-def _reads_the_install_facts(module: str, target: str) -> bool:
-    """Whether one import is the configuration reading the install facts."""
-    reader = module == _INSTALL_FACT_READER or module.startswith(f"{_INSTALL_FACT_READER}.")
-    return reader and _names_a_fact(target)
+    return names_any(module, (_INSTALL_FACT_READER,)) and names_any(target, _INSTALL_FACTS)
 
 
 def _layer_of(module: str) -> int:
@@ -381,3 +381,20 @@ class DependencyDirectionTest(unittest.TestCase):
                     target == fact or target.startswith(f"{fact}.")
                     for target in reached
                 ))
+
+
+class WorkflowObservationTest(unittest.TestCase):
+    """The workflow names no page and no parser vocabulary."""
+
+    def test_workflow_names_no_closed_owner(self) -> None:
+        # At any scope, since a call-time import puts the same module behind a
+        # decision as a module-scope one, and with no exception list: a name
+        # the workflow needs moves to an owner it may read.
+        for module in python_files(PACKAGE_ROOT / "workflow"):
+            name = dotted_name(module, PACKAGE_ROOT)
+            for target in _in_package(every_import(module)):
+                with self.subTest(module=name, imported=target):
+                    self.assertFalse(
+                        names_any(target, _CLOSED_TO_THE_WORKFLOW),
+                        f"{name} names {target}, which is closed to the workflow",
+                    )

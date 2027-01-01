@@ -597,7 +597,7 @@ group behind an import, and the one that reads the trajectory knob reads it off 
 hands down — a caller's world is bound for the page the same way it is for the read.
 
 **How a cost reads on the page.** The cost tile, every table row, the run-level cost chip, and each turn strip spell a
-cost through `observability/dashboard/cost_text.py`, the wording the workflow's terminal usage receipt shares and the
+cost through `observability/usage/cost_text.py`, the wording the workflow's terminal usage receipt shares and the
 analytics dashboard's Cost details section names its sources by, so a basis reads alike everywhere and an amount here
 never appears without it. The analytics dashboard itself shows each amount as its figure and a short status, and
 explains those sources once, in its collapsed Cost details section:

@@ -39,8 +39,8 @@ _OBSERVABILITY = "orchestrator.observability"
 # initializer publishes its parsers, with the agent backend names they
 # dispatch by: every owner that names a usage record's models pays for it,
 # since a usage summary carries its evidence typed by those owners, and so
-# does every owner reaching the dashboard's `cost_text`, which words that
-# evidence. The five below name no usage record and stay free of it.
+# does every owner reaching its `cost_text`, which words that evidence. The
+# five below name no usage record and stay free of it.
 _USAGE_TREE = "orchestrator.observability.usage"
 
 _USAGE_FREE = frozenset((

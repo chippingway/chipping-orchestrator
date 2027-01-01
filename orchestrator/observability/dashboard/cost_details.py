@@ -14,8 +14,8 @@ from collections.abc import Sequence
 
 from orchestrator.observability.analytics.query.cost_cohorts import CostCohort
 from orchestrator.observability.analytics.query.cost_models import CostCoverageRow, UnpricedReasonRow
-from orchestrator.observability.dashboard import cost_text, coverage_card, page_models, spend_text, unpriced_text
-from orchestrator.observability.usage import cost_evidence as usage_cost
+from orchestrator.observability.dashboard import coverage_card, page_models, spend_text, unpriced_text
+from orchestrator.observability.usage import cost_evidence as usage_cost, cost_text
 
 COST_DETAILS_LABEL = "Cost details"
 

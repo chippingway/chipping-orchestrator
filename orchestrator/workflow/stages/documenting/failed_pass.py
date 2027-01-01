@@ -18,7 +18,7 @@ import logging
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.observability.usage import protocol as _protocol
+from orchestrator.settings import agent_backends as _agent_backends
 from orchestrator.workflow.engine import pinned_commit as _pinned_commit, pinned_commit_models as _commit_models
 from orchestrator.workflow.stages.documenting import (
     models as _models,
@@ -84,7 +84,7 @@ def _forget(state: PinnedState) -> None:
 
 def _launches_antigravity(ctx: _models._DocumentingContext) -> bool:
     """Whether a docs pass runs under Antigravity: by the pinned command, else the configured one."""
-    return _session_read._read_dev_session(ctx.state).backend == _protocol.AGY
+    return _session_read._read_dev_session(ctx.state).backend == _agent_backends.AGY
 
 
 def _landed(ctx: _models._DocumentingContext, head: str | None) -> bool:

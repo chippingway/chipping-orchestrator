@@ -15,7 +15,7 @@ from github.Issue import Issue
 
 from orchestrator.agents.models import AgentResult, is_shutdown_sweep_interrupted
 from orchestrator.github import client as _client, pinned_state as _pinned_state
-from orchestrator.observability.usage import protocol as _protocol
+from orchestrator.settings import agent_backends as _agent_backends
 from orchestrator.workflow.engine import (
     completion_state as _completion_state,
     guards as _guards,
@@ -132,7 +132,7 @@ def _first_launch_fingerprint(state: _pinned_state.PinnedState, stage: str) -> s
 
 def _is_incomplete_agy_result(backend: str, agent_result: AgentResult) -> bool:
     """True when an AGY run left tool steps unfinished, however its process ended."""
-    return backend == _protocol.AGY and bool(agent_result.unfinished_steps)
+    return backend == _agent_backends.AGY and bool(agent_result.unfinished_steps)
 
 
 def _should_recover_incomplete_agy(
@@ -251,7 +251,7 @@ class _DevRunCoordinator:
                 issue.number, launch.resume_session_id,
             )
             return True
-        if launch.backend != _protocol.AGY:
+        if launch.backend != _agent_backends.AGY:
             return False
         return not _quota_retirement._armed(self._gh, issue, launch.resume_session_id)
 
