@@ -35,6 +35,7 @@ from orchestrator.workflow.engine import (
     report_settled_reading as _settled_reading,
     report_settlement_state as _settlement,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
 )
 from orchestrator.workflow.engine.completion_frozen_reads import evidence_unread, settled_report_reads
 from orchestrator.workflow.stages.implementing import captured_completion as _captured_completion
@@ -79,7 +80,7 @@ def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
 
 
 def subject_stands(
-    admitted: _recovery_models.AdmittedCompletion, handed: _verdicts.ReturnedVerdict | None = None,
+    admitted: _recovery_models.AdmittedCompletion, handed: _verdict_records.ReturnedVerdict | None = None,
 ) -> bool:
     """Whether the capture's reviewed subject still stands and the issue still reads as admitted; else the tick ends.
 
@@ -119,7 +120,7 @@ def subject_stands(
 
 
 def _request_stands(
-    admitted: _recovery_models.AdmittedCompletion, handed: _verdicts.ReturnedVerdict,
+    admitted: _recovery_models.AdmittedCompletion, handed: _verdict_records.ReturnedVerdict,
 ) -> bool | None:
     """Whether the report and the evidence `handed` was reviewed over still stand; None where nobody could read them.
 

@@ -24,7 +24,11 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git.verification.models import VerifyResult
 from orchestrator.github.developer_reports import content_digest
-from orchestrator.workflow.engine import prompt_context as _prompt_context, report_records as _records
+from orchestrator.workflow.engine import (
+    prompt_context as _prompt_context,
+    report_records as _records,
+    review_report_refusals as _review_refusals,
+)
 from orchestrator.workflow.late_split import collapses as _collapses, handoffs as _late_handoffs
 from orchestrator.workflow.stages.validating import (
     review_coverage as _review_coverage,
@@ -154,13 +158,13 @@ REFUSED_REPORTS = (
     ("missing", world.deletes_report, _review_report._MISSING),
     ("edited", world.edits_report, _review_report._EDITED),
     ("truncated", _DamagedReports.truncates, _review_report._EDITED),
-    ("moved", _DamagedReports.moves, _review_report._MOVED.format(settled=PR)),
-    ("stale", _DamagedReports.unhands, _review_report._STALE),
-    ("unreadable", _DamagedReports.damages, _review_report._UNREADABLE),
-    ("pushed past", _DamagedReports.pushes, _review_report._MOVED_COMMIT.format(
+    ("moved", _DamagedReports.moves, _review_refusals.MOVED.format(settled=PR)),
+    ("stale", _DamagedReports.unhands, _review_refusals.STALE),
+    ("unreadable", _DamagedReports.damages, _review_refusals.UNREADABLE),
+    ("pushed past", _DamagedReports.pushes, _review_refusals.MOVED_COMMIT.format(
         reported=_fix_world.PUBLISHED_HEAD, head=MOVED_HEAD,
     )),
-    ("acknowledged", _DamagedReports.acknowledges, _review_report._MOVED_REQUIREMENTS),
+    ("acknowledged", _DamagedReports.acknowledges, _review_refusals.MOVED_REQUIREMENTS),
 )
 
 

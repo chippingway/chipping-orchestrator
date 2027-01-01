@@ -14,10 +14,7 @@ from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,
-)
-from orchestrator.workflow.stages.validating import (
-    approved_evidence as _approved_evidence,
-    review_verdicts as _verdicts,
+    review_verdict_records as _verdict_records,
 )
 
 _HANDOFF_PENDING = "in_review_handoff_pending"
@@ -49,8 +46,8 @@ def approval_claims_evidence(state: PinnedState) -> bool:
     A claim absent, `null`, or not read whole rests on no evidence. Whether the
     evidence a whole claim names still proves is not asked here.
     """
-    recorded = state.get(_approved_evidence.APPROVED_EVIDENCE)
-    return _verdicts.EvidenceClaim.read(recorded) is not None
+    recorded = state.get(_verdict_records.APPROVED_EVIDENCE)
+    return _verdict_records.EvidenceClaim.read(recorded) is not None
 
 
 def approval_covers_requirements(state: PinnedState) -> bool:

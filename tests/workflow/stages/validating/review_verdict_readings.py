@@ -17,11 +17,12 @@ from orchestrator.github import verification_evidence as _evidence
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_settlement_state as _report_settlement,
+    review_verdict_records as _verdict_records,
     verification_proof as _proof,
     verification_record_state as _record_state,
     verification_records as _records,
 )
-from orchestrator.workflow.stages.validating import models as _models, review_verdicts as _verdicts
+from orchestrator.workflow.stages.validating import models as _models
 from tests.workflow import published_reports as _published_reports, review_world as _review_world
 from tests.workflow.stages.validating import review_verdict_test_support as _world
 
@@ -96,7 +97,7 @@ def settles_evidence(
 
 
 def seeds_a_verdict(
-    case, settled: _records.PendingEvidence | None, verdict: str = _verdicts.APPROVED, *, reused: bool = False,
+    case, settled: _records.PendingEvidence | None, verdict: str = _verdict_records.APPROVED, *, reused: bool = False,
 ) -> _models._ReviewerRun:
     """Leave waiting `verdict` of the standing subject, whose claim names `settled` and says it passed and covers.
 
@@ -109,17 +110,17 @@ def seeds_a_verdict(
     state = case.github.read_pinned_state(case.issue)
     claim = None
     if settled is not None:
-        claim = _verdicts.EvidenceClaim(
-            use=_verdicts.EvidenceUse.REUSED if reused else _verdicts.EvidenceUse.PUBLISHED,
+        claim = _verdict_records.EvidenceClaim(
+            use=_verdict_records.EvidenceUse.REUSED if reused else _verdict_records.EvidenceUse.PUBLISHED,
             receipt=settled.receipt,
             revision=settled.revision,
             digest=settled.content_revision,
             passed=True,
             covers=True,
         )
-    feedback = _world.REQUESTED if verdict == _verdicts.CHANGES_REQUESTED else ""
+    feedback = _world.REQUESTED if verdict == _verdict_records.CHANGES_REQUESTED else ""
     run = _world.returned_run(case, state, f"{feedback}\n\nVERDICT: {verdict.upper()}")
-    returned = _verdicts.ReturnedVerdict(0, verdict, run.subject.recorded(), feedback, claim)
+    returned = _verdict_records.ReturnedVerdict(0, verdict, run.subject.recorded(), feedback, claim)
     state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
     case.github.write_pinned_state(case.issue, state)
     return run

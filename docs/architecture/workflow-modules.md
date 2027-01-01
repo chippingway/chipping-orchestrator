@@ -413,6 +413,12 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             configured `VERIFY_COMMANDS`, the declaration, and each failure's entry in the findings
     review_subjects.py      what one review is of -- pull request, head, requirements, and report -- recorded as
                             `review_subject`, `review_returned_subject`, and `review_approved_subject`
+    review_report_refusals.py
+                            why the settled report, or the subject naming it, may be handed to no reviewer, off the
+                            pinned records alone: a damaged pair, a stale report, or a thread past what was due
+    review_verdict_records.py
+                            the returned verdict (`review_returned_verdict`) and the evidence claim it or an approval
+                            rests on (`review_approved_evidence`): their members, each read whole or not at all
     verification_records.py
                             the verification-evidence records and their pinned keys -- pending, current, history,
                             handoff, and the revision floor -- and the receipt spelling
@@ -1446,8 +1452,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             and its park, and a verdict's persistence, drop, and park
       review_evidence.py    the current verification evidence a reviewer is handed: only a record bound to exactly the
                             subject it is about to review, proved current again
-      review_verdicts.py    the `review_returned_verdict` record a returned reviewer's verdict is to wait in: its
-                            members, read whole or not at all, and the room it is staged against
+      review_verdicts.py    what stages, hands over, and drops the `review_returned_verdict` record, and the room it is
+                            staged against
       review_claims.py      what a returned reviewer's verification declaration earns: a minted transaction, a reuse of
                             the current evidence it was handed, or the reason it earns none
       review_disposition.py

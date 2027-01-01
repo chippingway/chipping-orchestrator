@@ -30,12 +30,12 @@ from orchestrator.github import verification_artifacts as _artifacts
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.engine import (
     report_settlement_state as _report_settlement,
+    review_verdict_records as _verdict_records,
     verification_record_state as _record_state,
     verification_records as _records,
     verification_settled_fields as _settled_fields,
     verification_settlement_state as _settlement,
 )
-from orchestrator.workflow.stages.validating import approved_evidence as _approved_evidence
 from tests.workflow import (
     published_reports as _published_reports,
     verdict_values as _verdict_values,
@@ -138,7 +138,7 @@ class RecordEdits:
         rewritten = replace(current, content_revision=rerun.content_revision, passed=rerun.passed)
         self.restates(**{
             CURRENT_EVIDENCE: _settled_fields.current_object(rewritten),
-            _approved_evidence.APPROVED_EVIDENCE: _verified.claim_on(rerun).recorded(),
+            _verdict_records.APPROVED_EVIDENCE: _verified.claim_on(rerun).recorded(),
         })
 
     def drops_the_evidence(self) -> None:

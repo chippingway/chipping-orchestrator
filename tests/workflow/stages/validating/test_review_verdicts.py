@@ -1,82 +1,45 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The record a returned reviewer's verdict waits in, read back fail-closed.
+"""How a returned reviewer's verdict is staged, handed over, and dropped.
 
-What goes down is what the next tick finishes a verdict from without asking a
-reviewer again, so it reads back exactly as written or not at all: a record
-short of a member, carrying one nothing writes, or holding a value in a shape
-its writer never spells is no verdict anybody may act on. It is staged only
-where the comment has room for it at the widest write it is part of -- its
-handoff, the developer launch's charge, and the transaction it claims settling
-beside them -- and dropped only where it stands.
+It is staged only as its reader would hand it back
+(`tests/workflow/engine/test_review_verdict_records.py`), and only where the
+comment has room for it at the widest write it is part of -- its handoff, the
+developer launch's charge, and the transaction it claims settling beside them
+-- and dropped only where it stands.
 """
 from __future__ import annotations
 
 import unittest
 from dataclasses import replace
 
-from orchestrator.github import verification_evidence as _evidence
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_record_state as _report_record_state,
+    review_verdict_records as _verdict_records,
     run_ledger as _run_ledger,
     verification_record_state as _record_state,
     verification_records as _records,
 )
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.workflow.engine import verification_record_test_support as _record_support
-
-RECEIPT = "issue-7-verification-3-00000000000000000000000000000000"
-
-DIGEST = "d" * len(_record_support.REQUIREMENTS)
-
-# A digest cut short, which names no evidence.
-SHORT_DIGEST = DIGEST[: len(_record_support.TESTED_SHA)]
+from tests.workflow.engine.verdict_record_test_support import (
+    CLAIMING,
+    HANDED_AT,
+    LONE_SURROGATE,
+    PAST_THE_ROOM,
+    PENDING,
+    POSTED_ID,
+    RETURNED,
+)
 
 # More than one pinned comment carries.
 _PAST_THE_CEILING = "x" * (MAX_PINNED_BODY + 1)
 
-# A reuse of the current evidence a reviewer was handed, which stages no
-# transaction beside the verdict claiming it.
-CLAIM = _verdicts.EvidenceClaim(
-    use=_verdicts.EvidenceUse.REUSED,
-    receipt=RECEIPT,
-    revision=3,
-    digest=DIGEST,
-    passed=True,
-)
-
-# The lifetime agent-run count a change request was handed to `fixing` on.
-HANDED_AT = 4
-
-RETURNED = _verdicts.ReturnedVerdict(
-    round_n=0,
-    verdict=_verdicts.CHANGES_REQUESTED,
-    subject=_record_support.SUBJECT.recorded(),
-    feedback="1. Handle the empty configuration.",
-    evidence=CLAIM,
-)
-
-
-APPROVED = replace(RETURNED, verdict=_verdicts.APPROVED, feedback="")
-
-# The transaction a reviewer's own commands are minted as on an issue that has
-# spent no revision, and a change request claiming it.
-PENDING = _record_support.minted(
-    PinnedState(comment_id=1, state_data={}),
-    _record_support.binding(source=_evidence.EvidenceSource.REVIEWER_REPORTED),
-)
-
-CLAIMING = replace(RETURNED, evidence=replace(
-    CLAIM,
-    use=_verdicts.EvidenceUse.PUBLISHED,
-    receipt=PENDING.receipt,
-    revision=PENDING.revision,
-    digest=PENDING.content_revision,
-))
+APPROVED = replace(RETURNED, verdict=_verdict_records.APPROVED, feedback="")
 
 # Another transaction minted from the same run past the first one's revision:
 # another receipt, another revision.
@@ -86,23 +49,15 @@ OTHER_PENDING = _record_support.minted(
 
 FILLER = "operator_notes"
 
-# Words a reviewer's JSON decodes into a `str` UTF-8 cannot carry.
-LONE_SURROGATE = "1. Handle \ud800 too."
-
-# What a change request's handoff and its developer's launch write, at widths
-# GitHub and the ledger spell them in practice: the feedback comment's id, the
-# lifetime count the request is handed at, and the launch's fingerprint.
-POSTED_ID = 3_456_789_012
-
-# A count or an id one wider than the room the record's handoff is reserved at.
-_PAST_THE_ROOM = _pinned_values.MAX_RECORDED_NUMBER + 1
-
+# What a developer's launch writes beside the handoff, at widths the ledger
+# spells them in practice: the lifetime count the request is handed at, and the
+# launch's fingerprint.
 RUNS_USED = 41
 
 LAUNCH = "0123456789abcdef" * 4
 
-# The same, each at the widest the record's reader accepts: the count the
-# launch's charge lands on, and the post's id.
+# The count a request is handed at, which the launch's charge lands on, and its
+# post's id, each at the widest the record's reader accepts.
 _WIDEST = (_pinned_values.MAX_RECORDED_NUMBER - 1, _pinned_values.MAX_RECORDED_NUMBER)
 
 # How far short of the comment's last character a sweep starts: past all the
@@ -112,7 +67,7 @@ SWEEP = 1_000
 
 
 def _filled_to(
-    returned: _verdicts.ReturnedVerdict,
+    returned: _verdict_records.ReturnedVerdict,
     pending: _records.PendingEvidence | None = None,
     short: int = 0,
     *,
@@ -161,7 +116,7 @@ def _handed_and_charged(
 
 
 def _swept(
-    returned: _verdicts.ReturnedVerdict,
+    returned: _verdict_records.ReturnedVerdict,
     pending: _records.PendingEvidence | None = None,
     recorded: bool = False,
     widths: tuple = (RUNS_USED, POSTED_ID),
@@ -183,68 +138,8 @@ def _swept(
     return accepted, overflowing
 
 
-def _with(record: dict, **members) -> dict:
-    """`record` with `members` replaced, or removed where given as `...`."""
-    edited = {**record, **members}
-    return {key: member for key, member in edited.items() if member is not ...}
-
-
-class ReturnedVerdictRecordTest(unittest.TestCase):
-    """What the record reads back as."""
-
-    def test_every_shape_its_writer_spells_reads_back(self) -> None:
-        for returned in (
-            RETURNED,
-            _verdicts.ReturnedVerdict(0, _verdicts.APPROVED, RETURNED.subject),
-            replace(RETURNED, handed=HANDED_AT, anchor=POSTED_ID),
-            # As a handoff wrote it before it anchored its post.
-            replace(RETURNED, handed=HANDED_AT),
-            CLAIMING,
-            _verdicts.ReturnedVerdict(
-                2, _verdicts.APPROVED, RETURNED.subject,
-                evidence=replace(CLAIMING.evidence, passed=False),
-            ),
-        ):
-            with self.subTest(returned=returned):
-                state = _record_support.reread(PinnedState(
-                    comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: returned.recorded()},
-                ))
-                self.assertEqual(_verdicts.read_returned_verdict(state), returned)
-
-    def test_anything_else_reads_as_no_verdict(self) -> None:
-        recorded = RETURNED.recorded()
-        claim = CLAIM.recorded()
-        for name, damaged in (
-            ("null", None),
-            ("a member missing", _with(recorded, feedback=...)),
-            ("a member nothing writes", _with(recorded, session="rev-sess")),
-            ("a verdict nobody acts on", _with(recorded, verdict="unknown")),
-            ("a round below zero", _with(recorded, round=-1)),
-            ("a round that is a flag", _with(recorded, round=True)),
-            ("a handoff below zero", _with(recorded, handed=-1, anchor=POSTED_ID)),
-            ("a handoff naming no post", _with(recorded, handed=HANDED_AT, anchor=None)),
-            ("a post behind no handoff", _with(recorded, anchor=POSTED_ID)),
-            ("a post that is a flag", _with(recorded, handed=HANDED_AT, anchor=True)),
-            (
-                "an approval handed to a developer",
-                _with(recorded, verdict="approved", feedback="", handed=HANDED_AT, anchor=POSTED_ID),
-            ),
-            ("an approval carrying feedback", _with(recorded, verdict="approved")),
-            ("a subject short of its head", _with(recorded, subject=_with(RETURNED.subject, sha=...))),
-            ("feedback that is no text", _with(recorded, feedback=["1."])),
-            ("feedback UTF-8 cannot carry", _with(recorded, feedback=LONE_SURROGATE)),
-            ("a handoff wider than its room", _with(recorded, handed=_PAST_THE_ROOM, anchor=POSTED_ID)),
-            ("a post wider than its room", _with(recorded, handed=HANDED_AT, anchor=_PAST_THE_ROOM)),
-            ("a claim of another revision", _with(recorded, evidence=_with(claim, revision=4))),
-            ("a claim with a short digest", _with(recorded, evidence=_with(claim, digest=SHORT_DIGEST))),
-            ("a claim nobody spells", _with(recorded, evidence=_with(claim, use="carried"))),
-            ("a claim passing as text", _with(recorded, evidence=_with(claim, passed="yes"))),
-            ("a coverage that is no flag", _with(recorded, evidence=_with(claim, covers=1))),
-            ("a claim short of a member", _with(recorded, evidence=_with(claim, passed=...))),
-        ):
-            with self.subTest(name):
-                state = PinnedState(comment_id=1, state_data={_pinned_keys.REVIEW_RETURNED_VERDICT: damaged})
-                self.assertIsNone(_verdicts.read_returned_verdict(state))
+class ReturnedVerdictWritesTest(unittest.TestCase):
+    """What a handoff and a drop leave of the record."""
 
     def test_a_handoff_marks_the_waiting_one(self) -> None:
         # A waiting verdict is spelled in the six members every writer of the
@@ -366,7 +261,7 @@ class ReturnedVerdictRoomTest(unittest.TestCase):
         # settle; a reuse, or no claim at all, relies on no transaction.
         for name, returned, pending in (
             ("a round below zero", replace(RETURNED, round_n=-1), None),
-            ("a handoff wider than its room", replace(RETURNED, handed=_PAST_THE_ROOM, anchor=POSTED_ID), None),
+            ("a handoff wider than its room", replace(RETURNED, handed=PAST_THE_ROOM, anchor=POSTED_ID), None),
             ("a handoff behind no post", replace(RETURNED, handed=HANDED_AT), None),
             ("an approval carrying feedback", replace(APPROVED, feedback=RETURNED.feedback), None),
             ("feedback UTF-8 cannot carry", replace(RETURNED, feedback=LONE_SURROGATE), None),

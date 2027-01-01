@@ -53,7 +53,7 @@ from unittest import TestCase, mock
 from orchestrator import config
 from orchestrator.agents.models import ToolLifecycle
 from orchestrator.git.verification.status import _WorktreeStatus
-from orchestrator.workflow.engine import report_delivery as _report_delivery
+from orchestrator.workflow.engine import report_delivery as _report_delivery, review_report_refusals as _review_refusals
 from orchestrator.workflow.stages.validating import report_refresh, review_report as _review_report
 from tests.workflow import (
     agent_failure_values as _agent_failures,
@@ -218,7 +218,7 @@ UNEXPLAINED = (
 
 # The refusal the reviewer road parks a report of the head before a rebase
 # with, beside the head somebody pushed over the rebase.
-_MOVED_COMMIT = _review_report._MOVED_COMMIT.format(
+_MOVED_COMMIT = _review_refusals.MOVED_COMMIT.format(
     reported=_drift_world.PUBLISHED_HEAD, head=REWRITTEN_HEAD,
 )
 
@@ -267,7 +267,7 @@ SQUASH_REFUSALS = (
         lambda case: _reviewed.restate(case, developer_report_handoff={
             **case.pinned()["developer_report_handoff"], "revision": 2,
         }),
-        _review_report._STALE,
+        _review_refusals.STALE,
     ),
     ("requirements moved past the report", {}, _support._SquashedReports.acknowledges_an_edit, _MOVED_COMMIT),
     (
@@ -275,7 +275,7 @@ SQUASH_REFUSALS = (
         lambda case: _reviewed.restate(case, pr_number=_open_pr_for(
             case.github, issue_number=_support.ISSUE, pr_number=_support.PR + 1,
         ).number),
-        _review_report._MOVED.format(settled=_support.PR),
+        _review_refusals.MOVED.format(settled=_support.PR),
     ),
     (
         "a debt on another branch",
@@ -293,7 +293,7 @@ SQUASH_REFUSALS = (
     (
         "a head pushed over the rebase", {},
         lambda case: setattr(case.pull_request.head, "sha", _support.FOREIGN_HEAD),
-        _review_report._MOVED_COMMIT.format(
+        _review_refusals.MOVED_COMMIT.format(
             reported=_drift_world.PUBLISHED_HEAD, head=_support.FOREIGN_HEAD,
         ),
     ),
@@ -598,7 +598,7 @@ class RefreshWorldMovedTest(TestCase, _support._RefreshedReports):
         self.refreshed(_support.PushedOver(self, _support.fresh()))
 
         self.assertEqual(self.unrecorded(), _support.NOTHING)
-        refusal = _review_report._MOVED_COMMIT.format(
+        refusal = _review_refusals.MOVED_COMMIT.format(
             reported=_drift_world.PUBLISHED_HEAD, head=_support.FOREIGN_HEAD,
         )
         self.assert_refused(self.reviewed(), refusal)
@@ -707,7 +707,7 @@ class RewriteDebtHoldTest(TestCase, _support._RefreshedReports):
         for name, claim, head in UNEXPLAINED:
             with self.subTest(name):
                 self.rebased(claim, head)
-                refusal = _review_report._MOVED_COMMIT.format(
+                refusal = _review_refusals.MOVED_COMMIT.format(
                     reported=_drift_world.PUBLISHED_HEAD, head=head,
                 )
 

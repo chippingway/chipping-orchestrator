@@ -23,9 +23,8 @@ import unittest
 from types import MappingProxyType
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.engine import review_subjects as _review_subjects
+from orchestrator.workflow.engine import review_subjects as _review_subjects, review_verdict_records as _verdict_records
 from orchestrator.workflow.late_split import handoffs as _late_handoffs
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.support.fakes import DEFAULT_PR_HEAD_SHA
 from tests.workflow.fixtures import _agent
 from tests.workflow.stages.documenting.documenting_scenario_test_support import (
@@ -46,9 +45,9 @@ LABEL_DOCUMENTING = "workflow:documenting"
 REQUIREMENTS_REVISION = "abababab" * 8
 
 # A later round's change request, of the head the pull request stands on.
-_LATER_VERDICT = _verdicts.ReturnedVerdict(
+_LATER_VERDICT = _verdict_records.ReturnedVerdict(
     1,
-    _verdicts.CHANGES_REQUESTED,
+    _verdict_records.CHANGES_REQUESTED,
     _review_subjects.ReviewSubject(
         _ParkedDocumentingFixture.pr_number, DEFAULT_PR_HEAD_SHA, REQUIREMENTS_REVISION,
     ).recorded(),

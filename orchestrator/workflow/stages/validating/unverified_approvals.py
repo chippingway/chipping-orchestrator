@@ -25,14 +25,16 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import verification_records as _evidence_records
+from orchestrator.workflow.engine import (
+    review_verdict_records as _verdict_records,
+    verification_records as _evidence_records,
+)
 from orchestrator.workflow.stages.validating import (
     approval as _approval,
     approved_evidence as _approved_evidence,
     handoff as _handoff,
     models as _models,
     review_comment as _review_comment,
-    review_verdicts as _verdicts,
 )
 
 # True of every approval recorded with no claim: the waiting record keeps no copy of why it earned none.
@@ -98,7 +100,7 @@ def _held_to_the_comment(gh: GitHubClient, issue: Issue, state: PinnedState) -> 
     return f"{_approved_evidence.MOVED}: {_RECORDS_MOVED}"
 
 
-def _recorded_refusal(waiting: _verdicts.ReturnedVerdict | None) -> str:
+def _recorded_refusal(waiting: _verdict_records.ReturnedVerdict | None) -> str:
     """Why the waiting record alone -- before anything is read -- refuses the approval, or ""."""
     if waiting is None:
         return _NOT_WAITING

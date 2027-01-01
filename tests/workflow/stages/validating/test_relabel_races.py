@@ -27,10 +27,10 @@ from unittest.mock import patch
 from orchestrator.workflow.engine import (
     report_settlement_state as _settlement,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     verification_settlement_state as _settlement_of_evidence,
 )
 from orchestrator.workflow.stages.documenting import handler as _documenting
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.workflow import published_reports as _published_reports
 from tests.workflow.fixtures import _agent
 from tests.workflow.repo_values import _TEST_SPEC
@@ -90,9 +90,9 @@ def _replaces_the_handoff(github, issue) -> None:
 def _persists_a_later_verdict(github, issue) -> None:
     """Another road's later round, its change request persisted of the subject this tick approved."""
     state = github.read_pinned_state(issue)
-    later = _verdicts.ReturnedVerdict(
+    later = _verdict_records.ReturnedVerdict(
         1,
-        _verdicts.CHANGES_REQUESTED,
+        _verdict_records.CHANGES_REQUESTED,
         state.get(_review_subjects.APPROVED_SUBJECT),
         "A later round's feedback.",
     )

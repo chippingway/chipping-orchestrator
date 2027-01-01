@@ -19,7 +19,7 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.observability.analytics.observations import findings
-from orchestrator.workflow.engine import invocations as _invocations
+from orchestrator.workflow.engine import invocations as _invocations, review_verdict_records as _verdict_records
 from orchestrator.workflow.stages.validating import feedback_posts as _feedback_posts, review_verdicts as _verdicts
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support import task_snapshots as _sinks
@@ -189,7 +189,7 @@ class ReviewObservationTest(_resumed.ResumedVerdictWorld, unittest.TestCase):
         batch = recorded[0]
         self.assertEqual(
             (batch["verdict"], batch["review_ref"], batch["count"], batch["head"]),
-            (_verdicts.APPROVED, _feedback_posts.receipt_digest(held), 0, _world.HEAD),
+            (_verdict_records.APPROVED, _feedback_posts.receipt_digest(held), 0, _world.HEAD),
         )
 
     def test_a_tracked_return_records_each_item(self) -> None:

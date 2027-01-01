@@ -27,6 +27,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     report_settlement_state as _report_settlement,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     verification_proof as _proof,
     verification_record_state as _record_state,
     verification_records as _records,
@@ -35,7 +36,6 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.validating import (
     approved_evidence as _approved_evidence,
     review_claims as _claims,
-    review_verdicts as _verdicts,
 )
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.fakes import FakeComment, FakeUser
@@ -142,10 +142,10 @@ def _binding(state) -> _records.EvidenceBinding:
     )
 
 
-def claim_on(pending: _records.PendingEvidence) -> _verdicts.EvidenceClaim:
+def claim_on(pending: _records.PendingEvidence) -> _verdict_records.EvidenceClaim:
     """The approval's claim on the evidence `pending` settles as, named whole."""
-    return _verdicts.EvidenceClaim(
-        use=_verdicts.EvidenceUse.PUBLISHED,
+    return _verdict_records.EvidenceClaim(
+        use=_verdict_records.EvidenceUse.PUBLISHED,
         receipt=pending.receipt,
         revision=pending.revision,
         digest=pending.content_revision,

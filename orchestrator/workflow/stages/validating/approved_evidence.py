@@ -22,18 +22,16 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportPresence
 from orchestrator.workflow.engine import (
+    review_verdict_records as _verdict_records,
     verification_current as _current,
     verification_proof as _proof,
     verification_record_state as _record_state,
     verification_records as _records,
     verification_settlement_state as _settlement,
 )
-from orchestrator.workflow.stages.validating import review_claims as _claims, review_verdicts as _verdicts
+from orchestrator.workflow.stages.validating import review_claims as _claims
 
 log = logging.getLogger("orchestrator.workflow")
-
-# The evidence claim the recorded approval rests on, beside the approved subject.
-APPROVED_EVIDENCE = "review_approved_evidence"
 
 FAILED = "a command its verification lists did not exit 0"
 
@@ -49,16 +47,16 @@ _UNPUBLISHED = "its verification evidence could not be published on the pull req
 _ARTIFACT_MOVED = "its artifact is gone or no longer the one that settled"
 
 
-def records(state: PinnedState, claim: _verdicts.EvidenceClaim | None) -> None:
+def records(state: PinnedState, claim: _verdict_records.EvidenceClaim | None) -> None:
     """Stage `claim` as the evidence the approval being recorded rests on, or the record null where it rests on none.
 
     Written null only where one is set, so an issue that never carried the key is
     not given it. The caller writes.
     """
     if claim is not None:
-        state.set(APPROVED_EVIDENCE, claim.recorded())
-    elif state.get(APPROVED_EVIDENCE) is not None:
-        state.set(APPROVED_EVIDENCE, None)
+        state.set(_verdict_records.APPROVED_EVIDENCE, claim.recorded())
+    elif state.get(_verdict_records.APPROVED_EVIDENCE) is not None:
+        state.set(_verdict_records.APPROVED_EVIDENCE, None)
 
 
 def stands(gh: GitHubClient, state: PinnedState) -> bool | None:
@@ -73,7 +71,7 @@ def stands(gh: GitHubClient, state: PinnedState) -> bool | None:
     thread nobody could read is None.
     """
     current = _settlement.read_current_evidence(state)
-    claim = _verdicts.EvidenceClaim.read(state.get(APPROVED_EVIDENCE))
+    claim = _verdict_records.EvidenceClaim.read(state.get(_verdict_records.APPROVED_EVIDENCE))
     if claim is None or not _on_the_records(state, current, claim):
         return False
     pr_number = current.binding.target.publication.pr_number
@@ -90,7 +88,7 @@ def refusal(
     spec: _config_models.RepoSpec,
     issue: Issue,
     state: PinnedState,
-    claim: _verdicts.EvidenceClaim,
+    claim: _verdict_records.EvidenceClaim,
 ) -> str | None:
     """Why the evidence `claim` names may not be acted on; "" where it may, None where it could not be read.
 
@@ -114,7 +112,7 @@ def uncovered() -> str:
 
 
 def _on_the_records(
-    state: PinnedState, current: _records.CurrentEvidence | None, claim: _verdicts.EvidenceClaim,
+    state: PinnedState, current: _records.CurrentEvidence | None, claim: _verdict_records.EvidenceClaim,
 ) -> bool:
     """Whether the records still carry `current` as the evidence `claim` names, and as evidence that may stand.
 
@@ -152,7 +150,7 @@ def _artifact_refusal(
     return "" if _claims.covers_the_configuration(found.commands) else uncovered()
 
 
-def _unsettled_refusal(state: PinnedState, claim: _verdicts.EvidenceClaim) -> str:
+def _unsettled_refusal(state: PinnedState, claim: _verdict_records.EvidenceClaim) -> str:
     """Why a claim `_on_the_records` refuses may not be acted on.
 
     A published claim whose transaction is still the one owed is evidence
@@ -160,6 +158,6 @@ def _unsettled_refusal(state: PinnedState, claim: _verdicts.EvidenceClaim) -> st
     """
     pending = _record_state.read_pending_evidence(state)
     owed = pending is not None and pending.receipt == claim.receipt
-    if claim.use is _verdicts.EvidenceUse.PUBLISHED and owed:
+    if claim.use is _verdict_records.EvidenceUse.PUBLISHED and owed:
         return _UNPUBLISHED
     return MOVED

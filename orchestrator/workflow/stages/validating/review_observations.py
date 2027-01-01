@@ -19,8 +19,8 @@ from orchestrator.observability.analytics.observations import (
     records as _records,
     reviews,
 )
-from orchestrator.workflow.engine import review_findings_fences as _fences
-from orchestrator.workflow.stages.validating import feedback_posts as _feedback_posts, review_verdicts as _verdicts
+from orchestrator.workflow.engine import review_findings_fences as _fences, review_verdict_records as _verdict_records
+from orchestrator.workflow.stages.validating import feedback_posts as _feedback_posts
 from orchestrator.workflow.stages.validating.models import _ReviewerDecision, _ReviewerRun
 from orchestrator.workflow.state import WorkflowLabel, stage_name
 
@@ -29,7 +29,7 @@ _STAGE = stage_name(WorkflowLabel.VALIDATING)
 
 
 def records_the_review(
-    decision: _ReviewerDecision, returned: _verdicts.ReturnedVerdict,
+    decision: _ReviewerDecision, returned: _verdict_records.ReturnedVerdict,
 ) -> findings.FindingsRead:
     """Hand the recorder the review `decision`'s run returned, `returned`; nothing where no tracked run did.
 

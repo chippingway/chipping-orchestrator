@@ -23,6 +23,7 @@ from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     run_ledger as _run_ledger,
     run_ledger_models as _run_ledger_models,
     run_ledger_values as _run_ledger_values,
@@ -102,7 +103,7 @@ def hands_the_request_over(
     returned = (run.round_n, decision.verdict, run.subject.recorded(), decision.feedback)
     owned = _verdicts.read_returned_verdict(state)
     ours = owned is not None and owned.said() == returned
-    on_its_own = (decision.verdict, run.pr_number) == (_verdicts.CHANGES_REQUESTED, run.subject.pr_number)
+    on_its_own = (decision.verdict, run.pr_number) == (_verdict_records.CHANGES_REQUESTED, run.subject.pr_number)
     if ours and on_its_own:
         _dev_worktree._admitted_resume(spec, issue, state)
         _hands_it_off(_models._RequestedChanges(
@@ -132,7 +133,7 @@ def hands_the_waiting_request_over(
     nothing over.
     """
     owned = _verdicts.read_returned_verdict(state)
-    if owned is None or owned.verdict != _verdicts.CHANGES_REQUESTED:
+    if owned is None or owned.verdict != _verdict_records.CHANGES_REQUESTED:
         log.info(
             "issue=#%d has no change request of its reviewer's waiting to hand "
             "over; handing nothing", issue.number,
@@ -143,7 +144,7 @@ def hands_the_waiting_request_over(
 
 
 def _hands_it_off(
-    context: _models._RequestedChanges, owned: _verdicts.ReturnedVerdict, *, restores: bool = False,
+    context: _models._RequestedChanges, owned: _verdict_records.ReturnedVerdict, *, restores: bool = False,
 ) -> None:
     """Hand `owned` off behind its posted feedback, or find where that handoff got to, then relabel and launch.
 
@@ -191,14 +192,14 @@ def _hands_it_off(
 
 
 def _hands_off(
-    context: _models._RequestedChanges, owned: _verdicts.ReturnedVerdict, *, finds: bool,
-) -> _verdicts.ReturnedVerdict | None:
+    context: _models._RequestedChanges, owned: _verdict_records.ReturnedVerdict, *, finds: bool,
+) -> _verdict_records.ReturnedVerdict | None:
     """Post the reviewer's feedback, hold the request to what stands behind it, and commit it handed; or None to stop.
 
     The handoff is prepared before anything is posted: the comment read
     afresh, what the tick staged laid over it, has to be one its commit would
     land on, with room for the request at its widest handoff and the launch's
-    charge beside it (`ReturnedVerdict.fits_beside`).
+    charge beside it (`review_verdicts.fits_beside`).
 
     Only a post identified by the id it landed as goes on: that id is the
     anchor the handoff is written beside, so a post that failed, and one that
@@ -218,7 +219,7 @@ def _hands_off(
     commit = _commits.ReportCommit(context.gh, context.issue, context.state)
     posted_over = commit.staging()
     handoff = _HANDOFF.admitting(
-        lambda candidate: None if owned.fits_beside(candidate, None) else _NO_ROOM,
+        lambda candidate: None if _verdicts.fits_beside(candidate, owned, None) else _NO_ROOM,
     )
     if commit.prepares(posted_over, handoff).status is not _commit_models.CommitStatus.PREPARED:
         log.warning(
@@ -239,7 +240,7 @@ def _hands_off(
     _verdicts.hands_off(context.state, _run_ledger_values._runs_used(context.state), posted)
     handed = _verdicts.read_returned_verdict(context.state)
     handoff = _HANDOFF.admitting(
-        lambda candidate: None if handed.fits_beside(candidate, None) else _NO_ROOM,
+        lambda candidate: None if _verdicts.fits_beside(candidate, handed, None) else _NO_ROOM,
     )
     if not _review_writes.lands(context.gh, context.issue, context.state, handoff):
         return None
@@ -247,7 +248,7 @@ def _hands_off(
 
 
 def _launches_the_developer(
-    context: _models._RequestedChanges, handed: _verdicts.ReturnedVerdict, *, restores: bool,
+    context: _models._RequestedChanges, handed: _verdict_records.ReturnedVerdict, *, restores: bool,
 ) -> None:
     """Launch the developer the change request `handed` owes, over what stands as it is launched.
 
@@ -277,7 +278,7 @@ class HandedLaunch:
     the issue's checkout where it stands, nothing restored or created.
     """
 
-    def __init__(self, context: _models._RequestedChanges, handed: _verdicts.ReturnedVerdict) -> None:
+    def __init__(self, context: _models._RequestedChanges, handed: _verdict_records.ReturnedVerdict) -> None:
         self.context = context
         self.handed = handed
 
@@ -288,7 +289,7 @@ class HandedLaunch:
         spec: config.RepoSpec,
         issue: Issue,
         state: PinnedState,
-        handed: _verdicts.ReturnedVerdict,
+        handed: _verdict_records.ReturnedVerdict,
     ) -> HandedLaunch:
         """The launch `handed` owes, on the pull request its subject names, handing on its findings as shown.
 
@@ -424,7 +425,7 @@ class HandedLaunch:
 
 def _still_stands(
     context: _models._RequestedChanges,
-    held: _verdicts.ReturnedVerdict,
+    held: _verdict_records.ReturnedVerdict,
     measured_over: dict,
     anchored: int | None,
 ) -> bool:

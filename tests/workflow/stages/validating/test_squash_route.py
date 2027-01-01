@@ -22,9 +22,8 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.workflow.engine import review_subjects as _review_subjects
+from orchestrator.workflow.engine import review_subjects as _review_subjects, review_verdict_records as _verdict_records
 from orchestrator.workflow.late_split import collapses as _collapses
-from orchestrator.workflow.stages.validating import approved_evidence as _approved_evidence
 from tests.workflow.stages.validating import squash_approval_support as _support
 from tests.workflow.stages.validating.squash_approval_support import (
     _CollapseWorldMixin,
@@ -51,9 +50,9 @@ _REMOVED = object()
 
 _UNBACKED = (
     (_review_subjects.APPROVED_SUBJECT, lambda _recorded: _REMOVED),
-    (_approved_evidence.APPROVED_EVIDENCE, lambda _recorded: _REMOVED),
+    (_verdict_records.APPROVED_EVIDENCE, lambda _recorded: _REMOVED),
     (_review_subjects.APPROVED_SUBJECT, lambda _recorded: None),
-    (_approved_evidence.APPROVED_EVIDENCE, lambda _recorded: None),
+    (_verdict_records.APPROVED_EVIDENCE, lambda _recorded: None),
     (_review_subjects.APPROVED_SUBJECT, lambda _recorded: "approved"),
     (_review_subjects.APPROVED_SUBJECT, lambda recorded: {**recorded, "sha": _support.COLLAPSED_HEAD}),
     (_collapses.LATE_COLLAPSE_COUNT, lambda _recorded: _REMOVED),

@@ -10,7 +10,7 @@ from orchestrator import config
 from orchestrator.git.publication import models as _publication
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow.fixtures import _agent, approved_on
 from tests.workflow.stages.validating import squash_approval_support as _support
@@ -308,8 +308,9 @@ class SquashParkRoomTest(
         github, issue, pr = self._setup()
         pr.issue_comments.append(_WIDE_COMMENT)
         self._records_a_collapse(github)
-        later = _verdicts.ReturnedVerdict(
-            1, _verdicts.CHANGES_REQUESTED, github.read_pinned_state(issue).get(APPROVED_SUBJECT), _LATER_FEEDBACK,
+        later = _verdict_records.ReturnedVerdict(
+            1, _verdict_records.CHANGES_REQUESTED,
+            github.read_pinned_state(issue).get(APPROVED_SUBJECT), _LATER_FEEDBACK,
         )
         self._pins(github, _pinned_keys.REVIEW_RETURNED_VERDICT, later.recorded())
         if spare is not None:
@@ -329,7 +330,7 @@ class SquashParkRoomTest(
         notices = [
             body for _, body in github.posted_comments if SQUASH_FAILED_NOTICE in body
         ]
-        waiting = _verdicts.ReturnedVerdict.read(pinned.get(_pinned_keys.REVIEW_RETURNED_VERDICT))
+        waiting = _verdict_records.ReturnedVerdict.read(pinned.get(_pinned_keys.REVIEW_RETURNED_VERDICT))
         return (bool(notices), pinned.get(_support.PARK_REASON), waiting == later)
 
     def _fills_to(self, github, spare: int) -> None:

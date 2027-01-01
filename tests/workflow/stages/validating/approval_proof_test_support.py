@@ -24,11 +24,13 @@ from unittest.mock import patch
 
 from orchestrator.git.verification.models import VerifyResult
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.engine import verification_settlement_state as _settlement
+from orchestrator.workflow.engine import (
+    review_verdict_records as _verdict_records,
+    verification_settlement_state as _settlement,
+)
 from orchestrator.workflow.stages.implementing import late_records as _late_records
 from orchestrator.workflow.stages.validating import (
     models as _models,
-    review_verdicts as _verdicts,
     unverified_approvals as _unverified,
 )
 from tests.workflow.repo_values import _FAKE_WT, _TEST_SPEC
@@ -53,10 +55,10 @@ SQUASH_FAILED_NOTICE = "squash-on-approval failed"
 LEDGER = "orchestrator_comment_ids"
 
 
-def claim_on(settled, **flags) -> _verdicts.EvidenceClaim:
+def claim_on(settled, **flags) -> _verdict_records.EvidenceClaim:
     """A published claim naming exactly the transaction `settled`, passing and covering unless `flags` say not."""
-    return _verdicts.EvidenceClaim(
-        use=_verdicts.EvidenceUse.PUBLISHED,
+    return _verdict_records.EvidenceClaim(
+        use=_verdict_records.EvidenceUse.PUBLISHED,
         receipt=settled.receipt,
         revision=settled.revision,
         digest=settled.content_revision,
@@ -118,12 +120,12 @@ class ApprovedVerdictWorld(_world.ReviewVerdictWorld):
         self.run: _models._ReviewerRun | None = None
         self.answered: str | None = None
 
-    def waits(self, claim: _verdicts.EvidenceClaim | None) -> None:
+    def waits(self, claim: _verdict_records.EvidenceClaim | None) -> None:
         """Leave an approval of the standing subject waiting, relying on `claim`, as the tick that persisted it."""
         self.run = _world.returned_run(self, self.github.read_pinned_state(self.issue), APPROVAL)
         state = self.github.read_pinned_state(self.issue)
         subject = self.run.subject.recorded()
-        returned = _verdicts.ReturnedVerdict(self.run.round_n, _verdicts.APPROVED, subject, "", claim)
+        returned = _verdict_records.ReturnedVerdict(self.run.round_n, _verdict_records.APPROVED, subject, "", claim)
         state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
         self.github.write_pinned_state(self.issue, state)
 

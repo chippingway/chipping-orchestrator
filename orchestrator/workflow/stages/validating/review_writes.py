@@ -26,6 +26,7 @@ from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     run_ledger_values as _run_ledger_values,
     verification_records as _evidence_records,
 )
@@ -244,7 +245,7 @@ def lands_the_verdict(
     gh: GitHubClient,
     issue: Issue,
     state: PinnedState,
-    returned: _verdicts.ReturnedVerdict,
+    returned: _verdict_records.ReturnedVerdict,
     pending: _evidence_records.PendingEvidence | None,
 ) -> bool | None:
     """Persist `returned` with the transaction `pending` it claims, beside what `state` staged; whether it landed.
@@ -254,7 +255,7 @@ def lands_the_verdict(
     `state` from later writes (`ReportCommit.withholds`); where it is, `state`
     reads as the comment does. The room the verdict's handoff and the
     transaction's settlement reserve is asked of the very candidate the commit
-    sends (`ReturnedVerdict.fits_beside`). None where the verdict would not stage, or the
+    sends (`review_verdicts.fits_beside`). None where the verdict would not stage, or the
     commit found no such room; False where it was otherwise refused or never confirmed.
     """
     commit = _commits.ReportCommit(gh, issue, state)
@@ -262,7 +263,7 @@ def lands_the_verdict(
     if not _verdicts.records_the_verdict(staged, returned, pending):
         return None
     landed = commit.lands(staged, _VERDICT.admitting(
-        lambda candidate: None if returned.fits_beside(candidate, pending) else _NO_ROOM,
+        lambda candidate: None if _verdicts.fits_beside(candidate, returned, pending) else _NO_ROOM,
     ))
     if landed == _NO_ROOM or landed.refusal in _commits._ROOM:
         return None
@@ -313,7 +314,7 @@ def parks_over(
 def _prepares_the_park(
     commit: _commits.ReportCommit,
     reason: str | None,
-    held: _verdicts.ReturnedVerdict | None,
+    held: _verdict_records.ReturnedVerdict | None,
     write: _commits.ReportWrite,
 ) -> _commit_models.CommitOutcome:
     """The park's record prepared over the fresh comment, its notice reserved; or why it would not land, logged.

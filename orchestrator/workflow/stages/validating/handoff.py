@@ -37,6 +37,7 @@ from orchestrator.workflow.engine import (
     report_commits as _commits,
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     verification_records as _evidence_records,
 )
 from orchestrator.workflow.stages.validating import (
@@ -106,7 +107,7 @@ HANDOFF = _commits.ReportWrite(
     owned=frozenset((
         _pinned_keys.REVIEW_RETURNED_VERDICT,
         _review_subjects.APPROVED_SUBJECT,
-        _approved_evidence.APPROVED_EVIDENCE,
+        _verdict_records.APPROVED_EVIDENCE,
         *_PARK_FLAGS,
         *_squash_writes.COLLAPSE_RECORDS,
     )),
@@ -152,7 +153,7 @@ class _Held:
     that reading takes the state in hand whole over the comment instead.
     """
 
-    verdict: _verdicts.ReturnedVerdict | None
+    verdict: _verdict_records.ReturnedVerdict | None
     subject: dict | None = None
     comment: dict | None = None
     gate_run: _verify_models.VerifyResult | None = None
@@ -169,7 +170,7 @@ class _Held:
         waiting = _verdicts.read_returned_verdict(state)
         subject = run.subject.recorded()
         if waiting is not None and (waiting.round_n, waiting.verdict, waiting.subject) != (
-            run.round_n, _verdicts.APPROVED, subject,
+            run.round_n, _verdict_records.APPROVED, subject,
         ):
             waiting = None
         return cls(waiting, subject, gate_run=gate_run)

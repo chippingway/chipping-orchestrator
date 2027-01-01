@@ -3345,10 +3345,11 @@ The keys that matter for the state machine fall into a few groups:
   neither -- so a record short of its `sha` or its `requirements` is no approval either.
   `review_approved_evidence` is the evidence claim that approval was proved over, written beside
   `review_approved_subject` in the same write and in the shape `review_returned_verdict` carries its `evidence` in
-  (`stages/validating/approved_evidence.py`). Every approval records one, since an approval reaches the arc only once
-  proved over its evidence (`unverified_approvals` refuses one whose verdict claims none), so an approval beside no
-  claim -- the key absent or written `null` -- rests on no evidence and does not stand on any road that holds it to
-  this record: the documenting stage and `in_review` hand the issue back (`in_review/state.approval_claims_evidence`),
+  (`workflow/engine/review_verdict_records.py`, staged by `stages/validating/approved_evidence.py`). Every approval
+  records one, since an approval reaches the arc only once proved over its evidence (`unverified_approvals` refuses one
+  whose verdict claims none), so an approval beside no claim -- the key absent or written `null` -- rests on no evidence
+  and does not stand on any road that holds it to this record: the documenting stage and `in_review` hand the issue back
+  (`in_review/state.approval_claims_evidence`),
   and the squash tail, the settled handoff, and the merge gate move nothing on it, a carry beside it invalidated by the
   settled handoff's retry. Nor does any approval over a carry whose review subject no longer stands, or that it does not
   rest on (`squash_evidence.carry_unanswered`): the
@@ -3400,11 +3401,12 @@ The keys that matter for the state machine fall into a few groups:
   only by the proof, which every approval a live reviewer round returns reaches, as does the recovery of one an
   earlier tick left waiting (`stages/validating/review_resume.py`).
 - **Returned reviewer verdict.** `review_returned_verdict` is the verdict a returned reviewer left and nothing has
-  disposed of yet (`stages/validating/review_verdicts.py`): `round` (the round it ran as), `verdict` (`approved` or
-  `changes_requested`), `subject` (exactly as `review_subject` spells it), `feedback` (the words a change request hands
-  the developer and posts on the pull request: a live round's findings with their verification declaration set aside,
-  each check they keep led by what failed (`workflow/engine/review_findings.py`); `""` for an
-  approval, and neither an approval carrying any nor words UTF-8 cannot carry read),
+  disposed of yet (`workflow/engine/review_verdict_records.py`, staged by `stages/validating/review_verdicts.py`):
+  `round` (the round it ran as), `verdict` (`approved` or `changes_requested`), `subject` (exactly as `review_subject`
+  spells it), `feedback` (the words a change request hands the developer and posts on the pull request: a live
+  round's findings with their verification declaration set aside, each check they keep led by what failed
+  (`workflow/engine/review_findings.py`); `""` for an approval, and neither an approval carrying any nor words UTF-8
+  cannot carry read),
   `evidence`, and `handed`. `evidence` is `null` where the reviewer's declaration earned none, and otherwise the one
   claim the verdict relies on (`review_claims.py`): its `use` -- `published` for a reviewer-reported transaction
   minted from the commands the reviewer ran, bound to the subject, head, and tree it was handed and the configured

@@ -29,6 +29,7 @@ from functools import partial
 from unittest.mock import patch
 
 from orchestrator import config as _config
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records
 from orchestrator.workflow.stages.validating import (
     review_claims as _claims,
     review_disposition as _disposition,
@@ -432,7 +433,7 @@ class PersistedVerdictTest(_world.ReviewVerdictWorld, unittest.TestCase):
         # Settled, and ready as persisted: nothing acts on it here.
         pinned = self.pinned()
         self.assertEqual(
-            _verdicts.ReturnedVerdict.read(pinned[_world.RETURNED_VERDICT]), self.prepared.ready.returned(),
+            _verdict_records.ReturnedVerdict.read(pinned[_world.RETURNED_VERDICT]), self.prepared.ready.returned(),
         )
         self.assertEqual(
             (
@@ -547,7 +548,7 @@ class EvidenceStandingTest(_world.ReviewVerdictWorld, unittest.TestCase):
                 self.returns(reply(self))
 
                 ready = self.prepared.ready
-                persisted = _verdicts.ReturnedVerdict.read(self.pinned()[_world.RETURNED_VERDICT])
+                persisted = _verdict_records.ReturnedVerdict.read(self.pinned()[_world.RETURNED_VERDICT])
                 self.assertEqual(
                     (
                         None if ready.claim is None else ready.claim.use.value,
@@ -595,7 +596,7 @@ class EvidenceStandingTest(_world.ReviewVerdictWorld, unittest.TestCase):
                         self.pinned().get(_HISTORY),
                     ),
                     (
-                        _verdicts.ReturnedVerdict.read(waiting[_world.RETURNED_VERDICT]),
+                        _verdict_records.ReturnedVerdict.read(waiting[_world.RETURNED_VERDICT]),
                         0,
                         spent,
                         1,
@@ -898,7 +899,7 @@ class CommitRaceTest(_world.ReviewVerdictWorld, unittest.TestCase):
                 recorded <= set(pinned[LEDGER]),
             ),
             (
-                _verdicts.ReturnedVerdict.read(pinned[_world.RETURNED_VERDICT]),
+                _verdict_records.ReturnedVerdict.read(pinned[_world.RETURNED_VERDICT]),
                 1,
                 ANSWERED_THROUGH,
                 (2, ANSWER_TOKENS + _world.REVIEWER_TOKENS),

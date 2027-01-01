@@ -23,6 +23,7 @@ from orchestrator.github import verification_evidence as _evidence
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.workflow.engine import (
     report_records as _report_records,
+    review_verdict_records as _verdict_records,
     verification_record_state as _record_state,
     verification_records as _records,
     verification_settlement_state as _settlement,
@@ -31,7 +32,6 @@ from orchestrator.workflow.stages.validating import (
     models as _models,
     review_claims as _claims,
     review_evidence as _review_evidence,
-    review_verdicts as _verdicts,
 )
 from tests.workflow.engine import verification_evidence_test_support as support
 from tests.workflow.fixtures import _TEST_SPEC, _agent
@@ -181,8 +181,8 @@ class ClaimedEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
                     ),
                 )
                 self.assertEqual(claimed, _claims.ClaimedEvidence(
-                    _verdicts.EvidenceClaim(
-                        _verdicts.EvidenceUse.PUBLISHED, pending.receipt, pending.revision,
+                    _verdict_records.EvidenceClaim(
+                        _verdict_records.EvidenceUse.PUBLISHED, pending.receipt, pending.revision,
                         pending.content_revision, passed=passed, covers=covers,
                     ),
                     pending,
@@ -194,8 +194,8 @@ class ClaimedEvidenceTest(unittest.TestCase, support.VerificationEvidenceCase):
         claimed = self.claimed(_returned(_reused(self.handed.revision)))
 
         self.assertEqual(claimed, _claims.ClaimedEvidence(
-            _verdicts.EvidenceClaim(
-                _verdicts.EvidenceUse.REUSED, current.receipt, current.revision,
+            _verdict_records.EvidenceClaim(
+                _verdict_records.EvidenceUse.REUSED, current.receipt, current.revision,
                 current.content_revision, passed=True, covers=True,
             ),
         ))

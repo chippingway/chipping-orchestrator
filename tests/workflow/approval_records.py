@@ -14,10 +14,10 @@ approval past the squash needs the evidence its claim names as well, which
 from __future__ import annotations
 
 from orchestrator.github.pull_request_reports import ReportLocation
-from orchestrator.workflow.engine import content_hash as _content_hash, review_subjects as _review_subjects
-from orchestrator.workflow.stages.validating import (
-    approved_evidence as _approved_evidence,
-    review_verdicts as _verdicts,
+from orchestrator.workflow.engine import (
+    content_hash as _content_hash,
+    review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
 )
 from tests.support.fakes import DEFAULT_PR_HEAD_SHA
 from tests.workflow.repo_values import DIGEST_LENGTH
@@ -29,8 +29,8 @@ STALE_REQUIREMENTS = "5" * DIGEST_LENGTH
 # The claim an approval records on the evidence it was proved over, read
 # whole: a receipt spelled as the first revision's, its nonce half a whole
 # digest's hex digits, and a passing run that covers the configuration.
-_CLAIM = _verdicts.EvidenceClaim(
-    use=_verdicts.EvidenceUse.PUBLISHED,
+_CLAIM = _verdict_records.EvidenceClaim(
+    use=_verdict_records.EvidenceUse.PUBLISHED,
     receipt="issue-1-verification-1-{nonce}".format(nonce="0" * (DIGEST_LENGTH // 2)),
     revision=1,
     digest=STALE_REQUIREMENTS,
@@ -55,7 +55,7 @@ def approved(pr_number: int, *, head: str = DEFAULT_PR_HEAD_SHA, requirements: s
     )
     return {
         _review_subjects.APPROVED_SUBJECT: subject.recorded(),
-        _approved_evidence.APPROVED_EVIDENCE: _CLAIM.recorded(),
+        _verdict_records.APPROVED_EVIDENCE: _CLAIM.recorded(),
     }
 
 

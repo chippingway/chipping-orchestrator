@@ -27,6 +27,7 @@ from orchestrator.workflow.engine import (
     messages as _messages,
     prompts as _prompts,
     report_records as _records,
+    review_verdict_records as _verdict_records,
     usage as _usage,
 )
 from orchestrator.workflow.stages.implementing import (
@@ -131,7 +132,7 @@ def _park_reviewer_no_verdict(
 
 
 def _post_reviewer_feedback(
-    context: _models._RequestedChanges, held: _verdicts.ReturnedVerdict, *, finds: bool = False,
+    context: _models._RequestedChanges, held: _verdict_records.ReturnedVerdict, *, finds: bool = False,
 ) -> int | None:
     """Post the reviewer's feedback on the PR for the persisted request `held`; the id it landed as, or None.
 
@@ -206,7 +207,7 @@ def _run_requested_fix(
 def _finish_requested_fix(
     context: _models._RequestedChanges,
     attempt: _models._AwaitingDevAttempt,
-    handed: _verdicts.ReturnedVerdict,
+    handed: _verdict_records.ReturnedVerdict,
 ) -> None:
     """Read what the fix round left, and hand the pull request back with it, the request `handed` retired.
 
@@ -259,7 +260,7 @@ def _finish_requested_fix(
         )
 
 
-def _answers(context: _models._RequestedChanges, handed: _verdicts.ReturnedVerdict) -> bool:
+def _answers(context: _models._RequestedChanges, handed: _verdict_records.ReturnedVerdict) -> bool:
     """Land what the round left with the request `handed` retired, in one guarded commit; whether that was confirmed.
 
     A state withheld behind an earlier write -- the report's own record,

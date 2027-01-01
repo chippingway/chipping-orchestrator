@@ -28,6 +28,7 @@ from orchestrator.git import branch_transport as _branch_transport, ref_transpor
 from orchestrator.workflow.engine import (
     report_settlement_state as _report_settlement,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     verification_records as _verification_records,
 )
 from orchestrator.workflow.late_split import collapses as _collapses
@@ -37,7 +38,6 @@ from orchestrator.workflow.stages.implementing import (
     late_publication_state as _late_publication_state,
     late_squash_proof as _late_squash_proof,
 )
-from orchestrator.workflow.stages.validating import approved_evidence as _approved_evidence
 from tests.support.git import run_git
 from tests.workflow.stages.validating.squash_recovery_git_support import HalfMadeCollapseWorld
 from tests.workflow.stages.validating.squash_tick_git_support import ISSUE_NUMBER, PR_NUMBER
@@ -135,7 +135,7 @@ class RecoveredSquashApprovalTest(_UnpushedSquashWorld, unittest.TestCase):
 
     def test_no_approval_record_publishes_nothing(self) -> None:
         self._edits(_review_subjects.APPROVED_SUBJECT, _dropped)
-        self._edits(_approved_evidence.APPROVED_EVIDENCE, _dropped)
+        self._edits(_verdict_records.APPROVED_EVIDENCE, _dropped)
 
         self._refuses_the_push()
 
@@ -188,7 +188,7 @@ class DispatchedSquashDebtTest(_UnpushedSquashWorld, unittest.TestCase):
             with self.subTest(name):
                 self.setUp()
                 self._edits(_review_subjects.APPROVED_SUBJECT, _dropped)
-                self._edits(_approved_evidence.APPROVED_EVIDENCE, _dropped)
+                self._edits(_verdict_records.APPROVED_EVIDENCE, _dropped)
                 beside(self)
 
                 pushed = self._pushed(self._dispatches())
@@ -272,7 +272,7 @@ class LandedSquashRecoveryTest(_UnpushedSquashWorld, unittest.TestCase):
         for name, unproves in _UNPROVED_LANDINGS:
             with self.subTest(name):
                 self.setUp()
-                self._edits(_approved_evidence.APPROVED_EVIDENCE, _dropped)
+                self._edits(_verdict_records.APPROVED_EVIDENCE, _dropped)
                 unproves(self)
 
                 ran = (self._pushed(self._dispatches()), self.repo.head())
@@ -287,7 +287,7 @@ class LandedSquashRecoveryTest(_UnpushedSquashWorld, unittest.TestCase):
         # that commit would land under the head the collapse replaced. The
         # recovery is bound to the commit the receipt proved: it refuses the
         # moved checkout, and nothing is pushed.
-        self._edits(_approved_evidence.APPROVED_EVIDENCE, _dropped)
+        self._edits(_verdict_records.APPROVED_EVIDENCE, _dropped)
         self.github.get_pr(PR_NUMBER).head.sha = self.repo.accepted
         self._remote_on(self.repo.accepted)
         self._proves = _late_squash_proof._receipted_landing
@@ -342,7 +342,7 @@ def _reads_as_landed(case) -> None:
 
 # What leaves a receipted landing with no approval standing behind it.
 _UNBACKED_LANDINGS = (
-    ("a missing evidence claim", lambda case: case._edits(_approved_evidence.APPROVED_EVIDENCE, _dropped)),
+    ("a missing evidence claim", lambda case: case._edits(_verdict_records.APPROVED_EVIDENCE, _dropped)),
     (
         "a moved verification configuration",
         lambda case: case.enterContext(patch.object(config, "VERIFY_COMMANDS", ("printf changed-verification",))),

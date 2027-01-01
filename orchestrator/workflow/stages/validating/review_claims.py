@@ -31,8 +31,9 @@ from orchestrator.workflow.engine import (
     verification_settlement_state as _settlement,
     verification_world as _world,
 )
+from orchestrator.workflow.engine.review_verdict_records import EvidenceClaim, EvidenceUse
 from orchestrator.workflow.engine.verification_records import EvidenceBinding, EvidenceTarget, PendingEvidence
-from orchestrator.workflow.stages.validating import models as _models, review_verdicts as _verdicts
+from orchestrator.workflow.stages.validating import models as _models
 
 _Refusal = _verification_models._VerificationRefusal
 
@@ -77,7 +78,7 @@ class ClaimedEvidence:
     recorded; None for a reuse and for a refusal.
     """
 
-    claim: _verdicts.EvidenceClaim | None = None
+    claim: EvidenceClaim | None = None
     pending: PendingEvidence | None = None
     refusal: str = ""
 
@@ -100,8 +101,8 @@ class ClaimedEvidence:
         except (_evidence.ArtifactRefusedError, UnicodeEncodeError):
             return cls(refusal=_UNPUBLISHABLE)
         return cls(
-            _verdicts.EvidenceClaim(
-                use=_verdicts.EvidenceUse.PUBLISHED,
+            EvidenceClaim(
+                use=EvidenceUse.PUBLISHED,
                 receipt=pending.receipt,
                 revision=pending.revision,
                 digest=pending.content_revision,
@@ -127,8 +128,8 @@ def claimed_evidence(
     handed = reviewer_run.evidence
     if isinstance(outcome, _verification_models._ReusedVerification) and handed is not None:
         current = handed.current
-        return ClaimedEvidence(_verdicts.EvidenceClaim(
-            use=_verdicts.EvidenceUse.REUSED,
+        return ClaimedEvidence(EvidenceClaim(
+            use=EvidenceUse.REUSED,
             receipt=current.receipt,
             revision=current.revision,
             digest=current.content_revision,
@@ -183,7 +184,7 @@ class ClaimStanding(StrEnum):
     LOST = "lost"
 
 
-def claim_standing(state: PinnedState, claim: _verdicts.EvidenceClaim) -> ClaimStanding:
+def claim_standing(state: PinnedState, claim: EvidenceClaim) -> ClaimStanding:
     """Whether `claim`'s evidence is the settled current evidence, still owed, or lost.
 
     Either record has to name the claim whole -- receipt, revision, and digest

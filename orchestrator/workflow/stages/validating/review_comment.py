@@ -34,11 +34,11 @@ from orchestrator.workflow.engine import (
     report_records as _records,
     review_evidence_prompts as _evidence_prompts,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     usage_checkpoint as _usage_checkpoint,
     verification_records as _evidence_records,
 )
 from orchestrator.workflow.stages.validating import (
-    approved_evidence as _approved_evidence,
     state as _state,
 )
 
@@ -66,7 +66,7 @@ _APPROVAL_RECORDS = (
     _review_subjects.REVIEW_SUBJECT,
     _review_subjects.RETURNED_SUBJECT,
     _review_subjects.APPROVED_SUBJECT,
-    _approved_evidence.APPROVED_EVIDENCE,
+    _verdict_records.APPROVED_EVIDENCE,
 )
 
 # What `_records_in_hand` holds a road acting on an approval to.

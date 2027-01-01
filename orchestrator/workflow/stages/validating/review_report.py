@@ -23,12 +23,12 @@ from github.Issue import Issue
 from orchestrator.github import pull_request_reports as _pr_reports
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.typed_values import pinned_values as _pinned_values
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
-    report_records as _records,
     report_settled_reading as _settled_reading,
     report_settlement_state as _settlement,
+    review_report_refusals as _refusals,
     review_subjects as _review_subjects,
 )
 from orchestrator.workflow.stages.validating import (
@@ -44,21 +44,6 @@ _UNREPORTED = (
     "work nobody has described"
 )
 
-_UNREADABLE = (
-    "the report this pull request is recorded as carrying is written on the "
-    "pinned comment in a shape this orchestrator cannot read"
-)
-
-_MOVED = (
-    "the report this issue last settled is about PR #{settled}, not the pull "
-    "request under review"
-)
-
-_STALE = (
-    "the report this issue records as current disagrees with the handoff that "
-    "settled it, so neither says which revision is the latest"
-)
-
 _MISSING = (
     "the report this issue last settled is no longer at the location it was "
     "recorded at"
@@ -68,16 +53,6 @@ _EDITED = (
     "the report this issue last settled was edited, cut short, or rewritten "
     "under an author this deployment does not trust since it was recorded, so "
     "it is no longer the revision a reviewer may be handed"
-)
-
-_MOVED_COMMIT = (
-    "the report this issue last settled is about commit `{reported}`, and the "
-    "pull request now stands on `{head}`"
-)
-
-_MOVED_REQUIREMENTS = (
-    "the report this issue last settled was written against requirements the "
-    "issue has since moved past"
 )
 
 # What each reading short of PRESENT refuses the review for. UNCONFIRMED is
@@ -114,7 +89,7 @@ def _resolves_the_subject(
     resolved_over = _review_comment._resolved_over(gh, issue, state)
     if resolved_over is None:
         return None
-    if subject is not None and _outran_the_drift_check(state, subject):
+    if subject is not None and _refusals.outran_the_drift_check(state, subject):
         log.info(
             "issue=#%d thread moved past what its reviewer was due to be "
             "handed; holding for the drift road", issue.number,
@@ -122,7 +97,7 @@ def _resolves_the_subject(
         _validating_state._discharges_the_owed_round(state)
         subject = None
     elif subject is not None:
-        refusal = _stale_refusal(state, subject)
+        refusal = _refusals.stale_refusal(state, subject)
     if refusal:
         _report_settlement._parks(gh, issue, state, refusal)
         return None
@@ -197,7 +172,7 @@ def _settled_report(
     `(None, "")`.
     """
     current = _settlement.read_current_report(state)
-    refusal = _settled_refusal(state, current, number)
+    refusal = _refusals.settled_refusal(state, current, number)
     if refusal:
         return None, refusal
     presence, text = _settled_reading.carried_text(gh, state, current)
@@ -211,66 +186,3 @@ def _settled_report(
         requirements_revision=current.subject.requirements_revision,
         location=current.location,
     ), ""
-
-
-def _outran_the_drift_check(
-    state: PinnedState, subject: _review_subjects.ReviewSubject,
-) -> bool:
-    """Whether a reviewer would be handed requirements newer than it was due.
-
-    Due the drift baseline, or the thread through the reply that bought the
-    round where one did and said how far it reached. Only where there is a
-    report the newer words could be missing from.
-    """
-    if subject.report is None:
-        return False
-    due = state.get(_pinned_keys.USER_CONTENT_HASH)
-    through = state.get(_validating_state._ROUND_BOUGHT_THROUGH)
-    owed = state.get(_pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND)
-    if owed == _validating_state._ROUND_BOUGHT_BY_A_REPLY and through:
-        due = through
-    return subject.requirements_revision != due
-
-
-def _stale_refusal(
-    state: PinnedState, subject: _review_subjects.ReviewSubject,
-) -> str:
-    """Why a report read intact is too old to hand this reviewer, or "".
-
-    Against the head the pull request stands on, and against the requirements
-    baseline the drift check holds the issue to.
-    """
-    report = subject.report
-    if report is None:
-        return ""
-    if report.source_sha != subject.commit:
-        return _MOVED_COMMIT.format(reported=report.source_sha, head=subject.commit)
-    if report.requirements_revision != state.get(_pinned_keys.USER_CONTENT_HASH):
-        return _MOVED_REQUIREMENTS
-    return ""
-
-
-def _settled_refusal(
-    state: PinnedState,
-    current: _records.CurrentReport | None,
-    number: int | None,
-) -> str:
-    """Why the settled pair can hand no reviewer a report, or "".
-
-    The pair is written in one write, so a current report its handoff does not
-    describe -- another revision, another pull request, another commit -- is
-    one of them replaced by something other than a settlement.
-    """
-    if current is None:
-        return _UNREADABLE
-    if current.subject.pr_number != number:
-        return _MOVED.format(settled=current.subject.pr_number)
-    handoff = _settlement.read_handoff(state)
-    if handoff is None or (
-        handoff.pr_number, handoff.report_revision, handoff.source_sha,
-    ) != (
-        current.subject.pr_number, current.report_revision,
-        current.subject.source_sha,
-    ):
-        return _STALE
-    return ""
