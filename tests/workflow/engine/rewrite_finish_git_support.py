@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """A pull request in review over a real checkout and bare remote, its evidence settled, and the base about to move.
 
-The base-sync real-git fixture (`tests/git/base_sync/real_git_test_support.py`)
+The base-sync real-git fixture (`tests/workflow/auto_rebase/real_git_test_support.py`)
 -- a bare remote, a clone, and the issue's worktree one feature commit past the
 base, at its layout path and on its current-layout branch -- with that branch
 pushed and the pull request standing on it, so the refresh proves the checkout
@@ -36,9 +36,9 @@ from orchestrator.workflow.engine import (
     verification_transaction as _transaction,
 )
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome, FinishRoad, LandedFinish
-from tests.git.base_sync.real_git_test_support import PR_BRANCH, _RefreshBaseRealGitFixture
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
 from tests.support.git import run_git
+from tests.workflow.auto_rebase.real_git_test_support import PR_BRANCH, _RefreshBaseRealGitFixture
 from tests.workflow.engine import (
     rewrite_finish_evidence_test_support as finish_support,
     rewrite_finish_readings as _readings,

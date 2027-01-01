@@ -14,11 +14,11 @@ from tests.git.base_sync.park_assertions import (
     _assert_retry_success,
     _assert_scenario_idle,
 )
-from tests.git.base_sync.refresh_scenarios import (
+from tests.workflow.auto_rebase.refresh_scenarios import (
     _clean_rebase_scenario,
     _scenario,
 )
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     _git_result,
     _patch_base_sync,
     _SyncWorktreeWithBaseFixture,

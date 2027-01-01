@@ -13,10 +13,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from orchestrator.git.base_sync import handed_claim as _handed_claim
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.worktrees import creation as _worktree_creation, paths as _worktree_paths
 from orchestrator.typed_values import pinned_formats as _formats
+from orchestrator.workflow.auto_rebase import handed_claim as _handed_claim
 from orchestrator.workflow.stages.conflicts import models as _models
 from orchestrator.workflow.state import WorkflowLabel
 

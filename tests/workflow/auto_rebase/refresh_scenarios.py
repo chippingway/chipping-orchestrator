@@ -9,8 +9,9 @@ from unittest.mock import MagicMock
 
 from orchestrator.git.measurement.models import FrozenCommit
 from orchestrator.workflow.engine import base_refresh as _base_refresh
-from tests.git.base_sync.candidate_reads_support import _BehindTheBase
-from tests.git.base_sync.refresh_test_support import (
+from tests.git.base_sync.sync_test_support import _diverged, _git_result, _patch_base_sync
+from tests.workflow.auto_rebase.candidate_reads_support import _BehindTheBase
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     BEFORE_SHA,
     ISSUE,
@@ -19,7 +20,6 @@ from tests.git.base_sync.refresh_test_support import (
     UP_TO_DATE_STDOUT,
     _RemoteHeadGit,
 )
-from tests.git.base_sync.sync_test_support import _diverged, _git_result, _patch_base_sync
 
 REBASE_PATCH = "rebase"
 PUSH_PATCH = "push"

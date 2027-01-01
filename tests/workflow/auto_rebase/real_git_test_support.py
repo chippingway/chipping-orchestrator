@@ -10,19 +10,19 @@ from unittest.mock import patch
 from orchestrator import config
 from orchestrator.git import branch_transport
 from orchestrator.workflow.engine import base_refresh
-from tests.git.base_sync.gate_reads_support import _gate_base_reads, _remote_on_disk
+from tests.support.git import run_git
+from tests.support.git_sandbox import LocalTransport, seeded_remote
+from tests.workflow.auto_rebase.gate_reads_support import _gate_base_reads, _remote_on_disk
 
 # The label and pull-request state this tree spells for itself, beside
 # the fixture literals every other base-sync case reads them from.
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     LABEL_IMPLEMENTING,
     STATE_OPEN,
     FakeGitHubClient,
     FakePR,
     make_issue,
 )
-from tests.support.git import run_git
-from tests.support.git_sandbox import LocalTransport, seeded_remote
 
 REPO_SLUG = "acme/widget"
 BASE_BRANCH = "main"

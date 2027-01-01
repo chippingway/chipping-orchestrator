@@ -8,18 +8,14 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import attempt_records as _attempt_records, attempts, startup
+from orchestrator.git.base_sync import attempt_records as _attempt_records, attempts
 from orchestrator.git.measurement import additions as _measurement
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import startup
 from orchestrator.workflow.state import WorkflowLabel
 from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.git.base_sync.candidate_reads_support import _repoints_the_base
-from tests.git.base_sync.refresh_scenarios import (
-    PUSH_PATCH,
-    REBASE_PATCH,
-    _scenario,
-)
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase import candidate_reads_support as _candidate_reads, refresh_scenarios as _scenarios
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     BEFORE_SHA,
     ISSUE,
@@ -88,7 +84,7 @@ RELABEL_SEAM = "relabel"
 # that left no conflicts. The count and the relabel are not here -- they are
 # read through rather than replaced, so the measurement the gate takes, the
 # route it allows, and the event it files stay part of the flow under test.
-_SEAM_ANSWERS = MappingProxyType({REBASE_PATCH: (True, [])})
+_SEAM_ANSWERS = MappingProxyType({_scenarios.REBASE_PATCH: (True, [])})
 
 
 # The whole record after each of the three writes that make it, spelled at
@@ -374,7 +370,7 @@ class AttemptWriteOrderTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
 
     def test_the_terms_are_durable_before_git_runs(self) -> None:
         # Beside them, the base tip the rebase is about to replay onto.
-        at_the_rebase = self._run_rebase()[REBASE_PATCH]
+        at_the_rebase = self._run_rebase()[_scenarios.REBASE_PATCH]
 
         self.assertEqual(at_the_rebase.get(KEY_ANCHOR), BEFORE_SHA)
         self.assertEqual(at_the_rebase.get(KEY_REWRITE_PR), PR_NUMBER)
@@ -444,7 +440,7 @@ class AttemptWriteOrderTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
         self._add_pr()
         observed: dict = {}
         if base_moves:
-            _repoints_the_base(self, MOVED_BASE_SHA, lambda: REBASE_PATCH in observed)
+            _candidate_reads._repoints_the_base(self, MOVED_BASE_SHA, lambda: _scenarios.REBASE_PATCH in observed)
         self.enterContext(patch.object(
             self.gh,
             SET_LABEL,
@@ -461,13 +457,13 @@ class AttemptWriteOrderTest(_SyncWorktreeWithBaseFixture, unittest.TestCase):
                 original=getattr(_measurement, COUNT_SEAM_NAME),
             ),
         ))
-        _scenario(
+        _scenarios._scenario(
             dirty=MagicMock(return_value=[]),
             **{
-                REBASE_PATCH: MagicMock(
-                    side_effect=self._observes(observed, REBASE_PATCH),
+                _scenarios.REBASE_PATCH: MagicMock(
+                    side_effect=self._observes(observed, _scenarios.REBASE_PATCH),
                 ),
-                PUSH_PATCH: MagicMock(return_value=True),
+                _scenarios.PUSH_PATCH: MagicMock(return_value=True),
             },
             head_sha=MagicMock(side_effect=[BEFORE_SHA, AFTER_SHA]),
             lag=MagicMock(return_value=_git_result(stdout=THREE_BEHIND_STDOUT)),

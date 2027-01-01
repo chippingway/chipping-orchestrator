@@ -29,11 +29,11 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
     usage as _usage,
 )
-from tests.git.base_sync.gate_reads_support import _gate_base_reads, _remote_on_disk
 from tests.git.worktrees import real_git_test_support as _real_git
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
 from tests.support.git import run_git
 from tests.support.git_sandbox import LocalTransport
+from tests.workflow.auto_rebase.gate_reads_support import _gate_base_reads, _remote_on_disk
 from tests.workflow.fixtures import LABEL_VALIDATING, publishes_the_report
 
 ISSUE = 7

@@ -711,7 +711,8 @@ Two paths depending on whether the issue records a PR (`pr_number`), not on whet
   local branch stays linear without publishing a rewrite, and a conflict is left unresolved, with no relabel.
 - **PR-having worktrees** in `workflow:validating` / `workflow:documenting` / `in_review` / `workflow:fixing` go
   through `_sync_pr_worktree_to_base`, the workflow's base-rewrite coordinator (`workflow/engine/base_rewrite.py`),
-  which orders the git `base_sync` gates and rebase and hands a pinned anchor to the workflow's recovery coordinator
+  which orders the git `base_sync` gates and the anchored rebase (`workflow/auto_rebase/startup.py`) and hands a pinned
+  anchor to the workflow's recovery coordinator
   (`workflow/engine/rewrite_recovery.py`) — reached even when the checkout is no longer behind base, so a pinned
   anchor's recovery is still answered. The recovery asks its readings, refusals, and parks of the git owners in the
   order they have always been asked; a replay its crash kept off the pull request is retried by the workflow
@@ -730,7 +731,8 @@ Two paths depending on whether the issue records a PR (`pr_number`), not on whet
   re-runs against the rewritten head. A finish can also stop before any of those steps, as at a debt the comment has no
   room for, or leave the head to another rebase; each outcome is in [the finalization
   contract](delivery-stages.md#the-base-rewrite-finalization-contract). Only when the
-  rebase actually leaves conflicted files does the helper relabel to `workflow:resolving_conflict`.
+  rebase actually leaves conflicted files does `workflow/auto_rebase/conflicts.py` relabel to
+  `workflow:resolving_conflict`.
 
 The `question` and `discussion` labels skip both paths unconditionally (`_issue_skips_base_sync`) — the question
 handler tears down its own worktree, the discussion stage keeps its checkout across every round exit, and merging

@@ -2393,8 +2393,8 @@ key that globs fails there.
 and it is in the default set beside `PLC0414`, so those answers are what `ruff check orchestrator tests` reads and a
 handler missing one fails CI. No per-file entry would fit: what earns a waiver is one handler rather than the file
 around it, so each carries an inline `# noqa: BLE001 - <reason>` naming what its blanket catch protects, and every
-other handler beside it stays held to the rule. Three families earn one. The GitHub-API calls — the best-effort PR
-notices, the issue and pull-request reads, and the child-issue create under `orchestrator/git/base_sync/` and
+other handler beside it stays held to the rule. Three families earn one. The GitHub-API calls — the issue and
+pull-request reads, and the child-issue create under `orchestrator/git/base_sync/` and
 `orchestrator/workflow/` — catch blind because PyGithub raises its own `GithubException` and the transport errors
 underneath it alike, and a narrower handler would turn a connection reset into a stranded run. The fail-open guards
 under `orchestrator/observability/analytics/` and in `orchestrator/workflow/late_split/telemetry.py` catch blind so a

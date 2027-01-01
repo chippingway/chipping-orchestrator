@@ -172,8 +172,8 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
 - Stage-private helpers stay in the stage package that owns them. Shared helpers are read from their defining
   owner; copying or re-exporting one creates a second patch target that can drift from the running call.
 - Workflow owners declare `log = logging.getLogger("orchestrator.workflow")` with the channel spelled literally;
-  `workflow/transition_guard.py` owns `orchestrator.state_machine`. Operator filters select on those names,
-  and `tests/workflow/test_imports.py` checks them.
+  `workflow/transition_guard.py` owns `orchestrator.state_machine`, and the `workflow/auto_rebase/` owners report on
+  `orchestrator.base_sync`. Operator filters select on those names, and `tests/workflow/test_imports.py` checks them.
 
 ## Test economy and assertion quality
 

@@ -12,7 +12,7 @@ what the next tick does.
 """
 from __future__ import annotations
 
-from tests.git.base_sync.candidate_reads_support import _checkout_carries
+from tests.workflow.auto_rebase.candidate_reads_support import _checkout_carries
 from tests.workflow.engine import (
     rewrite_gate_holds_support as holds,
     rewrite_publication_moves as moves,

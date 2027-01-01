@@ -201,7 +201,7 @@ class _SyncWorktreeWithBaseFixture:
         self.wt = Path("/tmp/refresh-wt")
         self.gh = FakeGitHubClient()
         self.gh.add_issue(make_issue(ISSUE, label=LABEL_IMPLEMENTING))
-        from tests.git.base_sync.gate_reads_support import _gate_reads
+        from tests.workflow.auto_rebase.gate_reads_support import _gate_reads
 
         _gate_reads(self)
 

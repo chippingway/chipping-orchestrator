@@ -9,9 +9,11 @@ from unittest.mock import MagicMock
 
 from orchestrator.git.measurement import commits as _measurement_commits
 from orchestrator.git.measurement.models import FrozenCommit
-from tests.git.base_sync.candidate_reads_support import _BehindTheBase
-from tests.git.base_sync.refresh_scenarios import PUSH_PATCH, REBASE_PATCH, _scenario
-from tests.git.base_sync.refresh_test_support import (
+from tests.support.fakes import FakePRRef
+from tests.support.publication import LandingPush
+from tests.workflow.auto_rebase.candidate_reads_support import _BehindTheBase
+from tests.workflow.auto_rebase.refresh_scenarios import PUSH_PATCH, REBASE_PATCH, _scenario
+from tests.workflow.auto_rebase.refresh_test_support import (
     PR_NUMBER,
     _CrashRecoveryVerificationFixture,
     _diverged,
@@ -21,8 +23,6 @@ from tests.git.base_sync.refresh_test_support import (
     _RemoteHeadGit,
     _SyncWorktreeWithBaseFixture,
 )
-from tests.support.fakes import FakePRRef
-from tests.support.publication import LandingPush
 
 ISSUE = 7
 

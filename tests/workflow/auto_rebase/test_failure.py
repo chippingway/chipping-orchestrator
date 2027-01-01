@@ -7,9 +7,9 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock
 
-from tests.git.base_sync.candidate_reads_support import _checkout_carries
-from tests.git.base_sync.refresh_scenarios import PUSH_PATCH, _scenario
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.candidate_reads_support import _checkout_carries
+from tests.workflow.auto_rebase.refresh_scenarios import PUSH_PATCH, _scenario
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     _git_result,
     _SyncWorktreeWithBaseFixture,

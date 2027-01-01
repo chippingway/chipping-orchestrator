@@ -3,16 +3,18 @@
 """The refusals that stand between a finished rebase and its force-push.
 
 Three of them ask for the guarded rollback to the head the push is leased
-against, and `persistence._reset_clear_and_park` says when it resets and parks.
-Going on past any of them would leave the reviewer voting on a tree the PR does
-not have, and a park is what stops the same tick's stage handlers from reading
-the rewritten HEAD. The no-op exit is the one that is not a failure: nothing
-moved, so only the attempt's own record has to be dropped.
+against, and `git/base_sync/persistence._reset_clear_and_park` says when it
+resets and parks. Going on past any of them would leave the reviewer voting on
+a tree the PR does not have, and a park is what stops the same tick's stage
+handlers from reading the rewritten HEAD. The no-op exit is the one that is not
+a failure: nothing moved, so only the attempt's own record has to be dropped.
 
 The failure modes, and the reasons they park under, are in
 `docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
+
+import logging
 
 from orchestrator import config
 from orchestrator.git.base_sync import attempts, persistence
@@ -20,8 +22,9 @@ from orchestrator.git.base_sync.models import _AutoRebaseContext
 from orchestrator.git.base_sync.state import (
     _REASON_AUTO_BASE_REBASE_FAILED,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
-    log,
 )
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_unreadable_post_rebase_head(

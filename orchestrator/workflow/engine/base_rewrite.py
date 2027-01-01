@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The refresh-time route a PR-having worktree takes back to merge-ready.
 
-This is the workflow's base-rewrite coordinator. It holds
-no git and no GitHub write of its own; what it owns is the order the git
-`base_sync` owners below it and the publication beside it are called in, and
+This is the workflow's base-rewrite coordinator. It holds no git and no GitHub
+write of its own; what it owns is the order the git `base_sync` gates, the
+`auto_rebase` startup, and the publication beside it are called in, and
 that order is the contract. Every gate in ``eligibility`` is asked before
 ``startup`` is allowed to move HEAD, because each of them is a reason to leave
 the worktree as it stands. Crash recovery is settled before a new rebase is
@@ -20,16 +20,13 @@ from __future__ import annotations
 
 from github.PullRequest import PullRequest
 
-from orchestrator.git.base_sync import (
-    eligibility,
-    refresh_selection,
-    startup,
-)
+from orchestrator.git.base_sync import eligibility, refresh_selection
 from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseRequest,
 )
 from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
+from orchestrator.workflow.auto_rebase import startup
 from orchestrator.workflow.engine import (
     rewrite_landing_moved as _landing_moved,
     rewrite_publication as _rewrite_publication,

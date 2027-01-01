@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import MagicMock
 
 from orchestrator.workflow.engine import base_refresh as _base_refresh
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     _git_result,
     _patch_base_sync,

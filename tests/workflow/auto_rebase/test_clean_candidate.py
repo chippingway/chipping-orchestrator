@@ -14,12 +14,12 @@ from __future__ import annotations
 
 import unittest
 
-from tests.git.base_sync.gate_reads_support import _gate_candidates
-from tests.git.base_sync.refresh_scenarios import (
+from tests.workflow.auto_rebase.gate_reads_support import _gate_candidates
+from tests.workflow.auto_rebase.refresh_scenarios import (
     PUSH_PATCH,
     _clean_rebase_scenario,
 )
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     EVENT_BASE_REBASED,
     EVENT_FIELD,

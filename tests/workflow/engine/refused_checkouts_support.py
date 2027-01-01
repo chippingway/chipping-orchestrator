@@ -33,10 +33,10 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
     pinned_wire_format as _pinned_wire_format,
 )
-from tests.git.base_sync.gate_reads_support import _gate_base_reads, _remote_on_disk
 from tests.git.worktrees import real_git_test_support as _real_git
 from tests.support.fakes import FakeGitHubClient, FakePR, FakePRRef, make_issue
 from tests.support.git import run_git
+from tests.workflow.auto_rebase.gate_reads_support import _gate_base_reads, _remote_on_disk
 from tests.workflow.observation_support import left_on_github
 
 # The pull request, the pre-PR branch, and the interrupted rebase.

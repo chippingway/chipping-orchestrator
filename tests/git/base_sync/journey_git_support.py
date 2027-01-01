@@ -22,15 +22,15 @@ from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.measurement import additions as _additions
 from tests.git.base_sync.exemption_git_support import ISSUE, AdjudicatedRebaseRealGitFixture
 from tests.git.base_sync.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest, crash_at
-from tests.git.base_sync.real_git_test_support import (
+from tests.support.git import run_git
+from tests.workflow.approved_squash import dispatcher_tick
+from tests.workflow.auto_rebase.real_git_test_support import (
     ADD_COMMAND,
     ORIGIN_REMOTE,
     PR_BRANCH,
     PUSH_COMMAND,
     WORKTREES_DIR_NAME,
 )
-from tests.support.git import run_git
-from tests.workflow.approved_squash import dispatcher_tick
 from tests.workflow.fixtures import LABEL_VALIDATING, _agent, approved_on, publishes_the_report
 
 # The ceiling the candidate is oversized against and the file that puts it

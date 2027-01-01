@@ -9,19 +9,20 @@ staged land together or not at all. When a rebase takes this route is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync.handed_claim import _CONFLICT_HANDED_SHA
+import logging
+
 from orchestrator.git.base_sync.models import _ConflictRouteContext
-from orchestrator.git.base_sync.state import (
-    _CONFLICT_RESUME_KEYS,
-    log,
-)
+from orchestrator.git.base_sync.state import _CONFLICT_RESUME_KEYS
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase.handed_claim import _CONFLICT_HANDED_SHA
+from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.state import WorkflowLabel, stage_name
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _post_conflict_route_notice(context: _ConflictRouteContext) -> None:
     """Announce the conflicted rebase on the PR, best effort."""
-    from orchestrator.workflow.engine import comments as _comments
     spec = context.spec
     base_ref = f"{spec.remote_name}/{spec.base_branch}"
     try:
@@ -33,7 +34,7 @@ def _post_conflict_route_notice(context: _ConflictRouteContext) -> None:
             "orchestrator is attempting auto-resolution via the dev "
             f"agent (label: `{WorkflowLabel.RESOLVING_CONFLICT}`).",
         )
-    except Exception:  # noqa: BLE001 - the PR notice is best effort at the GitHub boundary
+    except Exception:
         log.exception(
             "issue=#%s could not post auto-rebase notice to PR #%s",
             context.issue.number, context.pr_number,

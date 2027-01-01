@@ -33,10 +33,10 @@ lands but not whether it should be there. At module scope -- a class body
 included, since that runs on the import too -- nothing may point up at all:
 that is what decides whether a package can be loaded and what it costs. Over
 every scope, the reaches that remain are the ones declared below, each a git
-owner reporting to the issue it runs for through the workflow's comment and
-guard owners, or reading a record the workflow defines, for a responsibility
-this layer still holds. A hop absent from that list fails wherever it is
-written, and a hop on it fails if it is bound at module scope after all.
+owner parking the issue it runs for through the workflow's guard owner, or
+reading a record the workflow defines, for a responsibility this layer still
+holds. A hop absent from that list fails wherever it is written, and a hop on
+it fails if it is bound at module scope after all.
 
 One edge inside a layer is read the same way: the analytics read side is named
 only by itself and the dashboard that draws it, at any scope, so no workflow
@@ -114,8 +114,6 @@ _INSTALL_FACT_READER = f"{PACKAGE}.config"
 
 _BASE_SYNC = f"{PACKAGE}.git.base_sync"
 
-_COMMENTS = f"{PACKAGE}.workflow.engine.comments"
-
 _LATE_OVERFLOW = f"{PACKAGE}.workflow.stages.implementing.late_overflow"
 
 _LATE_RECORDS = f"{PACKAGE}.workflow.stages.implementing.late_records"
@@ -137,16 +135,16 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 
 # Every upward reach made inside a call, declared per module, and each one a
 # responsibility the workflow has not taken over. A base sync runs under a
-# git-layer owner but reports to the issue it was started for: a rebase that
-# really conflicted is handed to its stage with a notice through the
-# workflow's comment owner, and a failed auto-rebase parks through its guard
-# owner. All of them sit above this layer, so the import waits for the call
-# that needs it -- at module scope it would be a cycle, since the workflow
-# imports base sync back. The publication of a rebase and every finish of what
-# landed -- the ordinary one, the recovery's retry, and a push the recovery
-# found already landed -- are the workflow's own, so nothing here enters the
-# size gate or the finish from below: the debt a landing leaves, its notice,
-# its event, and its route are reached from nowhere in this layer.
+# git-layer owner but reports to the issue it was started for: a failed
+# auto-rebase parks through the workflow's guard owner. All of them sit above
+# this layer, so the import waits for the call that needs it -- at module
+# scope it would be a cycle, since the workflow imports base sync back. The
+# start of a rebase, the handoff of a conflicted one, the publication, and
+# every finish of what landed -- the ordinary one, the recovery's retry, and a
+# push the recovery found already landed -- are the workflow's own, so nothing
+# here enters the size gate or the finish from below: the debt a landing
+# leaves, its notice, its event, and its route are reached from nowhere in
+# this layer.
 #
 # The rebase is also a rewrite of whatever the branch stood on, so the transfer
 # seam is reached from two places: the owners that assemble the evidence a
@@ -191,7 +189,6 @@ _CALL_TIME_HOPS = MappingProxyType({
         f"{PACKAGE}.workflow.engine.report_commits",
         f"{PACKAGE}.workflow.engine.verification_records",
     ),
-    f"{_BASE_SYNC}.conflicts": (_COMMENTS,),
     f"{_BASE_SYNC}.frozen": (
         f"{PACKAGE}.workflow.engine.completion_state",
         f"{PACKAGE}.workflow.engine.final_docs_keys",

@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Pinned-state keys, park reasons, detour labels, and the base-sync logger."""
+"""Pinned-state keys, park reasons, and detour labels."""
 
 from __future__ import annotations
 
@@ -85,10 +85,3 @@ class DetourLabelTest(unittest.TestCase):
         self.assertTrue(
             state._PR_REFRESH_DETOUR_LABELS <= _transitions._DETOUR_TO_RESOLVING,
         )
-
-
-class LoggerTest(unittest.TestCase):
-    """The shared logger keeps the name operator filters select on."""
-
-    def test_logger_name(self) -> None:
-        self.assertEqual(state.log.name, "orchestrator.base_sync")

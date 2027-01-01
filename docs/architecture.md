@@ -115,8 +115,9 @@ The map is split by area, and each page below is where the owners of the package
   `runtime/`, `service/`, `config/`, `settings/`, `typed_values/`, `github/`, `agents/`, `scheduler/`, `git/`, and
   `skills/`.
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
-  owners, the `engine/` owners one tick is composed of, the `late_split/` domain the late size gate is
-  defined by, and the nine stage subpackages the label dispatch routes into.
+  owners, the `auto_rebase/` owners that start and refuse the rebase of a published branch, the `engine/` owners one
+  tick is composed of, the `late_split/` domain the late size gate is defined by, and the nine stage subpackages the
+  label dispatch routes into.
 - [`architecture/observability-modules.md`](architecture/observability-modules.md) — `observability/`: the analytics
   sink and everything downstream of it, the usage parser, the Streamlit analytics page, and the file-backed
   trajectory viewer, together with the two `streamlit run` targets under `apps/` that compose the pages.
@@ -206,11 +207,12 @@ orchestrator/
                         one issue is dispatched under, and what a hold of it
                         tells the pollers sharing it
   workflow/             the state machine: the label vocabularies and the
-                        transition guard, the `engine/` owners one tick is
-                        composed of, the `late_split/` domain a late generation
-                        is recorded and reported by, and nine stage subpackages
-                        holding the twelve labelled handlers the dispatch
-                        routes into
+                        transition guard, the `auto_rebase/` owners that start
+                        and refuse the rebase of a published branch, the
+                        `engine/` owners one tick is composed of, the
+                        `late_split/` domain a late generation is recorded and
+                        reported by, and nine stage subpackages holding the
+                        twelve labelled handlers the dispatch routes into
   git/                  local git: execution, locks, and authenticated
                         transport, under the worktree lifecycle, the read-only
                         inventory of the checkouts and branches it leaves --
@@ -265,7 +267,7 @@ at any scope: `service/checkouts.py` and `service/paths.py`, the git-checkout ch
 source-checkout versus installed layout that picks the `.env`, which a setup asks before any configuration exists and
 which import nothing beyond each other.
 Over every scope, the only other reaches left are declared one by one in `tests/repository/test_layering.py`: base-sync
-owners posting a notice or a park, landing a record, or reading the workflow's own records through the workflow owner of
+owners posting a park, landing a record, or reading the workflow's own records through the workflow owner of
 each, deferred to a call because at module scope they would be a cycle. An
 undeclared hop fails wherever it is written, and a declared one fails if it is bound at module scope after all. The
 launch forms compose each other and are reached from nothing below them at any scope but those two install facts,
@@ -517,9 +519,10 @@ runs one issue at a time on the caller's thread whatever `parallel_limit` says. 
 step after it reads what that fetch left behind, and the sweep and the catalog emission both precede the scheduler /
 direct split so each fires exactly once per tick on either path. The refresh decides which worktree is synced, under
 whose claim, and by which route; a PR-having worktree's route is ordered by the base-rewrite coordinator beside it
-(`workflow/engine/base_rewrite.py`). The git `base_sync` owners under it supply the selection, the rebase, the
-candidate and its push, and the recovery's readings, refusals, and parks; every finish of what landed is the
-workflow's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
+(`workflow/engine/base_rewrite.py`). The `workflow/auto_rebase/` owners under it anchor and start the rebase, hand a
+conflicted one to its stage, and end an attempt the publication refuses; the git `base_sync` owners supply the
+selection, the gates, the rebase command, the candidate and its push, and the recovery's readings, refusals, and parks;
+every finish of what landed is the engine's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
 
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks
 `DEPENDENCY_POLL_EVERY_N_TICKS` skips. The scheduler handoff then folds every remaining family-aware issue
@@ -1083,7 +1086,7 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   parks with HEAD and the anchor kept. Past those the landing is observed where the remote stands, or, for a transfer
   whose permission is still outstanding, proved by the permit-only leased no-op the gate settles that transfer through,
   and either is handed to the same finish. The attempt freezes the base tip its rebase replays onto before git runs
-  (`git/base_sync/startup.py`), and the publication records it beside the replay
+  (`workflow/auto_rebase/startup.py`), and the publication records it beside the replay
   (`pending_auto_base_rebase_rewrite_base`), blank where that ref did not read as that tip again once git returned;
   whether a landed head still stands on that very tip -- standing, moved, dropped, unread, or unproven where no tip was
   recorded -- is `rewrite_facts.py`'s to read (`_standing_on_the_remote_base`).

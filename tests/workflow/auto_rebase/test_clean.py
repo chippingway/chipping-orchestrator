@@ -12,7 +12,8 @@ from orchestrator.git.measurement import additions as _measurement
 from orchestrator.git.measurement.models import AdditionMeasurement
 from orchestrator.workflow.engine import issue_processing as _issue_processing
 from orchestrator.workflow.stages.in_review import handler as _in_review
-from tests.git.base_sync.clean_assertions import (
+from tests.support.fakes import FakePRRef
+from tests.workflow.auto_rebase.clean_assertions import (
     _assert_clean_events,
     _assert_clean_publication,
     _assert_clean_state_comments,
@@ -21,13 +22,13 @@ from tests.git.base_sync.clean_assertions import (
     _assert_push_failure_git,
     _assert_push_failure_state,
 )
-from tests.git.base_sync.refresh_scenarios import (
+from tests.workflow.auto_rebase.refresh_scenarios import (
     PUSH_PATCH,
     REBASE_PATCH,
     _clean_rebase_scenario,
     _conflict_rebase_scenario,
 )
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     CONFLICT_PR_HEAD_SHA,
     GATE_BASE_SHA,
     GATE_CANDIDATE_SHA,
@@ -35,7 +36,6 @@ from tests.git.base_sync.refresh_test_support import (
     _git_result,
     _SyncWorktreeWithBaseFixture,
 )
-from tests.support.fakes import FakePRRef
 
 ISSUE = 7
 

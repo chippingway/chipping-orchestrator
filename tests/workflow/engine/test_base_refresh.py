@@ -95,7 +95,7 @@ class _ActiveIn:
 
 class RefreshBaseAndWorktreesTest(unittest.TestCase):
     """Per-tick fetch and worktree discovery. Real-git integration coverage
-    lives in ``tests/git/base_sync/test_real_git.py``.
+    lives in ``tests/workflow/auto_rebase/test_real_git.py``.
     """
 
     def setUp(self) -> None:

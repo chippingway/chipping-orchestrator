@@ -27,16 +27,6 @@ from orchestrator.git.measurement import (
 )
 from orchestrator.git.measurement.models import FrozenCommit
 from orchestrator.workflow.late_split import exemption as _exemption
-from tests.git.base_sync.real_git_test_support import (
-    ADD_COMMAND,
-    BASE_BRANCH,
-    ORIGIN_REMOTE,
-    PR_BRANCH,
-    PR_NUMBER,
-    PUSH_COMMAND,
-    _RefreshBaseRealGitFixture,
-)
-from tests.git.base_sync.refresh_test_support import _patched
 from tests.support.authorization import _authorize
 from tests.support.fakes import (
     FakeGitHubClient,
@@ -45,6 +35,16 @@ from tests.support.fakes import (
     make_issue,
 )
 from tests.support.git import run_git
+from tests.workflow.auto_rebase.real_git_test_support import (
+    ADD_COMMAND,
+    BASE_BRANCH,
+    ORIGIN_REMOTE,
+    PR_BRANCH,
+    PR_NUMBER,
+    PUSH_COMMAND,
+    _RefreshBaseRealGitFixture,
+)
+from tests.workflow.auto_rebase.refresh_test_support import _patched
 from tests.workflow.fixtures import LABEL_IN_REVIEW, STATE_OPEN
 
 ISSUE = 7

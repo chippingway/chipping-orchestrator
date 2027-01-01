@@ -32,7 +32,7 @@ from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.workflow.stages.implementing import late_publication as _late_publication
-from tests.git.base_sync import refresh_test_support as base
+from tests.workflow.auto_rebase import refresh_test_support as base
 
 ANCHOR = base.BEFORE_SHA
 REPLAY = base.AFTER_SHA

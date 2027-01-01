@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import unittest
+from importlib import import_module
 from importlib.util import find_spec
 
 from tests.support.import_probes import CONFIGURATION_READS, probe_import, side_by_side
@@ -28,20 +29,27 @@ _REWRITE_OWNERS = (
 # below the day it lands.
 _OWNERS = tuple(f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE))
 
+# The workflow package an attempt is started, handed on, and refused in.
+_AUTO_REBASE = "orchestrator.workflow.auto_rebase"
+
 # The module paths inside the package a second import site would take. The
 # flat spellings beside the package are the tree-wide layout check's to refuse.
-# The per-tick refresh, the base-rewrite coordinator, the order a crash
-# recovery is routed in, and the finish of a landing -- the gated settlement of
-# one, the bridge to the size gate it crossed, and the report debt it leaves --
-# are the workflow's, so their git spellings would be a shim pointing this
-# layer back up at it.
-_FLAT_MODULES = (
-    "orchestrator.git.base_sync.landed_settlement",
-    "orchestrator.git.base_sync.pr",
-    "orchestrator.git.base_sync.publication",
-    "orchestrator.git.base_sync.refresh",
-    "orchestrator.git.base_sync.replay_recovery",
-    "orchestrator.git.base_sync.report_debt",
+# The workflow's auto-rebase owners are read off their directory; the per-tick
+# refresh, the base-rewrite coordinator, the order a crash recovery is routed
+# in, and the finish of a landing -- the gated settlement of one, the bridge to
+# the size gate it crossed, and the report debt it leaves -- are its engine's.
+# Any of them spelled here would be a shim pointing this layer back up at the
+# workflow.
+_FLAT_MODULES = tuple(
+    f"{_PACKAGE}.{owner}" for owner in (
+        *package_owners(_AUTO_REBASE),
+        "landed_settlement",
+        "pr",
+        "publication",
+        "refresh",
+        "replay_recovery",
+        "report_debt",
+    )
 )
 
 # The state owner exists to spell out the pinned-state keys and the label
@@ -82,9 +90,9 @@ _GITHUB_CLIENT_ROOT = "github"
 # direction of the dependency: none may reach the workflow engine and its stage
 # handlers, or an application entrypoint. These prefixes catch that past the
 # label owner the exempt set above allows. The collaborators that do live above
-# this package -- the park guard, the conflict notice's comment poster, and the
-# records and evidence the rollback and the transfer readers ask -- are reached
-# through call-time imports, which is what keeps them out of this check.
+# this package -- the park guard, and the records and evidence the rollback and
+# the transfer readers ask -- are reached through call-time imports, which is
+# what keeps them out of this check.
 _FORBIDDEN_PREFIXES = (
     "orchestrator.cli",
     "orchestrator.runtime",
@@ -165,3 +173,21 @@ class OwnerImportSiteTest(unittest.TestCase):
         for module in _FLAT_MODULES:
             with self.subTest(module=module):
                 self.assertIsNone(find_spec(module))
+
+
+class LoggerChannelTest(unittest.TestCase):
+    """Every owner that logs reports on the channel an operator filters a refresh on.
+
+    The name is spelled literally rather than derived from `__name__`, so a
+    module moved between packages keeps the lines operators select.
+    """
+
+    def test_owners_keep_the_operator_channel(self) -> None:
+        channels = {
+            owner: getattr(import_module(owner), "log", None) for owner in _OWNERS
+        }
+        self.assertTrue(any(channels.values()), msg="read no logger from the owners")
+        for owner, logger in channels.items():
+            if logger is not None:
+                with self.subTest(module=owner):
+                    self.assertEqual(logger.name, "orchestrator.base_sync")

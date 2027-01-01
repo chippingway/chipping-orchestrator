@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from orchestrator.workflow.engine import observations as _observations
-from tests.git.base_sync import refresh_test_support as base
+from tests.workflow.auto_rebase import refresh_test_support as base
 from tests.workflow.engine.rewrite_publication_test_support import FOREIGN, REPLAY, REWOUND_BASE
 from tests.workflow.observation_support import read_now
 

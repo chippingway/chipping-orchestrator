@@ -21,7 +21,7 @@ from orchestrator.git import branch_transport
 from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
-from tests.git.base_sync.refresh_test_support import (
+from tests.workflow.auto_rebase.refresh_test_support import (
     CONFLICT_PR_HEAD_SHA,
     GATE_BASE_SHA,
     _patched,

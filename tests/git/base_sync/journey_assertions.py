@@ -10,7 +10,7 @@ from orchestrator.workflow.late_split import (
 )
 from orchestrator.workflow.stages.implementing import late_publication_state as _late_publication_state
 from tests.git.base_sync.exemption_git_support import ISSUE, events_of
-from tests.git.base_sync.real_git_test_support import PR_BRANCH, PR_NUMBER
+from tests.workflow.auto_rebase.real_git_test_support import PR_BRANCH, PR_NUMBER
 from tests.workflow.fixtures import LABEL_DECOMPOSING, LABEL_VALIDATING
 
 CLEAN_REBASE = "auto_clean_rebase"

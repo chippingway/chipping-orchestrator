@@ -130,9 +130,10 @@ transaction](state-machine/delivery-stages.md#the-developer-report-transaction-e
 Before any issue is dispatched the tick fetches `<remote>/<base>` once and rebases each existing per-issue worktree
 onto it, so a long-lived worktree does not stay anchored to whatever base looked like when it was added. The refresh
 is the workflow's (`workflow/engine/base_refresh.py`), and so are the order a PR-having worktree's route is taken in,
-the ordinary publication of a clean rebase, and the order an interrupted attempt's recovery is asked in; the
-selection, the rebase, the candidate and its exact-candidate push or observation, and the recovery's readings,
-refusals, and parks are the git `base_sync` owners' that route delegates to. Each worktree is synced under its issue's
+the ordinary publication of a clean rebase, and the order an interrupted attempt's recovery is asked in. That route
+delegates the anchor, the conflict handoff, and the publication's refusals to `workflow/auto_rebase/`, and the
+selection, the gates, the rebase command, the candidate and its exact-candidate push or observation, and the recovery's
+readings, refusals, and parks to the git `base_sync` owners. Each worktree is synced under its issue's
 writer claim — the one every dispatch path takes, on the same key — so an issue another poller on the host is
 dispatching or refreshing is left untouched for the tick and synced on a later one. Under that claim the issue's
 pinned comment is admitted before any route reads a branch, a pull request, or a recovery anchor off it: over a record

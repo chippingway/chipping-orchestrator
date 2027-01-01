@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from tests.git.base_sync import refresh_test_support as support
+from tests.workflow.auto_rebase import refresh_test_support as support
 
 
 def _assert_hardened_calls(test_case, scenario, *prefixes: tuple[str, ...]) -> None:

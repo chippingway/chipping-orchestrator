@@ -40,9 +40,8 @@ last is held by the loader itself rather than by a check.
   through those owners, which load no engine or stages. The check matches module boundaries, so a sibling cannot
   inherit this permission by wearing the same prefix.
 - **Over every scope, declared per module.** Each remaining reach is a responsibility the workflow has not taken
-  over. A base sync runs in the git layer but reports to the issue it was started for: `base_sync/conflicts.py`
-  reaches `workflow/engine/comments.py` for the notice a conflicted rebase is handed to its stage with;
-  `persistence` reaches `workflow/engine/guards.py` for the park every failure takes and
+  over. A base sync runs in the git layer but reports to the issue it was started for:
+  `base_sync/persistence.py` reaches `workflow/engine/guards.py` for the park every failure takes and
   `workflow/stages/implementing/late_approval_reading.py`, `late_approval_state.py`, `late_records.py`, and
   `late_transfer.py`, to read and drop the debt and the permission a rollback abandons when a refused push sends the
   branch back to where it started; `base_sync/checkpoints.py` reaches `workflow/engine/report_commits.py`,
@@ -81,7 +80,8 @@ last is held by the loader itself rather than by a check.
   `tests/repository/test_package_layout.py` holds the package root to an exact inventory and forbids those leaves
   anywhere in the tree. A retired spelling inside a package is refused by that package's own `test_imports.py` —
   `git/authentication.py`, the module the two transports were split out of, so no facade settles back at that spelling,
-  and the base-sync spellings of the refresh, rewrite, recovery, and landing owners the workflow holds. The rule also
+  and the base-sync spellings of the `workflow/auto_rebase/` owners and of the refresh, rewrite, recovery, and landing
+  owners the engine holds. The rule also
   holds one name at a time where a second binding would be invisible: each transport and the namespace listing reach the
   admission, the token lookup, the askpass session, and the session record through `credentials`; the branch transport
   reaches the `ls-remote` read a lease is taken from through `ref_transport`; the artifact discovery reaches the
@@ -107,7 +107,8 @@ last is held by the loader itself rather than by a check.
   `git/snapshots/mirrors.py`, and the three
   `git/measurement/` owners that log, which all report on the same token, `ls-remote`, fetch, push, and diff
   plumbing),
-  `orchestrator.base_sync` (`git/base_sync/state.py`, and the workflow's per-tick refresh on
+  `orchestrator.base_sync` (the `git/base_sync/` owners that log, the `workflow/auto_rebase/` ones above them, and the
+  workflow's per-tick refresh on
   `workflow/engine/base_refresh.py`, so one filter follows a refresh into the owners here — save a pinned record
   admission refuses, which the refresh reports on `orchestrator.workflow` through `workflow/engine/record_admission.py`,
   the line dispatch says the same refusal in),
@@ -122,7 +123,7 @@ last is held by the loader itself rather than by a check.
   its owner is tested —
   `tests/git/test_branch_transport.py`, `tests/git/test_credentials.py`, `tests/git/test_ref_discovery.py`,
   and `tests/git/test_ref_transport.py`,
-  `tests/git/base_sync/test_state.py` and `tests/workflow/test_imports.py`, `tests/git/worktrees/test_imports.py`,
+  `tests/git/base_sync/test_imports.py` and `tests/workflow/test_imports.py`, `tests/git/worktrees/test_imports.py`,
   `tests/runtime/test_artifacts.py`, `tests/runtime/test_artifact_records.py`, and
   `tests/git/publication/test_imports.py`.
 - **Import cost.** `import orchestrator` costs the root module and no owner behind it, and importing a `runtime/`
@@ -431,8 +432,6 @@ orchestrator/
                         standing anchor its recovery
       pre_pr.py         the hardened rebase and rebase-state probes, the dirty-path check that holds a pre-PR rebase
                         off, and the aborting pre-PR local rebase
-      startup.py        the pre-rebase HEAD guard, and the anchor, the attempt's terms, and the base tip the rebase will
-                        replay onto, persisted before git runs
       attempts.py       the replay checkpoint, the announcement mark's presence checks, and the whole-record clear that
                         ends an auto-rebase attempt
       checkout_proof.py
@@ -465,11 +464,6 @@ orchestrator/
       transfer_permits.py
                         freeze the current publication entry and ask its transfer permit ahead of the workflow's retry
                         of a recovered replay or the leased no-op that receipts a landed one
-      conflicts.py      the counter, notice, event, and relabel that hand a genuinely conflicted rebase to its stage
-      handed_claim.py   the head a counted conflict round hands to `validating` (`conflict_handed_sha`), and the
-                        write the conflict and validating stages both retire it with
-      guards.py         the no-op completion and the unreadable-HEAD, dirty-tree, and failed-push refusals the
-                        workflow's publication ends an attempt with
       snapshot.py       the branch fetch, the local / remote head reads and divergence counts, the abort an unreadable
                         one takes, and the two clears -- an ineligible label's and an unmoved head's
       recovery.py       the recovery context an interrupted attempt is resumed in: the refresh's inputs, the anchor, and
@@ -717,9 +711,9 @@ owner rather than off a facade:
   (`proves_before_a_park`). On the sync side the workflow's
   refresh calls `refresh_selection` before `pre_pr` and its base-rewrite coordinator, `refresh_selection` asks `frozen`
   alone, the coordinator asks `refresh_selection` again behind a recovery that took the anchor down, then
-  `eligibility` and `startup` in that order, and hands a clean rebase to the workflow's
+  `eligibility` and the workflow's `auto_rebase/startup` in that order, and hands a clean rebase to the workflow's
   publication, which reads its candidate through `rewrite_facts`, pushes it through `rewrite_transport`, records its
-  replay through `attempts`, and ends an attempt it refuses through `guards`, which ends in `persistence`.
+  replay through `attempts`, and ends an attempt it refuses through `auto_rebase/guards`, which ends in `persistence`.
   On the recovery side the workflow's recovery coordinator resumes the attempt in the context `recovery` binds, and
   asks `replay_cleanup` before comparison, `snapshot` and `transfers` for the comparison, and `replay_refusals` and
   `replay_evidence` before its retry. Those refusal owners separate checkout rollback, publication identity, and
@@ -745,5 +739,5 @@ owner rather than off a facade:
   `recovery_push` calls one of the three, to read a recovery's candidate: the workflow's publication, retry, and
   recovery of a landed push read, publish, and observe through them, and its evidence proof
   (`workflow/engine/rewrite_evidence_proof.py`) reads a landed head's base standing through `rewrite_facts`. The
-  conflict route takes the `_ConflictRouteContext` its caller in `startup` builds, as the PR sync on the workflow's
+  workflow's conflict route takes the `_ConflictRouteContext` `auto_rebase/startup` builds, as the PR sync on its
   coordinator takes the `_AutoRebaseRequest` the refresh builds, each as its one signature.
