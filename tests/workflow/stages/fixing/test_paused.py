@@ -29,16 +29,7 @@ from tests.support.fakes import (
     FakeUser,
     make_issue,
 )
-from tests.workflow import drift_reports as _drift_world
-from tests.workflow.fixtures import (
-    _FAKE_WT,
-    _TEST_SPEC,
-    AGENT_RUN_WRITES,
-    Launched,
-    _agent,
-    _PatchedWorkflowMixin,
-    accounted,
-)
+from tests.workflow import drift_reports as _drift_world, fixtures
 from tests.workflow.stages.fixing import fixing_test_support as support
 from tests.workflow.stages.fixing.prompt_expectations import (
     only_prompt,
@@ -48,7 +39,6 @@ from tests.workflow.stages.fixing.prompt_expectations import (
 ISSUE = 880
 PR_NUMBER = 880
 BRANCH = "orchestrator/chippingway__chipping-orchestrator/issue-880"
-PR_HEAD_SHA = support.PR_HEAD_SHA
 DEV_AGENT = "claude"
 DEV_SESSION = "dev-sess"
 TRIGGER_ID = 2000
@@ -85,7 +75,7 @@ def _seed_fixing_pause(gh: FakeGitHubClient) -> object:
         FakePR(
             number=PR_NUMBER,
             head_branch=BRANCH,
-            head=FakePRRef(sha=PR_HEAD_SHA),
+            head=FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
             mergeable=True,
             check_state="success",
         )
@@ -116,7 +106,7 @@ def _assert_fixing_pause_preserves_state(
     test_case.assertEqual(github.label_history, [])
     test_case.assertEqual(github.posted_comments, [])
     pinned_data = before.held(
-        test_case, github, ISSUE, writes=AGENT_RUN_WRITES + 1, beside=(CAPTURED,),
+        test_case, github, ISSUE, writes=fixtures.AGENT_RUN_WRITES + 1, beside=(CAPTURED,),
     )
     # The report the run finished on, captured on the pull request feedback
     # road and owned by nothing else yet.
@@ -142,7 +132,7 @@ def _assert_fixing_pause_preserves_state(
     )
 
 
-class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
+class FixingLivePauseTest(unittest.TestCase, fixtures._PatchedWorkflowMixin):
     def test_resume_pause_blocks_publish_and_relabel(
         self,
     ) -> None:
@@ -154,7 +144,7 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
         # reads `gh.get_issue` and honors it.
         gh = FakeGitHubClient()
         issue = _seed_fixing_pause(gh)
-        before = Launched.over(gh, ISSUE)
+        before = fixtures.Launched.over(gh, ISSUE)
 
         get_issue_mock = MagicMock(return_value=_paused_view(ISSUE))
         with (
@@ -164,8 +154,8 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
             mocks = self._run_fixing(
                 gh,
                 issue,
-                run_agent=_agent(session_id=DEV_SESSION, last_message=support.PUSHED_FIX_MESSAGE),
-                head_shas=(support.SHA_BEFORE, support.SHA_AFTER),
+                run_agent=fixtures._agent(session_id=DEV_SESSION, last_message=support.PUSHED_FIX_MESSAGE),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
                 push_branch=True,
             )
 
@@ -202,8 +192,8 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
             self._run_fixing(
                 gh,
                 issue,
-                run_agent=_agent(session_id=DEV_SESSION, last_message=support.PUSHED_FIX_MESSAGE),
-                head_shas=(support.SHA_BEFORE, support.SHA_AFTER),
+                run_agent=fixtures._agent(session_id=DEV_SESSION, last_message=support.PUSHED_FIX_MESSAGE),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
                 push_branch=True,
             )
         self.assertEqual(gh.label_history, [])
@@ -215,11 +205,11 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
             patch.object(gh, "get_issue", MagicMock(return_value=unpaused)),
         ):
             mocks = self._run(
-                lambda: _issue_processing._process_issue(gh, _TEST_SPEC, unpaused),
+                lambda: _issue_processing._process_issue(gh, fixtures._TEST_SPEC, unpaused),
                 run_agent=MagicMock(),
-                head_shas=(support.SHA_AFTER,),
+                head_shas=(fixtures.MEASURED_CANDIDATE_SHA,),
                 push_branch=_drift_world._LandingPush(gh.get_pr(PR_NUMBER)),
-                issue_checkout=_FAKE_WT,
+                issue_checkout=fixtures._FAKE_WT,
             )
 
         mocks["run_agent"].assert_not_called()
@@ -232,7 +222,7 @@ class FixingLivePauseTest(unittest.TestCase, _PatchedWorkflowMixin):
                 pinned_data.get("review_round"),
                 pinned_data.get("pending_fix_at"),
                 pinned_data.get("pr_last_comment_id"),
-                accounted(pinned_data),
+                fixtures.accounted(pinned_data),
             ),
             ("handed_off", 0, None, TRIGGER_ID, (1, 1)),
         )

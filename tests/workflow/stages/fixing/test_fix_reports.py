@@ -32,13 +32,9 @@ from tests.workflow import (
     drift_reports as _drift_world,
     fix_report_crashes as crashes,
     fix_reports as world,
+    fixtures,
 )
 from tests.workflow.agent_failure_values import agy_quota_stop
-from tests.workflow.fixtures import (
-    LABEL_FIXING,
-    LABEL_IN_REVIEW,
-    LABEL_VALIDATING,
-)
 from tests.workflow.session_limit_parks import assert_session_limit_park
 
 ISSUE = 1_794
@@ -46,10 +42,6 @@ ISSUE = 1_794
 PR = 17_940
 
 PUSH_BRANCH = "_push_branch"
-
-AWAITING_HUMAN = "awaiting_human"
-
-PARK_REASON = "park_reason"
 
 REVIEW_ROUND = "review_round"
 
@@ -61,8 +53,6 @@ PENDING_FIX_AT = "pending_fix_at"
 # the next fixing rescan reads, and the issue-action boundary every other
 # stage's awaiting-human resume delivers from.
 PR_LAST_COMMENT_ID = "pr_last_comment_id"
-
-ISSUE_ACTION_ID = "last_action_comment_id"
 
 CURRENT = "current"
 
@@ -93,7 +83,7 @@ class ParkedFixReportTest(unittest.TestCase, world._FixReportMixin):
         # pull request already carries, the park and the replay anchor come off,
         # the issue goes back for a fresh review of that same head, and the
         # round the reviewer opened is spent exactly once.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False)
         world.replied(self)
 
@@ -109,14 +99,14 @@ class ParkedFixReportTest(unittest.TestCase, world._FixReportMixin):
             (*_handover(self), self.pinned().get(REVIEWER_ANCHOR)),
             (1, False, None),
         )
-        self.assertIn((ISSUE, LABEL_VALIDATING), self.github.label_history)
+        self.assertIn((ISSUE, fixtures.LABEL_VALIDATING), self.github.label_history)
 
     def test_a_committed_resume_publishes_its_report(self) -> None:
         # The reply asked for more code, and the resume that answers it is held
         # to the report contract before the gate reads the candidate: the report
         # reaches the pull request about the commit it sends, and the park the
         # round was standing on comes off with the handover.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False)
         world.replied(self, "the helper should move")
 
@@ -129,8 +119,8 @@ class ParkedFixReportTest(unittest.TestCase, world._FixReportMixin):
             (world.FIXED_HEAD, 1),
         )
         self.assertEqual(_handover(self), (1, False))
-        self.assertIn((ISSUE, LABEL_FIXING), self.github.label_history)
-        self.assertIn((ISSUE, LABEL_VALIDATING), self.github.label_history)
+        self.assertIn((ISSUE, fixtures.LABEL_FIXING), self.github.label_history)
+        self.assertIn((ISSUE, fixtures.LABEL_VALIDATING), self.github.label_history)
 
     def test_a_withheld_commit_passes_the_gate(self) -> None:
         # The round committed and could not report, so nothing was published and
@@ -181,7 +171,7 @@ class ParkedFixHandoverTest(unittest.TestCase, world._FixReportMixin):
         # reviewer has.
         for run, settles in ((world.reported(), True), (None, False)):
             with self.subTest(settles=settles):
-                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
                 self.requested_fix(world.QUESTION_REPLY, committed=False)
                 world.replied(self)
                 answered = max(reply.id for reply in self.issue.comments)
@@ -194,11 +184,11 @@ class ParkedFixHandoverTest(unittest.TestCase, world._FixReportMixin):
                 self.assertEqual(
                     (
                         self.pinned().get(PR_LAST_COMMENT_ID) == answered,
-                        self.pinned().get(ISSUE_ACTION_ID) == answered,
+                        self.pinned().get(fixtures.KEY_LAST_ACTION_COMMENT_ID) == answered,
                         _round(self) == 1,
                         self.pinned().get(REVIEWER_ANCHOR) is None,
                         len(self.published_reports()),
-                        (ISSUE, LABEL_VALIDATING) in self.github.label_history,
+                        (ISSUE, fixtures.LABEL_VALIDATING) in self.github.label_history,
                     ),
                     (settles, settles, settles, settles, int(settles), settles),
                 )
@@ -216,7 +206,7 @@ class ParkedFixHandoverTest(unittest.TestCase, world._FixReportMixin):
             f"{world.reported()}\n\n{ACK_REPLY}", committed=False,
         )
 
-        self.assertTrue(self.pinned()[AWAITING_HUMAN])
+        self.assertTrue(self.pinned()[fixtures.KEY_AWAITING_HUMAN])
         self.assertEqual(self.github.label_history, [])
         self.assertIsNotNone(self.pinned()[PENDING_FIX_AT])
         self.assertEqual(set(self.records().values()), {None})
@@ -235,7 +225,7 @@ class ParkedFixHandoverTest(unittest.TestCase, world._FixReportMixin):
         # record left standing is one the very next tick publishes the moment
         # the tree is clean -- which is the decision this notice is asking a
         # human to make. The DEBT outlives it, so the review stays held.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False)
         world.replied(self)
         answered = max(reply.id for reply in self.issue.comments)
@@ -246,7 +236,7 @@ class ParkedFixHandoverTest(unittest.TestCase, world._FixReportMixin):
             )
 
         self.assertEqual(
-            (self.pinned()[AWAITING_HUMAN], self.pinned()[PARK_REASON],
+            (self.pinned()[fixtures.KEY_AWAITING_HUMAN], self.pinned()[fixtures.KEY_PARK_REASON],
              self.pinned()[_report_delivery.OWED_REPORT]),
             (True, _report_delivery.UNDELIVERABLE_REPORT, True),
         )
@@ -272,7 +262,7 @@ class ParkedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
         # resume is held exactly as the round before it was: nothing pushed, the
         # round unspent, and the issue still on `fixing` for a reply that reports
         # the work the branch is carrying.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix("done -- see the diff")
         world.replied(self)
 
@@ -280,11 +270,11 @@ class ParkedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
 
         mocks[PUSH_BRANCH].assert_not_called()
         self.assertEqual(
-            (_handover(self), self.pinned()[PARK_REASON]),
+            (_handover(self), self.pinned()[fixtures.KEY_PARK_REASON]),
             ((0, True), _report_delivery.UNDELIVERABLE_REPORT),
         )
         self.assertEqual(self.pull_request.head.sha, world.PUBLISHED_HEAD)
-        self.assertNotIn((ISSUE, LABEL_VALIDATING), self.github.label_history)
+        self.assertNotIn((ISSUE, fixtures.LABEL_VALIDATING), self.github.label_history)
 
     def test_a_quota_stopped_resume_owes_its_report(self) -> None:
         # The reply's resume committed and the account quota stopped it before
@@ -294,7 +284,7 @@ class ParkedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
         # park is the session limit, whose bare continue retries the round.
         for first_reply, committed in QUOTA_RESUMED_PARKS:
             with self.subTest(committed=committed):
-                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
                 self.requested_fix(first_reply, committed=committed)
                 world.replied(self)
                 with self.assertLogs("orchestrator.workflow", level="WARNING"):
@@ -313,8 +303,8 @@ class ParkedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
         # always was: no report, no round moved, and the pull request re-armed
         # for its ready ping.
         roads = (
-            (world.reported(), (LABEL_VALIDATING, 0, 1)),
-            (ACK_REPLY, (LABEL_IN_REVIEW, SPENT_ROUNDS, 0)),
+            (world.reported(), (fixtures.LABEL_VALIDATING, 0, 1)),
+            (ACK_REPLY, (fixtures.LABEL_IN_REVIEW, SPENT_ROUNDS, 0)),
         )
         for reply, expected in roads:
             with self.subTest(road=expected[0]):
@@ -331,12 +321,12 @@ class ParkedFixRefusalTest(unittest.TestCase, world._FixReportMixin):
                     expected,
                 )
                 self.assertIsNone(self.pinned()[PENDING_FIX_AT])
-                self.assertFalse(self.pinned()[AWAITING_HUMAN])
+                self.assertFalse(self.pinned()[fixtures.KEY_AWAITING_HUMAN])
 
 
 def _handover(case) -> tuple:
     """The round a handover spent, and whether it left a human waiting."""
-    return case.pinned()[REVIEW_ROUND], case.pinned()[AWAITING_HUMAN]
+    return case.pinned()[REVIEW_ROUND], case.pinned()[fixtures.KEY_AWAITING_HUMAN]
 
 
 def _round(case) -> int:
@@ -351,7 +341,7 @@ def _withheld_then_reported(case) -> None:
     request is still standing below it, so the reply's own publication is that
     commit going out for the first time.
     """
-    case.seeded(ISSUE, PR, LABEL_VALIDATING)
+    case.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
     case.requested_fix("done -- see the diff")
     world.replied(case)
     pushed = case.parked_resume(world.reported(), **_drift_world.STRANDED)
@@ -360,7 +350,7 @@ def _withheld_then_reported(case) -> None:
 
 def _seed_human_feedback(case) -> None:
     """A `fixing` issue the in_review route sent here, parked on a reply."""
-    case.seeded(ISSUE, PR, LABEL_VALIDATING, review_round=SPENT_ROUNDS)
+    case.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING, review_round=SPENT_ROUNDS)
     world.parked(
         case,
         pending_fix_at=FEEDBACK_AT,

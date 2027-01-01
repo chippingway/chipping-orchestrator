@@ -16,8 +16,9 @@ import unittest
 from functools import partial
 from types import MappingProxyType
 
-from orchestrator.workflow.engine import report_records as _records
+from orchestrator.workflow.engine import report_delivery as _report_delivery, report_records as _records
 from orchestrator.workflow.stages.fixing import report_recovery as _recovery
+from tests.workflow import fixtures
 from tests.workflow.engine import report_commit_test_support as commit_support
 from tests.workflow.stages.fixing import (
     report_crash_support as crash,
@@ -67,10 +68,10 @@ class GuardedReleaseTest(unittest.TestCase, support.FixingReportCase):
                 {field: released[field] for field in _UNOWNED},
                 released[_records.DELIVERED_REPORT],
                 released[support.PR_WATERMARK],
-                released[support.PARK_REASON],
+                released[fixtures.KEY_PARK_REASON],
                 len(self.gh.posted_comments),
             ),
-            (dict(_UNOWNED), None, support.CONSUMED_ID, crash.UNDELIVERABLE, 1),
+            (dict(_UNOWNED), None, support.CONSUMED_ID, _report_delivery.UNDELIVERABLE_REPORT, 1),
         )
 
     def test_a_newer_record_is_never_released(self) -> None:
@@ -107,9 +108,9 @@ class GuardedReleaseTest(unittest.TestCase, support.FixingReportCase):
         self.assertEqual(
             (
                 self.pinned()[_records.DELIVERED_REPORT],
-                self.pinned()[support.PARK_REASON],
+                self.pinned()[fixtures.KEY_PARK_REASON],
                 len(self.gh.posted_comments),
             ),
-            (None, crash.UNDELIVERABLE, 1),
+            (None, _report_delivery.UNDELIVERABLE_REPORT, 1),
         )
         self.assertTrue(posted_comment_contains(self.gh, crash.UNPUBLISHABLE_PHRASE))

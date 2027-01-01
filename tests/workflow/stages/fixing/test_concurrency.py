@@ -15,64 +15,29 @@ second read taken later in the tick would put it in some and not others.
 from __future__ import annotations
 
 import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock, patch
 
+from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.engine import report_record_state as _record_state
+from orchestrator.workflow.engine import (
+    comments as _comments,
+    content_hash as _content_hash,
+    report_record_state as _record_state,
+)
+from orchestrator.workflow.stages.fixing import feedback as _feedback
+from orchestrator.workflow.stages.validating import fix_disposition as _fix_disposition
+from tests.support import fakes
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as support,
+    prompt_expectations as prompts,
     report_crash_support as crash,
 )
-from tests.workflow.stages.fixing.prompt_expectations import (
-    only_prompt,
-    pr_feedback_prompt,
-)
 
-IssueScenario = support.IssueScenario
-
-ALICE = support.ALICE
-AWAITING_HUMAN = support.AWAITING_HUMAN
-BOB = support.BOB
-CONCURRENT_COMMENT_ID = support.CONCURRENT_COMMENT_ID
-DEBOUNCE_CONFIG = support.DEBOUNCE_CONFIG
-DEBOUNCE_SECONDS = support.DEBOUNCE_SECONDS
-DEV_SESSION = support.DEV_SESSION
-FIX_FEEDBACK = support.FIX_FEEDBACK
-FakeComment = support.FakeComment
-FakeUser = support.FakeUser
-ISSUE = support.ISSUE
-LAST_ACTION_COMMENT_ID = support.LAST_ACTION_COMMENT_ID
-PR_LAST_COMMENT_ID = support.PR_LAST_COMMENT_ID
-PUSHED_MESSAGE = support.PUSHED_MESSAGE
-RUN_AGENT = support.RUN_AGENT
-SHA_AFTER = support.SHA_AFTER
-SHA_BEFORE = support.SHA_BEFORE
-STALE_PRE_COMMENT_HASH = support.STALE_PRE_COMMENT_HASH
-TRIGGER_ID = support.TRIGGER_ID
-USER_CONTENT_HASH = support.USER_CONTENT_HASH
-VALIDATING = support.VALIDATING
-_FixingFixtureMixin = support._FixingFixtureMixin
-_InjectCommentAfterCall = support._InjectCommentAfterCall
-_agent = support._agent
-config = support.config
-DEV_SESSION_ID = support.DEV_SESSION_ID
-RESCAN = support.RESCAN
-BATCH_ISSUE_ID = support.BATCH_ISSUE_ID
-CAROL = support.CAROL
-COMMAND_COMMENT_ID = support.COMMAND_COMMENT_ID
-CONTINUE_COMMAND = support.CONTINUE_COMMAND
-DAVE = support.DAVE
-PARK_AGENT_SILENT = support.PARK_AGENT_SILENT
-PARK_REASON = support.PARK_REASON
-PARKED_COMMENT_WATERMARK = support.PARKED_COMMENT_WATERMARK
 # The streak of silent parks that retires a session, set one short of the
 # threshold the park that opened this round would have pushed it past.
 SILENT_PARK_COUNT = "silent_park_count"
-feedback = support.feedback
-fix_disposition = support.fix_disposition
-datetime = support.datetime
-patch = support.patch
-timedelta = support.timedelta
-timezone = support.timezone
 
 
 # What a human types while the tick is running, and the two moments it can
@@ -88,12 +53,12 @@ _BOOKMARKED_FEEDBACK = "fix the null check"
 # that re-grounds an agent by QUOTING the thread: no session to resume at all,
 # and one the streak of silent parks has retired.
 _RETIRED_SESSIONS = (
-    ("missing", {DEV_SESSION_ID: None}),
+    ("missing", {support.DEV_SESSION_ID: None}),
     ("rotated", {SILENT_PARK_COUNT: 2}),
 )
 
 
-class FixingRunWindowTest(unittest.TestCase, _FixingFixtureMixin):
+class FixingRunWindowTest(unittest.TestCase, support._FixingFixtureMixin):
     """A reply written after the scan, and the answers it may not enter.
 
     The round's report is stamped with the requirements it was HANDED, so the
@@ -114,7 +79,7 @@ class FixingRunWindowTest(unittest.TestCase, _FixingFixtureMixin):
 
                 self._ran_over(scenario, landed, after_the_scan)
 
-                pinned = scenario.github.pinned_data(ISSUE)
+                pinned = scenario.github.pinned_data(support.ISSUE)
                 # The report is recorded and still OWED: the settlement read
                 # the issue again, found requirements the record does not
                 # answer, and declined -- so nothing was published, the round
@@ -127,7 +92,7 @@ class FixingRunWindowTest(unittest.TestCase, _FixingFixtureMixin):
                     ),
                 )
                 self.assertEqual(scenario.github.label_history, [])
-                self.assertLess(pinned[PR_LAST_COMMENT_ID], TRIGGER_ID)
+                self.assertLess(pinned[support.PR_LAST_COMMENT_ID], support.TRIGGER_ID)
 
     def test_a_fresh_spawn_quotes_the_scan_s_own_read(self) -> None:
         # The other answer the round owes that surface. A retired or missing
@@ -144,14 +109,14 @@ class FixingRunWindowTest(unittest.TestCase, _FixingFixtureMixin):
                 with _after_the_scan(scenario, landed):
                     mocks = self._ticked(scenario)
 
-                self.assertNotIn(_RUN_WINDOW_REPLY, only_prompt(mocks))
-                self.assertIn(FIX_FEEDBACK, only_prompt(mocks))
+                self.assertNotIn(_RUN_WINDOW_REPLY, prompts.only_prompt(mocks))
+                self.assertIn(support.FIX_FEEDBACK, prompts.only_prompt(mocks))
 
     def _seeded(self, **extra_state):
         """A `fixing` issue with one unread reply, past the quiet window."""
-        return IssueScenario(*self._seed(
+        return support.stage_cases.IssueScenario(*self._seed(
             pr=self._open_pr(),
-            issue_comments=[_aged(TRIGGER_ID, FIX_FEEDBACK, ALICE)],
+            issue_comments=[_aged(support.TRIGGER_ID, support.FIX_FEEDBACK, support.ALICE)],
             extra_state=extra_state or None,
         ))
 
@@ -160,7 +125,7 @@ class FixingRunWindowTest(unittest.TestCase, _FixingFixtureMixin):
         return _aged(
             scenario.github.next_reply_id(scenario.issue),
             _RUN_WINDOW_REPLY,
-            BOB,
+            support.BOB,
         )
 
     def _ran_over(self, scenario, landed, after_the_scan: bool):
@@ -172,42 +137,42 @@ class FixingRunWindowTest(unittest.TestCase, _FixingFixtureMixin):
 
     def _ticked(self, scenario, *, mid_run=None):
         """One whole fixing tick whose developer reports and pushes."""
-        finished = _agent(
-            session_id=DEV_SESSION, last_message=PUSHED_MESSAGE,
+        finished = fixtures._agent(
+            session_id=support.DEV_SESSION, last_message=support.PUSHED_MESSAGE,
         )
-        runs = support.MagicMock(return_value=finished)
+        runs = MagicMock(return_value=finished)
         if mid_run is not None:
-            runs = support.MagicMock(
+            runs = MagicMock(
                 side_effect=_WritesWhileTheAgentIsOut(
                     scenario.issue, mid_run, finished,
                 ),
             )
-        with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
+        with patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS):
             return self._run_fixing(
                 scenario.github,
                 scenario.issue,
                 run_agent=runs,
-                head_shas=(SHA_BEFORE, SHA_AFTER),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
             )
 
 
 def _aged(comment_id: int, body: str, author: str):
     """One trusted human comment, old enough to clear the quiet window."""
-    return FakeComment(
+    return fakes.FakeComment(
         id=comment_id,
         body=body,
-        user=FakeUser(author),
-        created_at=datetime.now(timezone.utc) - timedelta(hours=1),
+        user=fakes.FakeUser(author),
+        created_at=datetime.now(UTC) - timedelta(hours=1),
     )
 
 
 def _after_the_scan(scenario, comment):
     """Land `comment` the moment the scan's own read of the thread is cut."""
     return patch.object(
-        feedback,
-        RESCAN,
-        _InjectCommentAfterCall(
-            feedback._rescan_fixing_feedback, scenario.issue, comment,
+        _feedback,
+        support.RESCAN,
+        support._InjectCommentAfterCall(
+            _feedback._rescan_fixing_feedback, scenario.issue, comment,
         ),
     )
 
@@ -257,7 +222,7 @@ class _WritesWhileTheAgentIsOut:
         return self._finished
 
 
-class AcceptedRetryReadsOnceTest(unittest.TestCase, _FixingFixtureMixin):
+class AcceptedRetryReadsOnceTest(unittest.TestCase, support._FixingFixtureMixin):
     """An accepted `/orchestrator continue`, and the one read it may take.
 
     A replay is part of the batch rather than beside it: the resume settles
@@ -272,28 +237,28 @@ class AcceptedRetryReadsOnceTest(unittest.TestCase, _FixingFixtureMixin):
     def test_a_replay_is_cut_from_the_scan_s_own_read(self) -> None:
         scenario = self._parked_with_a_batch()
         self.bookmarked = scenario.issue.comments[0]
-        finished = _agent(
-            session_id=DEV_SESSION, last_message=PUSHED_MESSAGE,
+        finished = fixtures._agent(
+            session_id=support.DEV_SESSION, last_message=support.PUSHED_MESSAGE,
         )
         counted = _CountsThreadReads(scenario.issue, finished)
 
         with (
-            patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS),
+            patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS),
             patch.object(scenario.issue, "get_comments", counted.reading),
             patch.object(scenario.github, "pr_conversation_comments_after", side_effect=self._edit_bookmark),
         ):
             mocks = self._run_fixing(
                 scenario.github,
                 scenario.issue,
-                run_agent=support.MagicMock(side_effect=counted),
-                head_shas=(SHA_BEFORE, SHA_AFTER),
+                run_agent=MagicMock(side_effect=counted),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
             )
 
         self.assertEqual(counted.before_the_run, 1)
         # And the replay really happened off it: the bookmarked comment the
         # advanced watermarks no longer surface is in the prompt.
-        self.assertIn(_BOOKMARKED_FEEDBACK, only_prompt(mocks))
-        self.assertNotIn(_RUN_WINDOW_REPLY, only_prompt(mocks))
+        self.assertIn(_BOOKMARKED_FEEDBACK, prompts.only_prompt(mocks))
+        self.assertNotIn(_RUN_WINDOW_REPLY, prompts.only_prompt(mocks))
 
     def _edit_bookmark(self, _pr, _floor):
         """The issue comment is edited while the scan reads the empty PR conversation."""
@@ -307,24 +272,24 @@ class AcceptedRetryReadsOnceTest(unittest.TestCase, _FixingFixtureMixin):
         poisoned resume leaves -- so only the recorded ids surface it, while
         the bare command above that watermark is what the rescan finds.
         """
-        bookmarked = _aged(BATCH_ISSUE_ID, _BOOKMARKED_FEEDBACK, CAROL)
-        command = _aged(COMMAND_COMMENT_ID, CONTINUE_COMMAND, DAVE)
-        return IssueScenario(*self._seed(
+        bookmarked = _aged(support.BATCH_ISSUE_ID, _BOOKMARKED_FEEDBACK, support.CAROL)
+        command = _aged(support.COMMAND_COMMENT_ID, support.CONTINUE_COMMAND, support.DAVE)
+        return support.stage_cases.IssueScenario(*self._seed(
             pr=self._open_pr(),
             issue_comments=[bookmarked, command],
             extra_state={
-                AWAITING_HUMAN: True,
-                PARK_REASON: PARK_AGENT_SILENT,
-                PR_LAST_COMMENT_ID: PARKED_COMMENT_WATERMARK,
-                "pending_fix_issue_ids": [BATCH_ISSUE_ID],
-                support.PENDING_FIX_ISSUE_MAX_ID: BATCH_ISSUE_ID,
+                fixtures.KEY_AWAITING_HUMAN: True,
+                fixtures.KEY_PARK_REASON: support.PARK_AGENT_SILENT,
+                support.PR_LAST_COMMENT_ID: support.PARKED_COMMENT_WATERMARK,
+                "pending_fix_issue_ids": [support.BATCH_ISSUE_ID],
+                support.PENDING_FIX_ISSUE_MAX_ID: support.BATCH_ISSUE_ID,
             },
         ))
 
 
 class FixingContentHashAndConcurrencyTest(
     unittest.TestCase,
-    _FixingFixtureMixin,
+    support._FixingFixtureMixin,
 ):
     def test_consumed_comment_refreshes_content_hash(
         self,
@@ -336,57 +301,53 @@ class FixingContentHashAndConcurrencyTest(
         # second time on input it already handled. The hash must
         # advance with the consumption so the validating drift check
         # is a no-op on the next tick.
-        from orchestrator.workflow.engine.content_hash import _compute_user_content_hash
-
-        long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-        comment = FakeComment(
-            id=TRIGGER_ID,
+        long_ago = datetime.now(UTC) - timedelta(hours=1)
+        comment = fakes.FakeComment(
+            id=support.TRIGGER_ID,
             body="please fix the docstring",
-            user=FakeUser(ALICE),
+            user=fakes.FakeUser(support.ALICE),
             created_at=long_ago,
         )
         pr = self._open_pr()
-        scenario = IssueScenario(
+        scenario = support.stage_cases.IssueScenario(
             *self._seed(
                 pr=pr,
                 issue_comments=[comment],
                 extra_state={
                     # Stale hash from before the human comment landed.
-                    USER_CONTENT_HASH: STALE_PRE_COMMENT_HASH,
+                    support.USER_CONTENT_HASH: support.STALE_PRE_COMMENT_HASH,
                 },
             )
         )
 
-        with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
+        with patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS):
             self._run_fixing(
                 scenario.github,
                 scenario.issue,
-                run_agent=_agent(
-                    session_id=DEV_SESSION,
-                    last_message=PUSHED_MESSAGE,
+                run_agent=fixtures._agent(
+                    session_id=support.DEV_SESSION,
+                    last_message=support.PUSHED_MESSAGE,
                 ),
-                head_shas=(SHA_BEFORE, SHA_AFTER),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
             )
 
-        self._pinned_data = scenario.github.pinned_data(ISSUE)
+        self._pinned_data = scenario.github.pinned_data(support.ISSUE)
         # Pushed successfully, flipped directly to validating.
-        self.assertIn((ISSUE, VALIDATING), scenario.github.label_history)
+        self.assertIn((support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
         # The stored hash matches the current computed hash, i.e. the
         # validating tick's `_detect_user_content_change` will be a
         # no-op rather than re-resuming the dev on the already-consumed
         # comment.
-        from orchestrator.workflow.engine.comments import _orchestrator_ids
-
-        expected = _compute_user_content_hash(
+        expected = _content_hash._compute_user_content_hash(
             scenario.issue,
-            _orchestrator_ids(
+            _comments._orchestrator_ids(
                 PinnedState(state_data=dict(self._pinned_data)),
             ),
         )
-        self.assertEqual(self._pinned_data.get(USER_CONTENT_HASH), expected)
+        self.assertEqual(self._pinned_data.get(support.USER_CONTENT_HASH), expected)
         self.assertNotEqual(
-            self._pinned_data.get(USER_CONTENT_HASH),
-            STALE_PRE_COMMENT_HASH,
+            self._pinned_data.get(support.USER_CONTENT_HASH),
+            support.STALE_PRE_COMMENT_HASH,
         )
 
     def test_failed_fix_refreshes_content_hash(self) -> None:
@@ -396,35 +357,35 @@ class FixingContentHashAndConcurrencyTest(
         # Otherwise a later relabel out of `fixing` into a stage
         # that consults `_detect_user_content_change` would re-fire
         # on the same comment.
-        long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-        comment = FakeComment(
-            id=TRIGGER_ID,
-            body=FIX_FEEDBACK,
-            user=FakeUser(ALICE),
+        long_ago = datetime.now(UTC) - timedelta(hours=1)
+        comment = fakes.FakeComment(
+            id=support.TRIGGER_ID,
+            body=support.FIX_FEEDBACK,
+            user=fakes.FakeUser(support.ALICE),
             created_at=long_ago,
         )
         pr = self._open_pr()
-        scenario = IssueScenario(
+        scenario = support.stage_cases.IssueScenario(
             *self._seed(
                 pr=pr,
                 issue_comments=[comment],
-                extra_state={USER_CONTENT_HASH: STALE_PRE_COMMENT_HASH},
+                extra_state={support.USER_CONTENT_HASH: support.STALE_PRE_COMMENT_HASH},
             )
         )
 
-        with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
+        with patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS):
             self._run_fixing(
                 scenario.github,
                 scenario.issue,
-                run_agent=_agent(timed_out=True),
-                head_shas=(SHA_BEFORE,),
+                run_agent=fixtures._agent(timed_out=True),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA,),
             )
 
-        pinned_data = scenario.github.pinned_data(ISSUE)
-        self.assertTrue(pinned_data.get(AWAITING_HUMAN))
+        pinned_data = scenario.github.pinned_data(support.ISSUE)
+        self.assertTrue(pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
         self.assertNotEqual(
-            pinned_data.get(USER_CONTENT_HASH),
-            STALE_PRE_COMMENT_HASH,
+            pinned_data.get(support.USER_CONTENT_HASH),
+            support.STALE_PRE_COMMENT_HASH,
         )
 
     def test_pushed_bump_keeps_concurrent_comment(
@@ -438,35 +399,37 @@ class FixingContentHashAndConcurrencyTest(
         # could advertise the PR as ready for human merge over it. The
         # legacy in_review pushed-fix path had the same constraint and
         # advanced only to comments actually fed to the dev.
-        long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-        triggering = FakeComment(
-            id=TRIGGER_ID,
+        long_ago = datetime.now(UTC) - timedelta(hours=1)
+        triggering = fakes.FakeComment(
+            id=support.TRIGGER_ID,
             body="please fix the bug",
-            user=FakeUser(ALICE),
+            user=fakes.FakeUser(support.ALICE),
             created_at=long_ago,
         )
         self._pr = self._open_pr()
-        scenario = IssueScenario(*self._seed(pr=self._pr, issue_comments=[triggering]))
+        scenario = support.stage_cases.IssueScenario(
+            *self._seed(pr=self._pr, issue_comments=[triggering]),
+        )
 
         # Splice in a concurrent human comment with id higher than the
         # triggering one mid-handler so the bump's `latest_comment_id`
         # candidate would otherwise leap past it.
-        concurrent = FakeComment(
-            id=CONCURRENT_COMMENT_ID,
+        concurrent = fakes.FakeComment(
+            id=support.CONCURRENT_COMMENT_ID,
             body="actually also rename helper",
-            user=FakeUser(BOB),
+            user=fakes.FakeUser(support.BOB),
             created_at=long_ago,
         )
-        fix_and_inject = _InjectCommentAfterCall(
-            fix_disposition._handle_dev_fix_result,
+        fix_and_inject = support._InjectCommentAfterCall(
+            _fix_disposition._handle_dev_fix_result,
             scenario.issue,
             concurrent,
         )
 
         with (
-            patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS),
+            patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS),
             patch.object(
-                fix_disposition,
+                _fix_disposition,
                 "_handle_dev_fix_result",
                 fix_and_inject,
             ),
@@ -474,14 +437,14 @@ class FixingContentHashAndConcurrencyTest(
             self._run_fixing(
                 scenario.github,
                 scenario.issue,
-                run_agent=_agent(
-                    session_id=DEV_SESSION,
-                    last_message=PUSHED_MESSAGE,
+                run_agent=fixtures._agent(
+                    session_id=support.DEV_SESSION,
+                    last_message=support.PUSHED_MESSAGE,
                 ),
-                head_shas=(SHA_BEFORE, SHA_AFTER),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
             )
 
-        self._pinned_data = scenario.github.pinned_data(ISSUE)
+        self._pinned_data = scenario.github.pinned_data(support.ISSUE)
         # What the round recorded as consumed stops at the triggering comment
         # and does NOT leap past the concurrent one: the record is what the
         # write completing the publication applies, so a pair frozen past an
@@ -493,8 +456,8 @@ class FixingContentHashAndConcurrencyTest(
                 PinnedState(state_data=self._pinned_data),
             ).watermarks,
             (
-                (LAST_ACTION_COMMENT_ID, TRIGGER_ID),
-                (PR_LAST_COMMENT_ID, TRIGGER_ID),
+                (fixtures.LAST_ACTION_COMMENT_ID, support.TRIGGER_ID),
+                (support.PR_LAST_COMMENT_ID, support.TRIGGER_ID),
             ),
         )
         # And the reviewer is not handed the head, because the comment that
@@ -502,7 +465,7 @@ class FixingContentHashAndConcurrencyTest(
         # against: the settlement declines, so the readers stay where they
         # were and the next tick reads the concurrent comment as fresh.
         self.assertEqual(scenario.github.label_history, [])
-        self.assertLess(self._pinned_data.get(PR_LAST_COMMENT_ID), TRIGGER_ID)
+        self.assertLess(self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.TRIGGER_ID)
 
     def test_failed_bump_keeps_concurrent_comment(
         self,
@@ -515,32 +478,34 @@ class FixingContentHashAndConcurrencyTest(
         # silently dropped. Verifies the "comments arriving while
         # already labeled `fixing`" contract on the timeout/dirty/push-
         # fail paths, mirroring the success-path guard above.
-        long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-        triggering = FakeComment(
-            id=TRIGGER_ID,
+        long_ago = datetime.now(UTC) - timedelta(hours=1)
+        triggering = fakes.FakeComment(
+            id=support.TRIGGER_ID,
             body="please fix the bug",
-            user=FakeUser(ALICE),
+            user=fakes.FakeUser(support.ALICE),
             created_at=long_ago,
         )
         self._pr = self._open_pr()
-        scenario = IssueScenario(*self._seed(pr=self._pr, issue_comments=[triggering]))
+        scenario = support.stage_cases.IssueScenario(
+            *self._seed(pr=self._pr, issue_comments=[triggering]),
+        )
 
-        concurrent = FakeComment(
-            id=CONCURRENT_COMMENT_ID,
+        concurrent = fakes.FakeComment(
+            id=support.CONCURRENT_COMMENT_ID,
             body="actually also rename helper",
-            user=FakeUser(BOB),
+            user=fakes.FakeUser(support.BOB),
             created_at=long_ago,
         )
-        fail_and_inject = _InjectCommentAfterCall(
-            fix_disposition._handle_dev_fix_result,
+        fail_and_inject = support._InjectCommentAfterCall(
+            _fix_disposition._handle_dev_fix_result,
             scenario.issue,
             concurrent,
         )
 
         with (
-            patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS),
+            patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS),
             patch.object(
-                fix_disposition,
+                _fix_disposition,
                 "_handle_dev_fix_result",
                 fail_and_inject,
             ),
@@ -548,21 +513,21 @@ class FixingContentHashAndConcurrencyTest(
             self._run_fixing(
                 scenario.github,
                 scenario.issue,
-                run_agent=_agent(timed_out=True),
-                head_shas=(SHA_BEFORE,),
+                run_agent=fixtures._agent(timed_out=True),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA,),
             )
 
-        self._pinned_data = scenario.github.pinned_data(ISSUE)
+        self._pinned_data = scenario.github.pinned_data(support.ISSUE)
         # Parked awaiting human (timeout failure).
-        self.assertTrue(self._pinned_data.get(AWAITING_HUMAN))
+        self.assertTrue(self._pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
         # Watermark advanced past the consumed triggering comment but
         # NOT past the concurrent one -- the next fixing tick must
         # still see the concurrent comment as fresh feedback, and so
         # must the issue-action reader the same round settles.
-        self.assertGreaterEqual(self._pinned_data.get(PR_LAST_COMMENT_ID), TRIGGER_ID)
-        self.assertLess(self._pinned_data.get(PR_LAST_COMMENT_ID), CONCURRENT_COMMENT_ID)
+        self.assertGreaterEqual(self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.TRIGGER_ID)
+        self.assertLess(self._pinned_data.get(support.PR_LAST_COMMENT_ID), support.CONCURRENT_COMMENT_ID)
         self.assertLess(
-            self._pinned_data.get(LAST_ACTION_COMMENT_ID), CONCURRENT_COMMENT_ID,
+            self._pinned_data.get(fixtures.LAST_ACTION_COMMENT_ID), support.CONCURRENT_COMMENT_ID,
         )
 
         # Second tick: rescan picks up the concurrent comment so
@@ -570,19 +535,20 @@ class FixingContentHashAndConcurrencyTest(
         # clear and the dev resumes with the human's text. Use a
         # successful agent result this time so the second tick
         # produces a push and we can assert the flow recovered.
-        with patch.object(config, DEBOUNCE_CONFIG, DEBOUNCE_SECONDS):
+        with patch.object(config, support.DEBOUNCE_CONFIG, support.DEBOUNCE_SECONDS):
             self._mocks = self._run_fixing(
                 scenario.github,
                 scenario.issue,
-                run_agent=_agent(
-                    session_id=DEV_SESSION,
-                    last_message=PUSHED_MESSAGE,
+                run_agent=fixtures._agent(
+                    session_id=support.DEV_SESSION,
+                    last_message=support.PUSHED_MESSAGE,
                 ),
-                head_shas=(SHA_BEFORE, SHA_AFTER),
+                head_shas=(fixtures.DEFAULT_PR_HEAD_SHA, fixtures.MEASURED_CANDIDATE_SHA),
             )
 
         # The concurrent comment is the only new feedback. The issue's earlier
         # guidance still provides context for this session without a settled report.
         self.assertEqual(
-            only_prompt(self._mocks), pr_feedback_prompt([concurrent], issue=scenario.issue, guidance=[triggering]),
+            prompts.only_prompt(self._mocks),
+            prompts.pr_feedback_prompt([concurrent], issue=scenario.issue, guidance=[triggering]),
         )

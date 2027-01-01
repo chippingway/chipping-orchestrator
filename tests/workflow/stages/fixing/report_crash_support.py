@@ -38,11 +38,10 @@ from unittest.mock import patch
 
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.workflow.engine import (
-    report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
 )
 from tests.support import checkout_identity, fakes
-from tests.workflow.git_owners import seam_patch
+from tests.workflow import fixtures, git_owners
 from tests.workflow.stages.fixing import report_settlement_support as _support
 
 # A branch and a repository that are not this issue's. A pull request's number
@@ -61,16 +60,6 @@ FORK_SLUG = "someone-else/orchestrator"
 LOOKUP = "lookup"
 
 FAILING_READS = (LOOKUP, "state", "head", "body")
-
-# The debt the release leaves behind, which outlives the record it drops.
-OWED_REPORT = _report_delivery.OWED_REPORT
-
-# What a completed round that committed over a standing record leaves, and
-# which every road that publishes reads before it binds anything.
-UNREPORTED_WORK = _report_delivery.UNREPORTED_WORK
-
-# What every road that cannot move a report parks under.
-UNDELIVERABLE = _report_delivery.UNDELIVERABLE_REPORT
 
 # A phrase out of each notice the recovery can post, enough to say which.
 UNREADABLE_PHRASE = "the record cannot be read"
@@ -164,11 +153,11 @@ def a_checkout(*, present: bool = True, tree: _WorktreeStatus | None = None, hea
     with tempfile.TemporaryDirectory() as checkout, contextlib.ExitStack() as seams:
         seams.enter_context(checkout_identity.stated_ownership())
         standing = Path(checkout) if present else _GONE
-        seams.enter_context(seam_patch("_worktree_path", lambda *_args: standing))
+        seams.enter_context(git_owners.seam_patch("_worktree_path", lambda *_args: standing))
         seams.enter_context(
-            seam_patch("_worktree_status", lambda *_args: tree or a_tree()),
+            git_owners.seam_patch("_worktree_status", lambda *_args: tree or a_tree()),
         )
-        seams.enter_context(seam_patch("_head_sha", lambda *_args: head))
+        seams.enter_context(git_owners.seam_patch("_head_sha", lambda *_args: head))
         yield
 
 
@@ -180,8 +169,8 @@ def a_standing_park(case, reason: str) -> None:
     off a state the case only staged, a write that never happened would look
     exactly like one that did.
     """
-    case.state.set(_support.AWAITING_HUMAN, True)
-    case.state.set(_support.PARK_REASON, reason)
+    case.state.set(fixtures.KEY_AWAITING_HUMAN, True)
+    case.state.set(fixtures.KEY_PARK_REASON, reason)
     case.gh.write_pinned_state(case.issue, case.state)
 
 

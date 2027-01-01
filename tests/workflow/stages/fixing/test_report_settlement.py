@@ -38,6 +38,7 @@ from orchestrator.workflow.stages.fixing import (
 )
 from orchestrator.workflow.stages.implementing import dev_pr as _dev_pr
 from orchestrator.workflow.state import WorkflowLabel
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     report_crash_support as crash,
     report_settlement_support as support,
@@ -45,9 +46,6 @@ from tests.workflow.stages.fixing import (
 from tests.workflow.stages.implementing_fixing_test_cases import (
     posted_comment_contains,
 )
-
-# What every road that cannot move a report parks under.
-_UNDELIVERABLE = _report_delivery.UNDELIVERABLE_REPORT
 
 # A phrase out of each notice, enough to say which of the three a park took.
 _MISREAD_PHRASE = "reaches for the completion-report contract"
@@ -114,7 +112,7 @@ class ReportedRoundContractTest(unittest.TestCase, support.FixingReportCase):
         # read on either half alone it is wrong in a way nothing later undoes.
         self.assertTrue(self._holds(support.MISREAD_MESSAGE))
 
-        self.assertEqual(self.pinned().get(support.PARK_REASON), _UNDELIVERABLE)
+        self.assertEqual(self.pinned().get(fixtures.KEY_PARK_REASON), _report_delivery.UNDELIVERABLE_REPORT)
         self.assertTrue(posted_comment_contains(self.gh, _MISREAD_PHRASE))
         self.assertIsNone(_delivery_state.read_delivered_report(self.state))
 
@@ -133,7 +131,7 @@ class ReportedRoundContractTest(unittest.TestCase, support.FixingReportCase):
                     self._holds(support.ACK_MESSAGE, after_sha=head),
                 )
 
-                self.assertIsNone(self.pinned().get(support.PARK_REASON))
+                self.assertIsNone(self.pinned().get(fixtures.KEY_PARK_REASON))
 
     def test_a_commit_over_an_owed_report_holds(self) -> None:
         # A delivered record carries no commit: what it is ABOUT is the branch
@@ -337,7 +335,7 @@ class BindingSubjectTest(unittest.TestCase, support.FixingReportCase):
         # it -- but only if the caller read the description and said so, and
         # the reading it assumes otherwise is that the body is safe.
         for case, body, parked in (
-            ("undescribed", "just some prose", _UNDELIVERABLE),
+            ("undescribed", "just some prose", _report_delivery.UNDELIVERABLE_REPORT),
             ("described", support.DESCRIBED_BODY.format(
                 attribution=_dev_pr._dev_pr_attribution(self.state),
             ), None),
@@ -355,7 +353,7 @@ class BindingSubjectTest(unittest.TestCase, support.FixingReportCase):
                     self.ctx(), support.HEAD_SHA,
                 )
 
-                self.assertEqual(self.pinned().get(support.PARK_REASON), parked)
+                self.assertEqual(self.pinned().get(fixtures.KEY_PARK_REASON), parked)
                 # Refused, the record is left exactly where it was for the
                 # human the notice asks; taken, it is exchanged for the
                 # transaction that publication is settled through.
@@ -579,13 +577,13 @@ class UnpublishedReportTest(unittest.TestCase, support.FixingReportCase):
         # The issue is already waiting on a human, which is what this would
         # have asked for, and replacing the reason answers their question on
         # their behalf.
-        self.state.set(support.AWAITING_HUMAN, True)
-        self.state.set(support.PARK_REASON, _ASKED_A_QUESTION)
+        self.state.set(fixtures.KEY_AWAITING_HUMAN, True)
+        self.state.set(fixtures.KEY_PARK_REASON, _ASKED_A_QUESTION)
 
         _reporting._holds_a_stalled_report(self.ctx())
 
         self.assertEqual(
-            self.state.get(support.PARK_REASON), _ASKED_A_QUESTION,
+            self.state.get(fixtures.KEY_PARK_REASON), _ASKED_A_QUESTION,
         )
         self.assertEqual(self.gh.posted_comments, [])
 

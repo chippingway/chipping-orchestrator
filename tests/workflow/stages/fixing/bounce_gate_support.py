@@ -16,14 +16,14 @@ adjudication under, and the one window a closed pull request can arrive in.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
+from orchestrator import config
 from tests.workflow import fixtures
+from tests.workflow.stages import implementing_fixing_test_cases as stage_cases
 from tests.workflow.stages.fixing import (
     fixing_test_support as support,
-    published_gate_support as _published_gate,
 )
-
-MEASURED_BASE_SHA = fixtures.MEASURED_BASE_SHA
-LABEL_DECOMPOSING = fixtures.LABEL_DECOMPOSING
 
 # What each seeded probe answer is called where a case reads it back.
 AHEAD_BEHIND = "branch_ahead_behind"
@@ -31,19 +31,6 @@ ADDED_LINES = "added_lines"
 CANDIDATE_COMMIT = "candidate_commit"
 FETCHED_TIP = "fetched_branch_tip"
 HEAD_SHAS = "head_shas"
-
-# The commit the gate proves a checkout to, for a case that has the branch
-# probe and that proof read one worktree a moment apart.
-FrozenCommit = _published_gate.FrozenCommit
-
-# The head the stranded proof is taken against, which is the head the pull
-# request is standing on: the fetch is what makes the local ref agree with the
-# remote, so the two are one fact.
-PUBLICATION_HEAD = support.PR_HEAD_SHA
-
-# The commit the stranded round left in the checkout, which is the head the
-# gate proves that checkout to.
-STRANDED_CANDIDATE = support.SHA_AFTER
 
 # A head somebody else pushed between the stranded proof and this tick.
 MOVED_HEAD = "ab" * (fixtures.SHA_LENGTH // 2)
@@ -71,7 +58,6 @@ KEY_SOURCE_STAGE = "late_source_stage"
 KEY_RECEIPT_SHA = "implementing_published_sha"
 KEY_RECEIPT_LEASE = "implementing_published_lease"
 KEY_RECEIPT_PR = "implementing_published_pr"
-receipt_group = _published_gate.receipt_group
 
 # What a measured candidate whose push missed leaves instead: the commit still
 # owed a publication, the head that push is pinned to, and the bookkeeping the
@@ -124,7 +110,12 @@ class _ClosedUnderTheProbe:
 
 
 class _GatedBounceMixin(support._StrandedFixingFixtureMixin):
-    """One no-feedback bounce over a stranded commit, gate on."""
+    """One no-feedback bounce over a stranded commit, gate on.
+
+    The stranded commit is `fixtures.MEASURED_CANDIDATE_SHA`, the head the gate
+    proves the checkout to. The stranded proof is taken against
+    `fixtures.DEFAULT_PR_HEAD_SHA`, the head the pull request stands on.
+    """
 
     def _bounce(self, scenario, **run_options):
         """The whole fixing tick that reaches the no-feedback exit.
@@ -134,7 +125,7 @@ class _GatedBounceMixin(support._StrandedFixingFixtureMixin):
         earlier round committed and never pushed.
         """
         run_options.setdefault(AHEAD_BEHIND, ONE_COMMIT)
-        with support.patch.object(support.config, DECOMPOSE, True):
+        with patch.object(config, DECOMPOSE, True):
             return self._run_stranded_bounce(
                 scenario.github, scenario.issue, support.TEMP_ROOT,
                 **run_options,
@@ -147,7 +138,7 @@ class _GatedBounceMixin(support._StrandedFixingFixtureMixin):
             github.seed_state(
                 support.ISSUE, **{**github.pinned_data(support.ISSUE), **extra_state},
             )
-        return support.IssueScenario(github, issue)
+        return stage_cases.IssueScenario(github, issue)
 
     def _pinned(self, scenario) -> dict:
         """What the pinned comment says once this tick has finished."""
@@ -165,12 +156,12 @@ class _GatedBounceMixin(support._StrandedFixingFixtureMixin):
         self.assertEqual(pinned[support.REVIEW_ROUND], round_n)
         self.assertIsNone(pinned[support.PENDING_FIX_REVIEWER_COMMENT_ID])
         self.assertIn(
-            (support.ISSUE, support.VALIDATING), scenario.github.label_history,
+            (support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history,
         )
 
     def _assert_held(self, scenario, mocks) -> None:
         """Nothing pushed, and the issue not handed on for another review."""
         mocks[support.PUSH_BRANCH].assert_not_called()
         self.assertNotIn(
-            (support.ISSUE, support.VALIDATING), scenario.github.label_history,
+            (support.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history,
         )

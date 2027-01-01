@@ -140,10 +140,6 @@ SETTLED_ROUND = "fixing_round_settled"
 # that mark to ONE transaction rather than to whichever handoff is lying there.
 HANDED_BACK_RECEIPT = "fixing_round_handed_back"
 
-AWAITING_HUMAN = "awaiting_human"
-
-PARK_REASON = "park_reason"
-
 PR_NUMBER_FIELD = "pr_number"
 
 BRANCH_FIELD = "branch"

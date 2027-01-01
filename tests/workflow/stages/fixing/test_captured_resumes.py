@@ -23,14 +23,16 @@ from orchestrator import config
 from orchestrator.workflow.engine import completion_routes as _routes
 from orchestrator.workflow.stages.fixing import roads as _roads
 from orchestrator.workflow.state import WorkflowLabel
-from tests.workflow import captured_fixes as _held, fix_reports as world, published_reports as _published_reports
-from tests.workflow.fixtures import LABEL_VALIDATING, accounted
+from tests.workflow import (
+    captured_fixes as _held,
+    fix_reports as world,
+    fixtures,
+    published_reports as _published_reports,
+)
 
 ISSUE = 2_430
 
 PR = 24_300
-
-_BOUNDARY = "last_action_comment_id"
 
 # The two answers that resume the round, each beside the park it answers: a
 # reply to the question the round asked, and a continue retrying a session
@@ -95,7 +97,7 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
         # accounted exit for the run, and no developer run again.
         for (reason, answer), (control, committed) in product(_ANSWERS, _HOLDS):
             with self.subTest(answer=answer, control=control, committed=committed):
-                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
                 self.requested_fix(world.QUESTION_REPLY, committed=False, issue_worktree=_held.CHECKOUT)
                 world.parked(self, reason)
                 world.replied(self, answer)
@@ -112,7 +114,7 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
         # developer run.
         for (field, moved), committed in product(_held.DISAGREEING, (True, False)):
             with self.subTest(field=field, moved=moved, committed=committed):
-                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
                 self.requested_fix(world.QUESTION_REPLY, committed=False, issue_worktree=_held.CHECKOUT)
                 world.parked(self)
                 world.replied(self, _REPLY)
@@ -149,7 +151,7 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
             (
                 held[_held.CAPTURED]["stage"], handoff.route, handoff.origin,
                 tuple(field for field, _digest in handoff.frozen),
-                dict(handoff.watermarks)[_BOUNDARY], dict(handoff.spends)[_held.ROUND],
+                dict(handoff.watermarks)[fixtures.KEY_LAST_ACTION_COMMENT_ID], dict(handoff.spends)[_held.ROUND],
             ),
             (
                 _held.PENDING,
@@ -160,7 +162,7 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
                 1,
             ),
         )
-        self.assertLess(held.get(_BOUNDARY) or 0, answered)
+        self.assertLess(held.get(fixtures.KEY_LAST_ACTION_COMMENT_ID) or 0, answered)
         self.assertEqual(
             (
                 held[_held.AWAITING],
@@ -182,7 +184,7 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
             ),
             (_held.HANDED_OFF, _held.capture_of(held).invocation, False, 1, None),
         )
-        self.assertGreaterEqual(recovered[_BOUNDARY], answered)
+        self.assertGreaterEqual(recovered[fixtures.KEY_LAST_ACTION_COMMENT_ID], answered)
         # The baseline the run was handed, which its report is stamped with.
         self.assertEqual(
             (recovered["user_content_hash"], self.records()["current"].subject.requirements_revision),
@@ -191,9 +193,9 @@ class HeldResumeTest(unittest.TestCase, _held.CapturedFixTicks):
         self.assertEqual(
             (
                 self.reports(), self.records()["current"].subject.source_sha,
-                self.pull_request.head.sha, self.github.label_history[-1], accounted(recovered),
+                self.pull_request.head.sha, self.github.label_history[-1], fixtures.accounted(recovered),
             ),
-            (1, head, head, (ISSUE, LABEL_VALIDATING), accounted(held)),
+            (1, head, head, (ISSUE, fixtures.LABEL_VALIDATING), fixtures.accounted(held)),
         )
 
 
@@ -279,7 +281,7 @@ class ResumeSubjectTest(unittest.TestCase, _held.CapturedFixTicks):
         # with nothing written.
         for field, moved, stage in _MOVED_EVIDENCE:
             with self.subTest(field=field, moved=moved):
-                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
                 self.verified_round(world.QUESTION_REPLY)
                 world.replied(self)
                 self.held_resume(world.reported(), committed=False)
@@ -310,13 +312,13 @@ class ResumeSubjectTest(unittest.TestCase, _held.CapturedFixTicks):
 
     def _parked_over_stranded_work(self) -> None:
         """The round committed, asked a question, and parked, its commit unpushed; a human replied."""
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=True, issue_worktree=_held.CHECKOUT)
         world.replied(self)
 
     def _parked_resume_held(self) -> None:
         """The round asked a question and parked, a reply resumed it, and an operator held its run."""
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False, issue_worktree=_held.CHECKOUT)
         world.parked(self)
         world.replied(self, _REPLY)
@@ -353,7 +355,7 @@ class ParkedDuringTheReadTest(unittest.TestCase, _held.CapturedFixTicks):
 
     def _resume_held(self, *, committed: bool) -> None:
         """The round asked and parked, a reply resumed it, and an operator held its run, the last the ledger allows."""
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False, issue_worktree=_held.CHECKOUT)
         world.parked(self)
         world.replied(self, _REPLY)

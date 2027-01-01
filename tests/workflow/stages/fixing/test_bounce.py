@@ -22,41 +22,26 @@ placed.
 from __future__ import annotations
 
 import unittest
+from datetime import UTC, datetime, timedelta
 from itertools import product
 from types import MappingProxyType
+from unittest.mock import MagicMock
 
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.git.worktrees.models import ProbeAnswer
+from tests.support import fakes
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import fixing_test_support as support
 
 AHEAD_BEHIND = "branch_ahead_behind"
-AUTHED_FETCH = support.AUTHED_FETCH
 AUTHED_FETCH_RESULT = "authed_fetch_result"
-AWAITING_HUMAN = support.AWAITING_HUMAN
 DIRTY_FILES = "dirty_files"
 DIVERGENCE_READABLE = "branch_divergence_readable"
 FETCHED_TIP = "fetched_branch_tip"
 HEAD_SHAS = "head_shas"
 TREE_STATES = "tree_states"
-ALICE = support.ALICE
-FakeComment = support.FakeComment
-FakeUser = support.FakeUser
-ISSUE = support.ISSUE
-LAST_ACTION_COMMENT_ID = support.LAST_ACTION_COMMENT_ID
-PARK_REASON = support.PARK_REASON
 TREE_READABLE = "tree_readable"
-MagicMock = support.MagicMock
-datetime = support.datetime
-timedelta = support.timedelta
-timezone = support.timezone
-PENDING_FIX_REVIEWER_COMMENT_ID = support.PENDING_FIX_REVIEWER_COMMENT_ID
-PUSH_BRANCH = support.PUSH_BRANCH
-REVIEW_ROUND = support.REVIEW_ROUND
-RUN_AGENT = support.RUN_AGENT
-TEMP_ROOT = support.TEMP_ROOT
-VALIDATING = support.VALIDATING
-_StrandedFixingFixtureMixin = support._StrandedFixingFixtureMixin
 
 # The round the fixture seeds, and the one a published fix moves it to.
 SEEDED_ROUND = 2
@@ -77,7 +62,7 @@ LATE_COMMENT_ID = support.REVIEWER_FEEDBACK_ID + 2
 
 # A checkout that is not on disk at all: a terminal cleanup ran, or the
 # orchestrator moved host between the commit and this tick.
-ABSENT_WORKTREE = TEMP_ROOT / "orchestrator-test-fixing-absent"
+ABSENT_WORKTREE = support.TEMP_ROOT / "orchestrator-test-fixing-absent"
 
 # What each probe refusal is seeded with, named by the shape it stands for,
 # and the clause the notice each earns has to carry: the refusals are what an
@@ -89,9 +74,8 @@ IN_SYNC = (0, 0)
 STRANDED = (1, 0)
 MOVED_REMOTE = (1, 2)
 
-# The commit a checkout in sync with its publication is standing on, and the
-# one something moved it onto between the count and the read of its own head.
-LEVEL_HEAD = support.PR_HEAD_SHA
+# The commit something moved a level checkout onto between the count and the
+# read of its own head.
 MOVED_CHECKOUT_HEAD = "cafef00d" * 5
 
 # The world a branch standing exactly where its publication is answers with:
@@ -99,8 +83,8 @@ MOVED_CHECKOUT_HEAD = "cafef00d" * 5
 # against.
 LEVEL = MappingProxyType({
     AHEAD_BEHIND: IN_SYNC,
-    FETCHED_TIP: LEVEL_HEAD,
-    HEAD_SHAS: (LEVEL_HEAD,),
+    FETCHED_TIP: fixtures.DEFAULT_PR_HEAD_SHA,
+    HEAD_SHAS: (fixtures.DEFAULT_PR_HEAD_SHA,),
 })
 
 # A checkout that picks up loose work between the reading that opens the
@@ -161,19 +145,21 @@ _FOREIGN_BOUNCES = tuple(product(
 def _refuses_the_bounce(case, reading, identity: ProbeAnswer) -> None:
     """One bounce over a checkout `identity` says is not the issue's own, its branch read as `reading`; refused."""
     gh, issue = case._seed_stranded_bounce()
-    recorded = gh.pinned_data(ISSUE)
+    recorded = gh.pinned_data(support.ISSUE)
     pushes = MagicMock(return_value=True)
 
     with case.assertRaises(_naming.BranchRefused):
         case._run_stranded_bounce(
-            gh, issue, TEMP_ROOT, push_branch=pushes, checkout_identity=identity, **reading,
+            gh, issue, support.TEMP_ROOT, push_branch=pushes, checkout_identity=identity, **reading,
         )
 
     pushes.assert_not_called()
-    case.assertEqual((gh.pinned_data(ISSUE), gh.label_history), (recorded, []))
+    case.assertEqual(
+        (gh.pinned_data(support.ISSUE), gh.label_history), (recorded, []),
+    )
 
 
-class NoFeedbackBounceTest(unittest.TestCase, _StrandedFixingFixtureMixin):
+class NoFeedbackBounceTest(unittest.TestCase, support._StrandedFixingFixtureMixin):
 
     def test_bounce_publishes_the_stranded_commit(self) -> None:
         # The clean worktree HEAD is strictly ahead of the remote PR branch --
@@ -183,12 +169,12 @@ class NoFeedbackBounceTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         gh, issue = self._seed_stranded_bounce()
 
         mocks = self._run_stranded_bounce(
-            gh, issue, TEMP_ROOT, branch_ahead_behind=STRANDED,
+            gh, issue, support.TEMP_ROOT, branch_ahead_behind=STRANDED,
         )
 
         # No agent ran: this tick republishes what an earlier one committed.
-        mocks[RUN_AGENT].assert_not_called()
-        mocks[PUSH_BRANCH].assert_called_once()
+        mocks[support.RUN_AGENT].assert_not_called()
+        mocks[support.PUSH_BRANCH].assert_called_once()
         self._assert_bounced(gh, round_n=SPENT_ROUND)
 
     def test_a_foreign_checkout_publishes_nothing(self) -> None:
@@ -211,8 +197,8 @@ class NoFeedbackBounceTest(unittest.TestCase, _StrandedFixingFixtureMixin):
             gh, issue, ABSENT_WORKTREE, branch_ahead_behind=STRANDED,
         )
 
-        mocks[AUTHED_FETCH].assert_not_called()
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[support.AUTHED_FETCH].assert_not_called()
+        mocks[support.PUSH_BRANCH].assert_not_called()
         self._assert_bounced(gh, round_n=SEEDED_ROUND)
 
     def test_a_branchless_record_bounces_nothing(self) -> None:
@@ -221,25 +207,25 @@ class NoFeedbackBounceTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         # publish, and the bounce still refuses before it clears the round's
         # bookkeeping or hands the pull request back to review.
         github, issue = self._seed_stranded_bounce()
-        seeded = github.pinned_data(ISSUE)
+        seeded = github.pinned_data(support.ISSUE)
         self.assertIsNotNone(seeded.pop("branch"))
-        github.seed_state(ISSUE, **seeded)
-        recorded = github.pinned_data(ISSUE)
+        github.seed_state(support.ISSUE, **seeded)
+        recorded = github.pinned_data(support.ISSUE)
 
         with self.assertRaises(_naming.BranchRefused):
             self._run_stranded_bounce(github, issue, ABSENT_WORKTREE, branch_ahead_behind=STRANDED)
 
-        self.assertEqual(github.pinned_data(ISSUE), recorded)
-        self.assertNotIn((ISSUE, VALIDATING), github.label_history)
+        self.assertEqual(github.pinned_data(support.ISSUE), recorded)
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), github.label_history)
 
     def test_a_proved_empty_branch_bounces(self) -> None:
         # The checkout and its remote agree exactly, so there is nothing this
         # exit could publish and the reviewer may have the head as it stands.
         gh, issue = self._seed_stranded_bounce()
 
-        mocks = self._run_stranded_bounce(gh, issue, TEMP_ROOT, **LEVEL)
+        mocks = self._run_stranded_bounce(gh, issue, support.TEMP_ROOT, **LEVEL)
 
-        mocks[PUSH_BRANCH].assert_not_called()
+        mocks[support.PUSH_BRANCH].assert_not_called()
         self._assert_bounced(gh, round_n=SEEDED_ROUND)
 
     def test_failed_push_counts_no_round(self) -> None:
@@ -251,20 +237,20 @@ class NoFeedbackBounceTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         mocks = self._run_stranded_bounce(
             gh,
             issue,
-            TEMP_ROOT,
+            support.TEMP_ROOT,
             branch_ahead_behind=STRANDED,
             push_branch=False,
         )
 
-        mocks[PUSH_BRANCH].assert_called_once()
+        mocks[support.PUSH_BRANCH].assert_called_once()
         self._assert_bounced(gh, round_n=SEEDED_ROUND)
 
     def _assert_bounced(self, gh, *, round_n: int) -> None:
         """A landed bounce: bookmarks dropped, back to `validating`."""
-        pinned_data = gh.pinned_data(ISSUE)
-        self.assertEqual(pinned_data.get(REVIEW_ROUND), round_n)
-        self.assertIsNone(pinned_data.get(PENDING_FIX_REVIEWER_COMMENT_ID))
-        self.assertIn((ISSUE, VALIDATING), gh.label_history)
+        pinned_data = gh.pinned_data(support.ISSUE)
+        self.assertEqual(pinned_data.get(support.REVIEW_ROUND), round_n)
+        self.assertIsNone(pinned_data.get(support.PENDING_FIX_REVIEWER_COMMENT_ID))
+        self.assertIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
 
 
 class _ReplyLandingUnderTheProbe:
@@ -280,16 +266,16 @@ class _ReplyLandingUnderTheProbe:
         self._issue = issue
 
     def __call__(self, *_args, **_kwargs):
-        self._issue.comments.append(FakeComment(
+        self._issue.comments.append(fakes.FakeComment(
             id=LATE_COMMENT_ID,
             body=LATE_GUIDANCE,
-            user=FakeUser(ALICE),
-            created_at=datetime.now(timezone.utc) - timedelta(hours=1),
+            user=fakes.FakeUser(support.ALICE),
+            created_at=datetime.now(UTC) - timedelta(hours=1),
         ))
         return MagicMock(returncode=0, stdout="", stderr="")
 
 
-class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
+class UnprovedBranchHoldTest(unittest.TestCase, support._StrandedFixingFixtureMixin):
     """The bounce a reading nobody could take does not get to make.
 
     Every refusal the probe makes reads exactly like an empty branch, and each
@@ -311,8 +297,8 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
             with self.subTest(shape=shape):
                 gh, mocks = self._held_bounce(**run_options)
 
-                mocks[PUSH_BRANCH].assert_not_called()
-                mocks[RUN_AGENT].assert_not_called()
+                mocks[support.PUSH_BRANCH].assert_not_called()
+                mocks[support.RUN_AGENT].assert_not_called()
                 self._assert_held(gh, detail)
 
     def test_a_standing_park_gets_no_second_notice(self) -> None:
@@ -322,13 +308,13 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         gh, _ = self._held_bounce(branch_ahead_behind=MOVED_REMOTE)
 
         mocks = self._run_stranded_bounce(
-            gh, gh.get_issue(ISSUE), TEMP_ROOT,
+            gh, gh.get_issue(support.ISSUE), support.TEMP_ROOT,
             branch_ahead_behind=MOVED_REMOTE,
         )
 
-        mocks[AUTHED_FETCH].assert_called_once()
+        mocks[support.AUTHED_FETCH].assert_called_once()
         self.assertEqual(self._notices(gh), 1)
-        self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
 
     def test_a_reading_that_returns_bounces(self) -> None:
         # The park waits on a reading, not on a person: a poll that can take
@@ -341,20 +327,20 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         )
 
         mocks = self._run_stranded_bounce(
-            gh, gh.get_issue(ISSUE), TEMP_ROOT, branch_ahead_behind=STRANDED,
+            gh, gh.get_issue(support.ISSUE), support.TEMP_ROOT, branch_ahead_behind=STRANDED,
         )
 
-        mocks[RUN_AGENT].assert_not_called()
-        mocks[PUSH_BRANCH].assert_called_once()
+        mocks[support.RUN_AGENT].assert_not_called()
+        mocks[support.PUSH_BRANCH].assert_called_once()
         self.assertEqual(self._notices(gh), 1)
-        pinned_data = gh.pinned_data(ISSUE)
-        self.assertFalse(pinned_data.get(AWAITING_HUMAN))
-        self.assertIsNone(pinned_data.get(PARK_REASON))
-        self.assertEqual(pinned_data.get(REVIEW_ROUND), SPENT_ROUND)
-        self.assertIsNone(pinned_data.get(PENDING_FIX_REVIEWER_COMMENT_ID))
+        pinned_data = gh.pinned_data(support.ISSUE)
+        self.assertFalse(pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+        self.assertIsNone(pinned_data.get(fixtures.KEY_PARK_REASON))
+        self.assertEqual(pinned_data.get(support.REVIEW_ROUND), SPENT_ROUND)
+        self.assertIsNone(pinned_data.get(support.PENDING_FIX_REVIEWER_COMMENT_ID))
         self.assertEqual(
-            [entry for entry in gh.label_history if entry[0] == ISSUE],
-            [(ISSUE, VALIDATING)],
+            [entry for entry in gh.label_history if entry[0] == support.ISSUE],
+            [(support.ISSUE, fixtures.LABEL_VALIDATING)],
         )
 
     def test_a_comment_landing_mid_probe_stays_unread(self) -> None:
@@ -369,7 +355,7 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         gh, issue = self._seed_stranded_bounce()
 
         self._run_stranded_bounce(
-            gh, issue, TEMP_ROOT,
+            gh, issue, support.TEMP_ROOT,
             branch_ahead_behind=MOVED_REMOTE,
             authed_fetch_result=_ReplyLandingUnderTheProbe(issue),
         )
@@ -383,19 +369,19 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
         self.assertGreater(issue.comments[-1].id, landed.id)
         # An unset mark has crossed nothing, which the bounded walk answers
         # when it cannot vouch for a boundary at all.
-        crossed = gh.pinned_data(ISSUE).get(LAST_ACTION_COMMENT_ID) or 0
+        crossed = gh.pinned_data(support.ISSUE).get(fixtures.LAST_ACTION_COMMENT_ID) or 0
         self.assertLess(crossed, landed.id)
         resumed = self._run_stranded_bounce(
-            gh, gh.get_issue(ISSUE), TEMP_ROOT,
+            gh, gh.get_issue(support.ISSUE), support.TEMP_ROOT,
             branch_ahead_behind=MOVED_REMOTE,
         )
-        resumed[RUN_AGENT].assert_called_once()
+        resumed[support.RUN_AGENT].assert_called_once()
 
     def _held_bounce(self, **run_options):
         """One bounce over a branch the probe would not place."""
         gh, issue = self._seed_stranded_bounce()
         return gh, self._run_stranded_bounce(
-            gh, issue, TEMP_ROOT, **run_options,
+            gh, issue, support.TEMP_ROOT, **run_options,
         )
 
     def _notices(self, gh) -> int:
@@ -407,15 +393,15 @@ class UnprovedBranchHoldTest(unittest.TestCase, _StrandedFixingFixtureMixin):
 
     def _assert_held(self, gh, detail: str) -> None:
         """A bounce that did not happen, under a notice naming the refusal."""
-        pinned_data = gh.pinned_data(ISSUE)
-        self.assertEqual(pinned_data.get(REVIEW_ROUND), SEEDED_ROUND)
+        pinned_data = gh.pinned_data(support.ISSUE)
+        self.assertEqual(pinned_data.get(support.REVIEW_ROUND), SEEDED_ROUND)
         self.assertEqual(
-            pinned_data.get(PENDING_FIX_REVIEWER_COMMENT_ID),
+            pinned_data.get(support.PENDING_FIX_REVIEWER_COMMENT_ID),
             support.REVIEWER_FEEDBACK_ID,
         )
-        self.assertTrue(pinned_data.get(AWAITING_HUMAN))
-        self.assertEqual(pinned_data.get(PARK_REASON), UNPROVED_PARK_REASON)
-        self.assertNotIn((ISSUE, VALIDATING), gh.label_history)
+        self.assertTrue(pinned_data.get(fixtures.KEY_AWAITING_HUMAN))
+        self.assertEqual(pinned_data.get(fixtures.KEY_PARK_REASON), UNPROVED_PARK_REASON)
+        self.assertNotIn((support.ISSUE, fixtures.LABEL_VALIDATING), gh.label_history)
         self.assertIn(
             detail,
             "\n".join(body for _, body in gh.posted_comments),

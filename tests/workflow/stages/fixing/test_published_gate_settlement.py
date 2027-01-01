@@ -23,9 +23,11 @@ debt recorded ahead of the push is what the settlement reads instead.
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
+from orchestrator import config
 from orchestrator.workflow.stages.implementing import late_push as _late_push
-from tests.workflow.fixtures import _authorized_exemption
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
@@ -34,22 +36,9 @@ from tests.workflow.stages.fixing.test_late_dispatch import (
     _FrozenPairMixin,
 )
 
-ISSUE = fixing.ISSUE
-PR_NUMBER = fixing.PR_NUMBER
-PR_HEAD_SHA = fixing.PR_HEAD_SHA
-PUSH_BRANCH = fixing.PUSH_BRANCH
-REVIEW_ROUND = fixing.REVIEW_ROUND
-PENDING_FIX_AT = fixing.PENDING_FIX_AT
-VALIDATING = fixing.VALIDATING
-patch = fixing.patch
-
 # The two keywords a gated push names its commit and pins its ref by.
 REVISION = "revision"
 LEASE = "force_with_lease"
-
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-_SizeGateFixtureMixin = support._SizeGateFixtureMixin
-config = fixing.config
 
 PUBLICATION_PAID = "_publication_paid"
 TICK_DIED = "the tick died around the settlement"
@@ -83,7 +72,7 @@ class _DiesAroundTheSettlement:
         raise RuntimeError(TICK_DIED)
 
 
-class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
+class UnmeasuredDebtTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """What an unmeasured push leaves behind on each side of its own write.
 
     Every round here republishes a commit an earlier one stranded, under a
@@ -93,7 +82,7 @@ class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
     publishes it.
     """
 
-    _run_fix_round = _SizeGateFixtureMixin._run_stranded_round
+    _run_fix_round = support._SizeGateFixtureMixin._run_stranded_round
 
     def test_the_debt_goes_down_before_the_push(self) -> None:
         # The window the reviewer of a crashed tick has nothing else to read:
@@ -107,9 +96,9 @@ class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
-        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], PR_HEAD_SHA)
+        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
     def test_the_debt_carries_what_the_route_owed(self) -> None:
         # The recovery has no run behind it to re-derive a reviewer round or a
@@ -120,7 +109,7 @@ class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
         self._crashes(scenario, settling=False)
 
         self.assertIn(
-            [REVIEW_ROUND, SPENT_ROUND], self._pinned(scenario)[KEY_SPENDS],
+            [fixing.REVIEW_ROUND, SPENT_ROUND], self._pinned(scenario)[KEY_SPENDS],
         )
 
     def test_the_settlement_closes_the_debt(self) -> None:
@@ -133,15 +122,15 @@ class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
         # And the publication it went onto, which neither the commit nor the
         # head it replaced says: without it the recovery behind this has no
         # identity to prove and a branch to search instead.
-        self.assertEqual(pinned[support.KEY_RECEIPT_PR], PR_NUMBER)
+        self.assertEqual(pinned[support.KEY_RECEIPT_PR], fixing.PR_NUMBER)
         self.assertIsNone(pinned[support.KEY_APPROVED_SHA])
-        self.assertEqual(pinned[REVIEW_ROUND], SPENT_ROUND)
-        self.assertIsNone(pinned[PENDING_FIX_AT])
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], SPENT_ROUND)
+        self.assertIsNone(pinned[fixing.PENDING_FIX_AT])
 
     def test_an_uncrashed_push_hands_the_issue_on(self) -> None:
         # What says the two crashes above are about the window rather than
@@ -152,9 +141,9 @@ class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
         mocks = self._run_fix_round(scenario)
 
         mocks[support.COUNT_ADDED_LINES].assert_not_called()
-        mocks[PUSH_BRANCH].assert_called_once()
-        self.assertEqual(self._pinned(scenario)[REVIEW_ROUND], SPENT_ROUND)
-        self.assertIn((ISSUE, VALIDATING), scenario.github.label_history)
+        mocks[fixing.PUSH_BRANCH].assert_called_once()
+        self.assertEqual(self._pinned(scenario)[fixing.REVIEW_ROUND], SPENT_ROUND)
+        self.assertIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), scenario.github.label_history)
 
     def _crashes(self, scenario, *, settling: bool) -> None:
         """Kill the tick on one side of the write the receipt rides."""
@@ -180,17 +169,17 @@ class UnmeasuredDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
         a tick's work later.
         """
         return self._seed_fix_round(**{
-            **_authorized_exemption(),
+            **fixtures._authorized_exemption(),
             **support.receipt_group(
-                MEASURED_CANDIDATE_SHA,
-                lease=PR_HEAD_SHA,
-                pull_request=PR_NUMBER,
+                fixtures.MEASURED_CANDIDATE_SHA,
+                lease=fixtures.DEFAULT_PR_HEAD_SHA,
+                pull_request=fixing.PR_NUMBER,
             ),
-            REVIEW_ROUND: UNSPENT_ROUND,
+            fixing.REVIEW_ROUND: UNSPENT_ROUND,
         })
 
 
-class SwitchedOffDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
+class SwitchedOffDebtTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """The same debt where the switch keeps the candidate out of the gate.
 
     Nothing freezes a publication there: no pull request is read and this
@@ -204,43 +193,43 @@ class SwitchedOffDebtTest(unittest.TestCase, _SizeGateFixtureMixin):
     """
 
     def test_the_debt_goes_down_before_the_push(self) -> None:
-        scenario = self._seed_fix_round(**{REVIEW_ROUND: UNSPENT_ROUND})
+        scenario = self._seed_fix_round(**{fixing.REVIEW_ROUND: UNSPENT_ROUND})
 
         with patch.object(config, support.DECOMPOSE, False):
             self._crashes(scenario, settling=False)
 
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
-        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], PR_HEAD_SHA)
-        self.assertIn([REVIEW_ROUND, SPENT_ROUND], pinned[KEY_SPENDS])
+        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
+        self.assertIn([fixing.REVIEW_ROUND, SPENT_ROUND], pinned[KEY_SPENDS])
 
-    _run_fix_round = _SizeGateFixtureMixin._run_stranded_round
+    _run_fix_round = support._SizeGateFixtureMixin._run_stranded_round
 
     def test_the_switch_still_reads_nothing(self) -> None:
         # What says the debt is not the gate creeping back in: no pull request
         # is measured, and the push goes out named against the checkout and
         # pinned to the head the round began at.
-        scenario = self._seed_fix_round(**{REVIEW_ROUND: UNSPENT_ROUND})
+        scenario = self._seed_fix_round(**{fixing.REVIEW_ROUND: UNSPENT_ROUND})
 
         with patch.object(config, support.DECOMPOSE, False):
             mocks = self._run_fix_round(scenario)
 
         mocks[support.COUNT_ADDED_LINES].assert_not_called()
-        pushed = mocks[PUSH_BRANCH].call_args
-        self.assertEqual(pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pushed.kwargs[LEASE], PR_HEAD_SHA)
+        pushed = mocks[fixing.PUSH_BRANCH].call_args
+        self.assertEqual(pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
     _crashes = UnmeasuredDebtTest._crashes
 
 
 class UnmeasuredDebtRetryTest(
-    unittest.TestCase, _SizeGateFixtureMixin, _FrozenPairMixin,
+    unittest.TestCase, support._SizeGateFixtureMixin, _FrozenPairMixin,
 ):
     """The tick after the one that pushed and recorded nothing else."""
 
-    _run_fix_round = _SizeGateFixtureMixin._run_stranded_round
+    _run_fix_round = support._SizeGateFixtureMixin._run_stranded_round
 
     def test_the_retry_publishes_it_first(self) -> None:
         # The reconciliation ahead of every handler finds the debt and
@@ -252,16 +241,16 @@ class UnmeasuredDebtRetryTest(
         scenario = self._crashed_before_the_settlement()
 
         mocks = self._route_to_the_stage(
-            scenario.github, scenario.github.get_issue(ISSUE),
+            scenario.github, scenario.github.get_issue(fixing.ISSUE),
         )
 
-        first = mocks[PUSH_BRANCH].call_args_list[0]
-        self.assertEqual(first.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
+        first = mocks[fixing.PUSH_BRANCH].call_args_list[0]
+        self.assertEqual(first.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
         # Leased against where the pull request is standing NOW, which the
         # crashed push already moved it to: named and pinned at the same
         # commit, the request is the atomic proof that the work is really
         # there and rejects outright if somebody moved it in between.
-        self.assertEqual(first.kwargs[LEASE], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(first.kwargs[LEASE], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_the_retry_closes_what_the_debt_carried(self) -> None:
         # And the recovery closes it: the receipt names what reached the
@@ -270,15 +259,15 @@ class UnmeasuredDebtRetryTest(
         scenario = self._crashed_before_the_settlement()
 
         self._route_to_the_stage(
-            scenario.github, scenario.github.get_issue(ISSUE),
+            scenario.github, scenario.github.get_issue(fixing.ISSUE),
         )
 
         pinned = self._pinned(scenario)
         self.assertEqual(
-            pinned[support.KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA,
+            pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )
         self.assertIsNone(pinned[support.KEY_APPROVED_SHA])
-        self.assertEqual(pinned[REVIEW_ROUND], SPENT_ROUND)
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], SPENT_ROUND)
 
     def _crashed_before_the_settlement(self):
         """One tick that pushed and died before it recorded anything."""

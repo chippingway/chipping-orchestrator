@@ -19,58 +19,17 @@ so it counts no second round.
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
-from tests.workflow.stages.fixing import bounce_gate_support as support, fixing_test_support as fixing
+from orchestrator import config
+from tests.workflow import fixtures
+from tests.workflow.stages.fixing import (
+    bounce_gate_support as support,
+    fixing_test_support as fixing,
+    published_gate_support as published_gate,
+)
 
-ADDED_LINES = support.ADDED_LINES
-AHEAD_BEHIND = support.AHEAD_BEHIND
-CANDIDATE_COMMIT = support.CANDIDATE_COMMIT
-FETCHED_TIP = support.FETCHED_TIP
-FrozenCommit = support.FrozenCommit
-HEAD_SHAS = support.HEAD_SHAS
-CEILING = support.CEILING
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-GET_PR = support.GET_PR
-KEY_ADDITIONS = support.KEY_ADDITIONS
-KEY_APPROVED_LEASE = support.KEY_APPROVED_LEASE
-KEY_APPROVED_SHA = support.KEY_APPROVED_SHA
-KEY_BASE_SHA = support.KEY_BASE_SHA
-KEY_CANDIDATE_SHA = support.KEY_CANDIDATE_SHA
-KEY_PUBLISHED_SHA = support.KEY_PUBLISHED_SHA
-KEY_RECEIPT_LEASE = support.KEY_RECEIPT_LEASE
-KEY_RECEIPT_SHA = support.KEY_RECEIPT_SHA
-KEY_SOURCE_STAGE = support.KEY_SOURCE_STAGE
-KEY_SPENDS = support.KEY_SPENDS
-LABEL_DECOMPOSING = support.LABEL_DECOMPOSING
-LEASE = support.LEASE
-MAX_ADDED_LINES = support.MAX_ADDED_LINES
-MEASURED_BASE_SHA = support.MEASURED_BASE_SHA
-MOVED_HEAD = support.MOVED_HEAD
-NOTHING_AHEAD = support.NOTHING_AHEAD
-ONE_COMMIT = support.ONE_COMMIT
-PARK_MEASUREMENT_FAILED = support.PARK_MEASUREMENT_FAILED
 PARK_UNPROVED_BRANCH = "stranded_unproved"
-PAST_THE_CEILING = support.PAST_THE_CEILING
-PUBLICATION_HEAD = support.PUBLICATION_HEAD
-REVISION = support.REVISION
-SEEDED_ROUND = support.SEEDED_ROUND
-SEVERAL_COMMITS = support.SEVERAL_COMMITS
-SPENT_ROUND = support.SPENT_ROUND
-STRANDED_CANDIDATE = support.STRANDED_CANDIDATE
-UNDER_THE_CEILING = support.UNDER_THE_CEILING
-_ClosedUnderTheProbe = support._ClosedUnderTheProbe
-
-AWAITING_HUMAN = fixing.AWAITING_HUMAN
-FIXING = fixing.FIXING
-ISSUE = fixing.ISSUE
-PARK_REASON = fixing.PARK_REASON
-PENDING_FIX_REVIEWER_COMMENT_ID = fixing.PENDING_FIX_REVIEWER_COMMENT_ID
-PR_NUMBER = fixing.PR_NUMBER
-PUSH_BRANCH = fixing.PUSH_BRANCH
-REVIEW_ROUND = fixing.REVIEW_ROUND
-RUN_AGENT = fixing.RUN_AGENT
-config = fixing.config
-patch = fixing.patch
 
 
 class GatedBounceTest(unittest.TestCase, support._GatedBounceMixin):
@@ -83,25 +42,25 @@ class GatedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # -- so a round killed several commits in meets the ceiling on their
         # total rather than on the last one's diff, and one push carries the
         # tip either way.
-        for ahead in (ONE_COMMIT, SEVERAL_COMMITS):
+        for ahead in (support.ONE_COMMIT, support.SEVERAL_COMMITS):
             with self.subTest(ahead=ahead[0]):
                 scenario = self._seed_gated_bounce()
 
                 mocks = self._bounce(
                     scenario,
-                    **{AHEAD_BEHIND: ahead, ADDED_LINES: UNDER_THE_CEILING},
+                    **{support.AHEAD_BEHIND: ahead, support.ADDED_LINES: support.UNDER_THE_CEILING},
                 )
 
-                mocks[RUN_AGENT].assert_not_called()
-                mocks[COUNT_ADDED_LINES].assert_called_once()
+                mocks[fixing.RUN_AGENT].assert_not_called()
+                mocks[support.COUNT_ADDED_LINES].assert_called_once()
                 self.assertEqual(
-                    mocks[COUNT_ADDED_LINES].call_args.args[1:],
-                    (MEASURED_BASE_SHA, STRANDED_CANDIDATE),
+                    mocks[support.COUNT_ADDED_LINES].call_args.args[1:],
+                    (fixtures.MEASURED_BASE_SHA, fixtures.MEASURED_CANDIDATE_SHA),
                 )
                 pushed = self._assert_pushed_once(mocks)
-                self.assertEqual(pushed.kwargs[REVISION], STRANDED_CANDIDATE)
-                self.assertEqual(pushed.kwargs[LEASE], PUBLICATION_HEAD)
-                self._assert_bounced(scenario, round_n=SPENT_ROUND)
+                self.assertEqual(pushed.kwargs[support.REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+                self.assertEqual(pushed.kwargs[support.LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
+                self._assert_bounced(scenario, round_n=support.SPENT_ROUND)
 
     def test_a_landed_bounce_leaves_a_receipt(self) -> None:
         # The receipt names what this branch put on the remote and the head it
@@ -110,11 +69,11 @@ class GatedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # push having landed.
         scenario = self._seed_gated_bounce()
 
-        self._bounce(scenario, added_lines=UNDER_THE_CEILING)
+        self._bounce(scenario, added_lines=support.UNDER_THE_CEILING)
 
         pinned = self._pinned(scenario)
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], STRANDED_CANDIDATE)
-        self.assertEqual(pinned[KEY_RECEIPT_LEASE], PUBLICATION_HEAD)
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_RECEIPT_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
 
 class HeldBounceTest(unittest.TestCase, support._GatedBounceMixin):
@@ -122,12 +81,12 @@ class HeldBounceTest(unittest.TestCase, support._GatedBounceMixin):
 
     def setUp(self) -> None:
         self.scenario = self._seed_gated_bounce()
-        with patch.object(config, MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             self.mocks = self._bounce(
                 self.scenario,
                 **{
-                    AHEAD_BEHIND: SEVERAL_COMMITS,
-                    ADDED_LINES: PAST_THE_CEILING,
+                    support.AHEAD_BEHIND: support.SEVERAL_COMMITS,
+                    support.ADDED_LINES: support.PAST_THE_CEILING,
                 },
             )
 
@@ -138,7 +97,7 @@ class HeldBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # is still deciding about.
         self._assert_held(self.scenario, self.mocks)
         self.assertEqual(
-            self.scenario.github.label_history, [(ISSUE, LABEL_DECOMPOSING)],
+            self.scenario.github.label_history, [(fixing.ISSUE, fixtures.LABEL_DECOMPOSING)],
         )
 
     def test_the_hold_records_what_it_was_entered_on(self) -> None:
@@ -147,11 +106,11 @@ class HeldBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # publication the reading was taken over.
         pinned = self._pinned(self.scenario)
 
-        self.assertEqual(pinned[KEY_ADDITIONS], PAST_THE_CEILING)
-        self.assertEqual(pinned[KEY_BASE_SHA], MEASURED_BASE_SHA)
-        self.assertEqual(pinned[KEY_CANDIDATE_SHA], STRANDED_CANDIDATE)
-        self.assertEqual(pinned[KEY_PUBLISHED_SHA], PUBLICATION_HEAD)
-        self.assertEqual(pinned[KEY_SOURCE_STAGE], FIXING)
+        self.assertEqual(pinned[support.KEY_ADDITIONS], support.PAST_THE_CEILING)
+        self.assertEqual(pinned[support.KEY_BASE_SHA], fixtures.MEASURED_BASE_SHA)
+        self.assertEqual(pinned[support.KEY_CANDIDATE_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_PUBLISHED_SHA], fixtures.DEFAULT_PR_HEAD_SHA)
+        self.assertEqual(pinned[support.KEY_SOURCE_STAGE], fixtures.LABEL_FIXING)
 
     def test_the_hold_spends_round_and_bookmarks(self) -> None:
         # A held fix supersedes the head the reviewer rejected exactly as a
@@ -161,8 +120,8 @@ class HeldBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # with no later tick going back for them.
         pinned = self._pinned(self.scenario)
 
-        self.assertEqual(pinned[REVIEW_ROUND], SPENT_ROUND)
-        self.assertIsNone(pinned[PENDING_FIX_REVIEWER_COMMENT_ID])
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], support.SPENT_ROUND)
+        self.assertIsNone(pinned[fixing.PENDING_FIX_REVIEWER_COMMENT_ID])
 
 
 class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
@@ -175,16 +134,16 @@ class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # is pushed, and the bounce does not relabel over a commit the pull
         # request never received.
         scenario = self._seed_gated_bounce()
-        scenario.github.get_pr(PR_NUMBER).head.sha = MOVED_HEAD
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = support.MOVED_HEAD
 
-        mocks = self._bounce(scenario, added_lines=UNDER_THE_CEILING)
+        mocks = self._bounce(scenario, added_lines=support.UNDER_THE_CEILING)
 
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         self._assert_held(scenario, mocks)
         pinned = self._pinned(scenario)
-        self.assertTrue(pinned[AWAITING_HUMAN])
-        self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
-        self.assertEqual(pinned[REVIEW_ROUND], SEEDED_ROUND)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED)
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], support.SEEDED_ROUND)
 
     def test_a_closed_pull_request_refuses(self) -> None:
         # A closed pull request has nowhere for the push to land, so a reading
@@ -194,19 +153,19 @@ class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         scenario = self._seed_gated_bounce()
 
         with patch.object(
-            scenario.github, GET_PR,
-            side_effect=_ClosedUnderTheProbe(scenario.github, PR_NUMBER),
+            scenario.github, support.GET_PR,
+            side_effect=support._ClosedUnderTheProbe(scenario.github, fixing.PR_NUMBER),
         ):
-            mocks = self._bounce(scenario, added_lines=UNDER_THE_CEILING)
+            mocks = self._bounce(scenario, added_lines=support.UNDER_THE_CEILING)
 
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         self._assert_held(scenario, mocks)
         # The preflight read an OPEN pull request, so nothing was drained to a
         # terminal: what refused is the gate, on its own reading.
         self.assertEqual(scenario.github.label_history, [])
         pinned = self._pinned(scenario)
-        self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
-        self.assertEqual(pinned[REVIEW_ROUND], SEEDED_ROUND)
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED)
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], support.SEEDED_ROUND)
 
     def test_a_missed_push_leaves_the_retry_owed(self) -> None:
         # The reading allowed the candidate and the push did not land, so the
@@ -220,15 +179,15 @@ class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         scenario = self._seed_gated_bounce()
 
         mocks = self._bounce(
-            scenario, added_lines=UNDER_THE_CEILING, push_branch=False,
+            scenario, added_lines=support.UNDER_THE_CEILING, push_branch=False,
         )
 
         self._assert_pushed_once(mocks)
         pinned = self._pinned(scenario)
-        self.assertEqual(pinned[KEY_APPROVED_SHA], STRANDED_CANDIDATE)
-        self.assertEqual(pinned[KEY_APPROVED_LEASE], PUBLICATION_HEAD)
-        self.assertIn([REVIEW_ROUND, SPENT_ROUND], pinned[KEY_SPENDS])
-        self._assert_bounced(scenario, round_n=SEEDED_ROUND)
+        self.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_APPROVED_LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
+        self.assertIn([fixing.REVIEW_ROUND, support.SPENT_ROUND], pinned[support.KEY_SPENDS])
+        self._assert_bounced(scenario, round_n=support.SEEDED_ROUND)
 
     def test_a_bounce_behind_a_push_counts_once(self) -> None:
         # The tick that published the stranded commit died before its relabel,
@@ -237,31 +196,31 @@ class RefusedBounceTest(unittest.TestCase, support._GatedBounceMixin):
         # measured or pushed and the round that push already spent is not
         # spent again -- the bounce itself still lands.
         scenario = self._seed_gated_bounce(**{
-            REVIEW_ROUND: SPENT_ROUND,
-            **support.receipt_group(
-                STRANDED_CANDIDATE,
-                lease=PUBLICATION_HEAD,
-                pull_request=PR_NUMBER,
+            fixing.REVIEW_ROUND: support.SPENT_ROUND,
+            **published_gate.receipt_group(
+                fixtures.MEASURED_CANDIDATE_SHA,
+                lease=fixtures.DEFAULT_PR_HEAD_SHA,
+                pull_request=fixing.PR_NUMBER,
             ),
         })
-        scenario.github.get_pr(PR_NUMBER).head.sha = STRANDED_CANDIDATE
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = fixtures.MEASURED_CANDIDATE_SHA
 
         mocks = self._bounce(
             scenario,
             **{
-                AHEAD_BEHIND: NOTHING_AHEAD,
+                support.AHEAD_BEHIND: support.NOTHING_AHEAD,
                 # "Level with its publication" is one commit named three
                 # times: the remote the landed push left, the head the
                 # checkout is standing on, and the pull request's own.
-                FETCHED_TIP: STRANDED_CANDIDATE,
-                HEAD_SHAS: (STRANDED_CANDIDATE,),
-                ADDED_LINES: UNDER_THE_CEILING,
+                support.FETCHED_TIP: fixtures.MEASURED_CANDIDATE_SHA,
+                support.HEAD_SHAS: (fixtures.MEASURED_CANDIDATE_SHA,),
+                support.ADDED_LINES: support.UNDER_THE_CEILING,
             },
         )
 
-        mocks[COUNT_ADDED_LINES].assert_not_called()
-        mocks[PUSH_BRANCH].assert_not_called()
-        self._assert_bounced(scenario, round_n=SPENT_ROUND)
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
+        mocks[fixing.PUSH_BRANCH].assert_not_called()
+        self._assert_bounced(scenario, round_n=support.SPENT_ROUND)
 
 
 class CheckoutRaceRefusalTest(unittest.TestCase, support._GatedBounceMixin):
@@ -285,17 +244,17 @@ class CheckoutRaceRefusalTest(unittest.TestCase, support._GatedBounceMixin):
         mocks = self._bounce(
             scenario,
             **{
-                ADDED_LINES: UNDER_THE_CEILING,
+                support.ADDED_LINES: support.UNDER_THE_CEILING,
                 # Frozen before the count, and something else by the time the
                 # re-proof reads it -- with the gate agreeing about where the
                 # checkout ended up, so nothing downstream would catch it:
                 # unfrozen, this tick measures and pushes the later commit.
-                HEAD_SHAS: (STRANDED_CANDIDATE, MOVED_HEAD),
-                CANDIDATE_COMMIT: FrozenCommit(sha=MOVED_HEAD),
+                support.HEAD_SHAS: (fixtures.MEASURED_CANDIDATE_SHA, support.MOVED_HEAD),
+                support.CANDIDATE_COMMIT: published_gate.FrozenCommit(sha=support.MOVED_HEAD),
             },
         )
 
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         self._assert_refused_without_a_reading(scenario, mocks)
 
     def test_a_checkout_that_moved_refuses(self) -> None:
@@ -311,32 +270,32 @@ class CheckoutRaceRefusalTest(unittest.TestCase, support._GatedBounceMixin):
         mocks = self._bounce(
             scenario,
             **{
-                ADDED_LINES: UNDER_THE_CEILING,
+                support.ADDED_LINES: support.UNDER_THE_CEILING,
                 # What the branch-placement probe counted, and what the gate
                 # finds the checkout standing on a moment later.
-                HEAD_SHAS: (STRANDED_CANDIDATE,),
-                CANDIDATE_COMMIT: FrozenCommit(sha=MOVED_HEAD),
+                support.HEAD_SHAS: (fixtures.MEASURED_CANDIDATE_SHA,),
+                support.CANDIDATE_COMMIT: published_gate.FrozenCommit(sha=support.MOVED_HEAD),
             },
         )
 
-        mocks[COUNT_ADDED_LINES].assert_not_called()
+        mocks[support.COUNT_ADDED_LINES].assert_not_called()
         self._assert_held(scenario, mocks)
         pinned = self._pinned(scenario)
-        self.assertTrue(pinned[AWAITING_HUMAN])
-        self.assertEqual(pinned[PARK_REASON], PARK_MEASUREMENT_FAILED)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], support.PARK_MEASUREMENT_FAILED)
         self._assert_nothing_spent(pinned)
 
     def _assert_refused_without_a_reading(self, scenario, mocks) -> None:
         """The bounce that never reached the gate: held under its own park."""
         self._assert_held(scenario, mocks)
         pinned = self._pinned(scenario)
-        self.assertTrue(pinned[AWAITING_HUMAN])
-        self.assertEqual(pinned[PARK_REASON], PARK_UNPROVED_BRANCH)
+        self.assertTrue(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], PARK_UNPROVED_BRANCH)
         self._assert_nothing_spent(pinned)
 
     def _assert_nothing_spent(self, pinned) -> None:
         """No round counted and the bookmark left for a round that can vouch."""
-        self.assertEqual(pinned[REVIEW_ROUND], SEEDED_ROUND)
+        self.assertEqual(pinned[fixing.REVIEW_ROUND], support.SEEDED_ROUND)
         self.assertEqual(
-            pinned[PENDING_FIX_REVIEWER_COMMENT_ID], fixing.REVIEWER_FEEDBACK_ID,
+            pinned[fixing.PENDING_FIX_REVIEWER_COMMENT_ID], fixing.REVIEWER_FEEDBACK_ID,
         )

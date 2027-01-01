@@ -20,15 +20,14 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.git.measurement.models import (
-    MeasurementFailure,
-)
+from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.fixing.bookmarks import (
     _cleared_pending_fix_bookmarks,
 )
 from orchestrator.workflow.stages.implementing import late_push as _late_push
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
@@ -37,22 +36,11 @@ from tests.workflow.stages.fixing.test_late_dispatch import (
     _FrozenPairMixin,
 )
 
-ISSUE = fixing.ISSUE
-CEILING = support.CEILING
-PAST_THE_CEILING = support.PAST_THE_CEILING
-LABEL_DECOMPOSING = support.LABEL_DECOMPOSING
-
 KEY_SPENDS = "late_spends"
-KEY_RECEIPT_SHA = support.KEY_RECEIPT_SHA
 PUBLICATION_PAID = "_publication_paid"
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-PUSH_BRANCH = fixing.PUSH_BRANCH
 # The two keywords a gated push names its commit and pins its ref by.
 REVISION = "revision"
 LEASE = "force_with_lease"
-KEY_APPROVED_SHA = support.KEY_APPROVED_SHA
-PUSH_BRANCH = fixing.PUSH_BRANCH
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
 KEY_REVIEW_ROUND = "review_round"
 KEY_PENDING_FIX_AT = "pending_fix_at"
 KEY_PENDING_COMMENT = "pending_fix_reviewer_comment_id"
@@ -86,7 +74,7 @@ CONSUMED_BATCH = MappingProxyType({
 
 # A count that never happened, which leaves the pair on the comment with no
 # number beside it -- the same shape a crash between the two leaves.
-UNCOUNTED = MeasurementFailure.DIFF_UNREADABLE
+UNCOUNTED = support.MeasurementFailure.DIFF_UNREADABLE
 
 
 # One whole member of a recorded group, one cleared bookmark, and one whose
@@ -95,7 +83,7 @@ UNCOUNTED = MeasurementFailure.DIFF_UNREADABLE
 _ROUND = (KEY_REVIEW_ROUND, 2)
 _CLEARED = (KEY_PENDING_FIX_AT, None)
 _UNCARRIABLE = ("docs_settled_sha", "{}")
-_SETTLED = ("docs_settled_sha", MEASURED_CANDIDATE_SHA)
+_SETTLED = ("docs_settled_sha", fixtures.MEASURED_CANDIDATE_SHA)
 
 
 def _recorded(*members) -> list:
@@ -121,7 +109,7 @@ class _DiesPastTheReceipt:
 
 def _pinned(github) -> dict:
     """The pinned comment this issue carries, read back after a tick."""
-    return github.pinned_data(ISSUE)
+    return github.pinned_data(fixing.ISSUE)
 
 
 class FrozenSpendsPersistenceTest(unittest.TestCase, _FrozenPairMixin):
@@ -134,8 +122,8 @@ class FrozenSpendsPersistenceTest(unittest.TestCase, _FrozenPairMixin):
         # it owed.
         scenario = self._seeded_fix_round()
 
-        with patch.object(fixing.config, support.MAX_ADDED_LINES, CEILING):
-            self._run_fix_round(scenario, added_lines=PAST_THE_CEILING)
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
+            self._run_fix_round(scenario, added_lines=support.PAST_THE_CEILING)
 
         # The routed hold spent it and the write that carried the count
         # dropped it: nothing is left for a later cycle to be handed. The
@@ -153,7 +141,7 @@ class FrozenSpendsPersistenceTest(unittest.TestCase, _FrozenPairMixin):
         # is there for the tick that takes the reading.
         scenario = self._seeded_fix_round()
 
-        with patch.object(fixing.config, support.MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             self._run_fix_round(
                 scenario, added_lines=UNCOUNTED,
             )
@@ -187,13 +175,13 @@ class FrozenSpendsRestoredTest(unittest.TestCase, _FrozenPairMixin):
         # commit and the resumed stage finds nothing left to push.
         github = self._frozen_with_spends()
 
-        with patch.object(fixing.config, support.MAX_ADDED_LINES, CEILING):
+        with patch.object(config, support.MAX_ADDED_LINES, support.CEILING):
             dispatched, _mocks = self._routed(
-                github, added_lines=PAST_THE_CEILING,
+                github, added_lines=support.PAST_THE_CEILING,
             )
 
         dispatched.assert_not_called()
-        self.assertEqual(github.label_history, [(ISSUE, LABEL_DECOMPOSING)])
+        self.assertEqual(github.label_history, [(fixing.ISSUE, fixtures.LABEL_DECOMPOSING)])
         pinned = _pinned(github)
         self.assertEqual(pinned[KEY_REVIEW_ROUND], ROUND_SPENT)
         self.assertIsNone(pinned[KEY_PENDING_FIX_AT])
@@ -222,13 +210,13 @@ class FrozenSpendsRestoredTest(unittest.TestCase, _FrozenPairMixin):
         pinned = _pinned(github)
         pinned.update(CONSUMED_BATCH)
         pinned[KEY_SPENDS] = list(FROZEN_SPENDS)
-        github.seed_state(ISSUE, **pinned)
+        github.seed_state(fixing.ISSUE, **pinned)
         return github
 
     def _routed(self, github, **run_options):
         """Route the tick the dispatcher takes over the issue this seeded."""
         return self._route(
-            github, github.get_issue(ISSUE), **run_options,
+            github, github.get_issue(fixing.ISSUE), **run_options,
         )
 
 
@@ -331,9 +319,9 @@ class RecoveredRoundEndToEndTest(unittest.TestCase, _FrozenPairMixin):
 
         mocks = self._run_the_stage(github)
 
-        pushed = mocks[PUSH_BRANCH].call_args
-        self.assertEqual(pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pushed.kwargs[LEASE], fixing.PR_HEAD_SHA)
+        pushed = mocks[fixing.PUSH_BRANCH].call_args
+        self.assertEqual(pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
     def test_a_crash_past_the_receipt_keeps_the_round(self) -> None:
         # The window a second write opens. There is no tick behind this push
@@ -350,12 +338,12 @@ class RecoveredRoundEndToEndTest(unittest.TestCase, _FrozenPairMixin):
             self._run_the_stage(github)
 
         pinned = _pinned(github)
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
         self.assertEqual(pinned[KEY_REVIEW_ROUND], ROUND_SPENT)
         self.assertIsNone(pinned[KEY_PENDING_COMMENT])
 
     def _run_the_stage(self, github):
         """One dispatched tick, with the real fixing handler behind it."""
-        return self._route_to_the_stage(github, github.get_issue(ISSUE))
+        return self._route_to_the_stage(github, github.get_issue(fixing.ISSUE))
 
     _frozen_with_spends = FrozenSpendsRestoredTest._frozen_with_spends

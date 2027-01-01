@@ -5,77 +5,43 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
+from orchestrator import config
 from orchestrator.workflow.engine import conversation_prompts as _conversation_prompts
+from orchestrator.workflow.stages.fixing import bookmarks as _bookmarks, continue_command as _continue_command
+from tests.support import fakes
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import fixing_test_support as support
-
-ADVANCED_PR_COMMENT_WATERMARK = support.ADVANCED_PR_COMMENT_WATERMARK
-ALLOWED_AUTHOR = support.ALLOWED_AUTHOR
-ALLOWED_AUTHORS_CONFIG = support.ALLOWED_AUTHORS_CONFIG
-BATCH_INLINE_IDS = support.BATCH_INLINE_IDS
-BATCH_INLINE_SECOND_ID = support.BATCH_INLINE_SECOND_ID
-BATCH_ISSUE_IDS = support.BATCH_ISSUE_IDS
-BATCH_PR_CONVERSATION_ID = support.BATCH_PR_CONVERSATION_ID
-BATCH_SUMMARY_ID = support.BATCH_SUMMARY_ID
-BATCH_SUMMARY_IDS = support.BATCH_SUMMARY_IDS
-BRANCH = support.BRANCH
-FIXING = support.FIXING
-FakeComment = support.FakeComment
-FakeGitHubClient = support.FakeGitHubClient
-FakePR = support.FakePR
-FakePRRef = support.FakePRRef
-FakeUser = support.FakeUser
-ID_LIST_KEY = support.ID_LIST_KEY
-ISSUE = support.ISSUE
-MAX_ID_KEY = support.MAX_ID_KEY
-MISSING_ANCHOR_ID = support.MISSING_ANCHOR_ID
-ORCHESTRATOR = support.ORCHESTRATOR
-PENDING_FIX_AT = support.PENDING_FIX_AT
-PENDING_FIX_AT_TS = support.PENDING_FIX_AT_TS
-PENDING_FIX_ISSUE_IDS = support.PENDING_FIX_ISSUE_IDS
-PENDING_FIX_ISSUE_MAX_ID = support.PENDING_FIX_ISSUE_MAX_ID
-PENDING_FIX_REVIEWER_COMMENT_ID = support.PENDING_FIX_REVIEWER_COMMENT_ID
-PENDING_FIX_REVIEW_IDS = support.PENDING_FIX_REVIEW_IDS
-PENDING_FIX_REVIEW_MAX_ID = support.PENDING_FIX_REVIEW_MAX_ID
-PENDING_FIX_REVIEW_SUMMARY_IDS = support.PENDING_FIX_REVIEW_SUMMARY_IDS
-PENDING_FIX_REVIEW_SUMMARY_MAX_ID = support.PENDING_FIX_REVIEW_SUMMARY_MAX_ID
-PR_HEAD_SHA = support.PR_HEAD_SHA
-PR_NUMBER = support.PR_NUMBER
-_clear_pending_fix_bookmarks = support._clear_pending_fix_bookmarks
-_pending_fix_id_set = support._pending_fix_id_set
-_reconstruct_pending_fix_batch = support._reconstruct_pending_fix_batch
-config = support.config
-make_issue = support.make_issue
-patch = support.patch
 
 
 class _ReviewerAnchorFixtureMixin:
     def _pr_with_reviewer_anchor(
         self,
         *,
-        anchor_id: int = BATCH_PR_CONVERSATION_ID,
+        anchor_id: int = support.BATCH_PR_CONVERSATION_ID,
     ):
         # Validating-route shape: no `pending_fix_*_ids`, no `pending_fix_at`,
         # just the orchestrator-authored reviewer-feedback PR comment whose id
         # the validating handoff recorded. It carries the hidden
         # orchestrator marker like the real post, so a rescan would filter it --
         # only the anchor id re-surfaces it for the replay.
-        issue = make_issue(ISSUE, label=FIXING)
-        reviewer = FakeComment(
+        issue = fakes.make_issue(support.ISSUE, label=fixtures.LABEL_FIXING)
+        reviewer = fakes.FakeComment(
             id=anchor_id,
             body=(
                 ":eyes: codex review (round 1/3) requested changes:\n\n"
                 "please fix the docstring ordering\n\n<!--orchestrator-comment-->"
             ),
-            user=FakeUser(ORCHESTRATOR),
+            user=fakes.FakeUser(support.ORCHESTRATOR),
         )
-        pr = FakePR(
-            number=PR_NUMBER,
-            head_branch=BRANCH,
-            head=FakePRRef(sha=PR_HEAD_SHA),
+        pr = fakes.FakePR(
+            number=support.PR_NUMBER,
+            head_branch=support.BRANCH,
+            head=fakes.FakePRRef(sha=fixtures.DEFAULT_PR_HEAD_SHA),
             issue_comments=[reviewer],
         )
-        gh = FakeGitHubClient()
+        gh = fakes.FakeGitHubClient()
         gh.add_issue(issue)
         gh.add_pr(pr)
         return gh, issue, pr
@@ -91,17 +57,17 @@ class ReviewerAnchorReconstructionTest(
         # though it is orchestrator-authored and the watermark has advanced.
         gh, issue, pr = self._pr_with_reviewer_anchor()
         gh.seed_state(
-            ISSUE,
-            pr_last_comment_id=ADVANCED_PR_COMMENT_WATERMARK,
-            pending_fix_reviewer_comment_id=BATCH_PR_CONVERSATION_ID,
+            support.ISSUE,
+            pr_last_comment_id=support.ADVANCED_PR_COMMENT_WATERMARK,
+            pending_fix_reviewer_comment_id=support.BATCH_PR_CONVERSATION_ID,
         )
         state = gh.read_pinned_state(issue)
 
-        batch = _reconstruct_pending_fix_batch(gh, issue, pr, state).all_items
+        batch = _continue_command._reconstruct_pending_fix_batch(gh, issue, pr, state).all_items
 
         self.assertEqual(
             [feedback_item.id for feedback_item in batch],
-            [BATCH_PR_CONVERSATION_ID],
+            [support.BATCH_PR_CONVERSATION_ID],
         )
         self._prompt = _conversation_prompts._build_pr_comment_followup(batch)
         self.assertIn("please fix the docstring ordering", self._prompt)
@@ -112,18 +78,18 @@ class ReviewerAnchorReconstructionTest(
         # login -- it is prepended OUTSIDE `filter_trusted`.
         gh, issue, pr = self._pr_with_reviewer_anchor()
         gh.seed_state(
-            ISSUE,
-            pr_last_comment_id=ADVANCED_PR_COMMENT_WATERMARK,
-            pending_fix_reviewer_comment_id=BATCH_PR_CONVERSATION_ID,
+            support.ISSUE,
+            pr_last_comment_id=support.ADVANCED_PR_COMMENT_WATERMARK,
+            pending_fix_reviewer_comment_id=support.BATCH_PR_CONVERSATION_ID,
         )
         state = gh.read_pinned_state(issue)
 
-        with patch.object(config, ALLOWED_AUTHORS_CONFIG, (ALLOWED_AUTHOR,)):
-            batch = _reconstruct_pending_fix_batch(gh, issue, pr, state).all_items
+        with patch.object(config, support.ALLOWED_AUTHORS_CONFIG, (support.ALLOWED_AUTHOR,)):
+            batch = _continue_command._reconstruct_pending_fix_batch(gh, issue, pr, state).all_items
 
         self.assertEqual(
             [feedback_item.id for feedback_item in batch],
-            [BATCH_PR_CONVERSATION_ID],
+            [support.BATCH_PR_CONVERSATION_ID],
         )
 
     def test_pending_fix_at_ignores_anchor(self) -> None:
@@ -132,15 +98,15 @@ class ReviewerAnchorReconstructionTest(
         # route discriminator gates it out.
         gh, issue, pr = self._pr_with_reviewer_anchor()
         gh.seed_state(
-            ISSUE,
-            pr_last_comment_id=ADVANCED_PR_COMMENT_WATERMARK,
-            pending_fix_at=PENDING_FIX_AT_TS,
-            pending_fix_reviewer_comment_id=BATCH_PR_CONVERSATION_ID,
+            support.ISSUE,
+            pr_last_comment_id=support.ADVANCED_PR_COMMENT_WATERMARK,
+            pending_fix_at=support.PENDING_FIX_AT_TS,
+            pending_fix_reviewer_comment_id=support.BATCH_PR_CONVERSATION_ID,
         )
         state = gh.read_pinned_state(issue)
 
         self.assertEqual(
-            _reconstruct_pending_fix_batch(gh, issue, pr, state).all_items, [],
+            _continue_command._reconstruct_pending_fix_batch(gh, issue, pr, state).all_items, [],
         )
 
     def test_missing_anchor_comment_yields_empty(self) -> None:
@@ -149,14 +115,14 @@ class ReviewerAnchorReconstructionTest(
         # batch so the caller's refusal holds.
         gh, issue, pr = self._pr_with_reviewer_anchor()
         gh.seed_state(
-            ISSUE,
-            pr_last_comment_id=ADVANCED_PR_COMMENT_WATERMARK,
-            pending_fix_reviewer_comment_id=MISSING_ANCHOR_ID,
+            support.ISSUE,
+            pr_last_comment_id=support.ADVANCED_PR_COMMENT_WATERMARK,
+            pending_fix_reviewer_comment_id=support.MISSING_ANCHOR_ID,
         )
         state = gh.read_pinned_state(issue)
 
         self.assertEqual(
-            _reconstruct_pending_fix_batch(gh, issue, pr, state).all_items, [],
+            _continue_command._reconstruct_pending_fix_batch(gh, issue, pr, state).all_items, [],
         )
 
     def test_id_set_reads_the_list_alone(self) -> None:
@@ -164,53 +130,55 @@ class ReviewerAnchorReconstructionTest(
 
         # The recorded list is the batch, read verbatim -- the max id beside it
         # says nothing about which members it had.
-        listed = PinnedState(state_data={ID_LIST_KEY: [3, 1, 2], MAX_ID_KEY: 9})
-        self.assertEqual(_pending_fix_id_set(listed, ID_LIST_KEY), {1, 2, 3})
+        listed = PinnedState(
+            state_data={support.ID_LIST_KEY: [3, 1, 2], support.MAX_ID_KEY: 9},
+        )
+        self.assertEqual(_bookmarks._pending_fix_id_set(listed, support.ID_LIST_KEY), {1, 2, 3})
         # Nothing stands in for a list that is missing, empty, or damaged: not
         # the max id, not a lone id, and not the members of a list that do
         # read. A string or a float is no id, and neither is a bool, which is
         # an int subclass a stray `True` would read as id 1.
         for recorded in (
-            {MAX_ID_KEY: 9},
-            {ID_LIST_KEY: []},
-            {ID_LIST_KEY: None},
-            {ID_LIST_KEY: 9},
-            {ID_LIST_KEY: "9"},
-            {ID_LIST_KEY: ["9"]},
-            {ID_LIST_KEY: [9.0]},
-            {ID_LIST_KEY: [True]},
-            {ID_LIST_KEY: [3, "4"]},
+            {support.MAX_ID_KEY: 9},
+            {support.ID_LIST_KEY: []},
+            {support.ID_LIST_KEY: None},
+            {support.ID_LIST_KEY: 9},
+            {support.ID_LIST_KEY: "9"},
+            {support.ID_LIST_KEY: ["9"]},
+            {support.ID_LIST_KEY: [9.0]},
+            {support.ID_LIST_KEY: [True]},
+            {support.ID_LIST_KEY: [3, "4"]},
         ):
             with self.subTest(recorded=recorded):
                 unread = PinnedState(state_data=recorded)
-                self.assertEqual(_pending_fix_id_set(unread, ID_LIST_KEY), set())
+                self.assertEqual(_bookmarks._pending_fix_id_set(unread, support.ID_LIST_KEY), set())
 
     def test_clear_bookmarks_clears_batch_id_lists(self) -> None:
         from orchestrator.github.pinned_state import PinnedState
 
         state = PinnedState(
             state_data={
-                PENDING_FIX_AT: PENDING_FIX_AT_TS,
-                PENDING_FIX_ISSUE_MAX_ID: BATCH_PR_CONVERSATION_ID,
-                PENDING_FIX_REVIEW_MAX_ID: BATCH_INLINE_SECOND_ID,
-                PENDING_FIX_REVIEW_SUMMARY_MAX_ID: BATCH_SUMMARY_ID,
-                PENDING_FIX_ISSUE_IDS: list(BATCH_ISSUE_IDS),
-                PENDING_FIX_REVIEW_IDS: list(BATCH_INLINE_IDS),
-                PENDING_FIX_REVIEW_SUMMARY_IDS: list(BATCH_SUMMARY_IDS),
-                PENDING_FIX_REVIEWER_COMMENT_ID: BATCH_PR_CONVERSATION_ID,
+                support.PENDING_FIX_AT: support.PENDING_FIX_AT_TS,
+                support.PENDING_FIX_ISSUE_MAX_ID: support.BATCH_PR_CONVERSATION_ID,
+                support.PENDING_FIX_REVIEW_MAX_ID: support.BATCH_INLINE_SECOND_ID,
+                support.PENDING_FIX_REVIEW_SUMMARY_MAX_ID: support.BATCH_SUMMARY_ID,
+                support.PENDING_FIX_ISSUE_IDS: list(support.BATCH_ISSUE_IDS),
+                support.PENDING_FIX_REVIEW_IDS: list(support.BATCH_INLINE_IDS),
+                support.PENDING_FIX_REVIEW_SUMMARY_IDS: list(support.BATCH_SUMMARY_IDS),
+                support.PENDING_FIX_REVIEWER_COMMENT_ID: support.BATCH_PR_CONVERSATION_ID,
             }
         )
 
-        _clear_pending_fix_bookmarks(state)
+        _bookmarks._clear_pending_fix_bookmarks(state)
 
         for key in (
-            PENDING_FIX_AT,
-            PENDING_FIX_ISSUE_MAX_ID,
-            PENDING_FIX_REVIEW_MAX_ID,
-            PENDING_FIX_REVIEW_SUMMARY_MAX_ID,
-            PENDING_FIX_ISSUE_IDS,
-            PENDING_FIX_REVIEW_IDS,
-            PENDING_FIX_REVIEW_SUMMARY_IDS,
-            PENDING_FIX_REVIEWER_COMMENT_ID,
+            support.PENDING_FIX_AT,
+            support.PENDING_FIX_ISSUE_MAX_ID,
+            support.PENDING_FIX_REVIEW_MAX_ID,
+            support.PENDING_FIX_REVIEW_SUMMARY_MAX_ID,
+            support.PENDING_FIX_ISSUE_IDS,
+            support.PENDING_FIX_REVIEW_IDS,
+            support.PENDING_FIX_REVIEW_SUMMARY_IDS,
+            support.PENDING_FIX_REVIEWER_COMMENT_ID,
         ):
             self.assertIsNone(state.get(key))

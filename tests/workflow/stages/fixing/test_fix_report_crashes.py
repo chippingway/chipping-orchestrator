@@ -33,13 +33,8 @@ from tests.workflow import (
     drift_reports as _drift_world,
     fix_report_crashes as crashes,
     fix_reports as world,
+    fixtures,
     reviewed_reports as _reviewed_reports,
-)
-from tests.workflow.fixtures import (
-    LABEL_DECOMPOSING,
-    LABEL_FIXING,
-    LABEL_VALIDATING,
-    REVIEW_APPROVED_MESSAGE,
 )
 
 ISSUE = 1_794
@@ -47,10 +42,6 @@ ISSUE = 1_794
 PR = 17_940
 
 PUSH_BRANCH = "_push_branch"
-
-AWAITING_HUMAN = "awaiting_human"
-
-PARK_REASON = "park_reason"
 
 REVIEW_ROUND = "review_round"
 
@@ -127,7 +118,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         # that round's report is owed. Recognised instead, the next tick takes
         # the relabel again and nothing else: no developer run, no second
         # report, and the comment left unread for the stage that owns it.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False)
         world.replied(self)
         answered = max(reply.id for reply in self.issue.comments)
@@ -136,7 +127,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
             self.parked_resume(world.reported(), committed=False)
 
         self.assertEqual(
-            (self.pinned()[AWAITING_HUMAN],
+            (self.pinned()[fixtures.KEY_AWAITING_HUMAN],
              self.pinned().get(PR_LAST_COMMENT_ID),
              _round(self),
              len(self.published_reports())),
@@ -150,7 +141,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         handed = self.parked_resume(world.reported(), committed=False)
 
         handed[RUN_AGENT].assert_not_called()
-        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_VALIDATING))
+        self.assertEqual(self.github.label_history[-1], (ISSUE, fixtures.LABEL_VALIDATING))
         # The hand-back's write already closed the round, so the retry adds no
         # second report, spends no second round, and reads no later feedback.
         self.assertEqual(
@@ -168,7 +159,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         # a comment of their own, so the tick answers that comment rather than
         # sending the issue to a second review of the same report.
         _handed_back(self)
-        reviewed = self.reviewed(REVIEW_APPROVED_MESSAGE)
+        reviewed = self.reviewed(fixtures.REVIEW_APPROVED_MESSAGE)
         self.assertEqual(
             (reviewed[RUN_AGENT].call_count, self.pinned()[RETURNED]["report_revision"]),
             (1, self.records()[CURRENT].report_revision),
@@ -203,14 +194,14 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
             (0, self.records()[CURRENT].report_revision),
         )
         _reopens(self, **{
-            RUNS_ALLOWED: spent + GRANTED_RUNS, AWAITING_HUMAN: False, PARK_REASON: None,
+            RUNS_ALLOWED: spent + GRANTED_RUNS, fixtures.KEY_AWAITING_HUMAN: False, fixtures.KEY_PARK_REASON: None,
         })
         handed = self.parked_resume(world.reported(), committed=False)
 
         handed[RUN_AGENT].assert_not_called()
         self.assertEqual(
             (self.github.label_history[-1], self.pinned().get(PR_LAST_COMMENT_ID)),
-            ((ISSUE, LABEL_VALIDATING), answered),
+            ((ISSUE, fixtures.LABEL_VALIDATING), answered),
         )
 
     def test_a_crash_before_the_push_publishes_first(self) -> None:
@@ -221,7 +212,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         # So the candidate goes out the way every other one does -- through the
         # gate, leased to the head the pull request is standing on -- and the
         # hand-back follows the publication rather than replacing it.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False)
         world.replied(self)
         answered = max(reply.id for reply in self.issue.comments)
@@ -263,7 +254,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         # for a human no condition clearing could answer.
         for refusal, lost in _LOST_CHECKOUTS:
             with self.subTest(checkout=refusal):
-                self.seeded(ISSUE, PR, LABEL_VALIDATING)
+                self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
                 self.requested_fix(world.QUESTION_REPLY, committed=False)
                 world.replied(self)
 
@@ -285,7 +276,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
 
                 self.assertEqual(
                     _finished_by_the_retry(self, retried),
-                    (1, (1, False), (ISSUE, LABEL_VALIDATING)),
+                    (1, (1, False), (ISSUE, fixtures.LABEL_VALIDATING)),
                 )
 
 
@@ -298,7 +289,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         # Seeded off the DIRECT round, because the window belongs to neither
         # road: what either leaves is `workflow:fixing` with a report written
         # and a commit nobody published, and this tick is what reads it.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
 
         with crashes.dying_before_the_publication():
             self.requested_fix(world.reported())
@@ -310,7 +301,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
 
         held[PUSH_BRANCH].assert_not_called()
         self.assertEqual(
-            self.github.label_history[-1], (ISSUE, LABEL_DECOMPOSING),
+            self.github.label_history[-1], (ISSUE, fixtures.LABEL_DECOMPOSING),
         )
 
 
@@ -323,7 +314,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         # checkout, binds the report to the pull request it reads afresh,
         # settles the pairs the record froze and hands the round back, without
         # a developer and without a second report.
-        self.seeded(ISSUE, PR, LABEL_VALIDATING)
+        self.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
         self.requested_fix(world.QUESTION_REPLY, committed=False)
         world.replied(self)
         answered = max(reply.id for reply in self.issue.comments)
@@ -340,7 +331,7 @@ class CrashedFixRoundTest(unittest.TestCase, world._FixReportMixin):
         recovered = self.parked_resume(world.reported(), committed=False)
 
         recovered[RUN_AGENT].assert_not_called()
-        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_VALIDATING))
+        self.assertEqual(self.github.label_history[-1], (ISSUE, fixtures.LABEL_VALIDATING))
         self.assertEqual(
             (_round(self), len(self.published_reports()),
              self.pinned().get(PR_LAST_COMMENT_ID),
@@ -361,7 +352,7 @@ def _held_over_the_reading(case, mocks) -> tuple:
     return (
         case.pull_request.head.sha,
         len(case.published_reports()),
-        case.pinned()[PARK_REASON],
+        case.pinned()[fixtures.KEY_PARK_REASON],
         case.records()[DELIVERED] is None,
     )
 
@@ -384,7 +375,7 @@ def _finished_by_the_retry(case, mocks) -> tuple:
 
 def _handover(case) -> tuple:
     """The round a handover spent, and whether it left a human waiting."""
-    return case.pinned()[REVIEW_ROUND], case.pinned()[AWAITING_HUMAN]
+    return case.pinned()[REVIEW_ROUND], case.pinned()[fixtures.KEY_AWAITING_HUMAN]
 
 
 def _round(case) -> int:
@@ -399,7 +390,7 @@ def _handed_back(case) -> int:
     resume behind that reply published its report and moved the issue to
     `workflow:validating` -- the round every case here reopens.
     """
-    case.seeded(ISSUE, PR, LABEL_VALIDATING)
+    case.seeded(ISSUE, PR, fixtures.LABEL_VALIDATING)
     case.requested_fix(world.QUESTION_REPLY, committed=False)
     world.replied(case)
     case.parked_resume(world.reported(), committed=False)
@@ -414,7 +405,7 @@ def _reopens(case, **restated) -> None:
     """
     if restated:
         _reviewed_reports.restate(case, **restated)
-    case.github.apply_foreign_label(case.issue, LABEL_FIXING)
+    case.github.apply_foreign_label(case.issue, fixtures.LABEL_FIXING)
     case.pull_request.issue_comments.append(FakeComment(
         id=case.github.next_reply_id(case.issue),
         body=LATER_FEEDBACK,

@@ -36,12 +36,6 @@ ISSUE = 1_794
 
 PR_NUMBER = 17_940
 
-PUBLISHED_HEAD = fix_reports.PUBLISHED_HEAD
-
-FIXED_HEAD = fix_reports.FIXED_HEAD
-
-UNDELIVERABLE = report_delivery.UNDELIVERABLE_REPORT
-
 REVIEWER_ANCHOR = "pending_fix_reviewer_comment_id"
 
 # The developer session the pinned comment says the round's developer ran in.
@@ -55,13 +49,9 @@ RETURNED_VERDICT = "review_returned_verdict"
 
 AGENT_RUNS_USED = "agent_runs_used"
 
-# The checkout every poll reads: the commit the timed-out run left, one ahead
-# of the pull request, which has not moved.
-STRANDED = drift_reports.STRANDED
-
 # What a poll that published nothing and ran nobody did, over a pull request
 # still on the head the round opened on.
-NOTHING_DONE = (0, (), PUBLISHED_HEAD)
+NOTHING_DONE = (0, (), fix_reports.PUBLISHED_HEAD)
 
 # How often the first poll reads the pinned comment: the dispatch's and the
 # handler's readings, the subject's, and the park's preparation and commit --
@@ -78,7 +68,7 @@ FETCHED = MagicMock(returncode=0, stdout="", stderr="")
 
 # The round still unspent, the issue parked for its report, and the commit
 # recorded as undescribed work owing it.
-HELD_FOR_THE_REPORT = (0, (True, UNDELIVERABLE), (True, True))
+HELD_FOR_THE_REPORT = (0, (True, report_delivery.UNDELIVERABLE_REPORT), (True, True))
 
 # The round spent once behind its report, nobody waiting, and nothing owed.
 REPORTED_ROUND = (1, (False, None), (None, None))
@@ -167,7 +157,7 @@ class _HeldFixWorld(fix_reports._FixReportMixin):
     def reviewed(self, **run_options):
         """One routed tick over the stranded checkout, a reviewer standing by in case anything launches one."""
         reviewer = _agent(session_id=fix_reports.REVIEWER_SESSION, last_message="read it")
-        return self.dispatched(reviewer, **{**STRANDED, **run_options})
+        return self.dispatched(reviewer, **{**drift_reports.STRANDED, **run_options})
 
     def notices(self) -> int:
         """How many comments the polls behind the lost park posted on the issue."""
@@ -229,7 +219,7 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
                     patch.object(self.github, "read_pinned_state", wraps=self.github.read_pinned_state) as pins,
                     patch.object(self.github, "comments_after", wraps=self.github.comments_after) as thread,
                 ):
-                    self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
+                    self.assertEqual(self.dispatched(**drift_reports.STRANDED), NOTHING_DONE)
                     self.assertEqual(
                         (pins.call_count, [asked.args[1] for asked in thread.call_args_list]),
                         (PINNED_READS, walked),
@@ -237,7 +227,7 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
                 self.github.pinned_failures.lost.discard(ISSUE)
                 self._assert_held()
                 for _ in range(2):
-                    self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
+                    self.assertEqual(self.dispatched(**drift_reports.STRANDED), NOTHING_DONE)
                 self._assert_held()
 
     def test_a_moved_issue_holds_the_commit(self) -> None:
@@ -250,7 +240,7 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
             with self.subTest(how=how, polled=polled):
                 self.setUp()
                 if polled:
-                    self.assertEqual(self.dispatched(**STRANDED), NOTHING_DONE)
+                    self.assertEqual(self.dispatched(**drift_reports.STRANDED), NOTHING_DONE)
                 self.moved(how)
                 for _ in range(3):
                     self.assertEqual(self.reviewed(), NOTHING_DONE)
@@ -262,12 +252,12 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
         # there; its report goes out with that commit, clearing the debt and
         # the park, and the round is spent once as the pull request goes back
         # to its reviewer.
-        self.dispatched(**STRANDED)
+        self.dispatched(**drift_reports.STRANDED)
         self.assertEqual(self.held(), HELD_FOR_THE_REPORT)
         pinned = self.pinned()[DEV_SESSION_ID]
         fix_reports.replied(self, "Report on the fix in the worktree.")
-        resumed = self.dispatched(fix_reports.reported(), **STRANDED)
-        self.assertEqual(resumed, (1, (FIXED_HEAD,), FIXED_HEAD))
+        resumed = self.dispatched(fix_reports.reported(), **drift_reports.STRANDED)
+        self.assertEqual(resumed, (1, (fix_reports.FIXED_HEAD,), fix_reports.FIXED_HEAD))
         options = self.runner.call_args.kwargs["options"]
         self.assertEqual((pinned, options.resume_session_id), (fix_reports.DEV_SESSION, pinned))
         self.assertEqual(self.held(), REPORTED_ROUND)
@@ -302,7 +292,7 @@ class LostTimeoutParkTest(unittest.TestCase, _HeldFixWorld):
                 self.setUp()
                 handed = self.pinned()[RETURNED_VERDICT]
                 fetch = partial(_while_fetching, self, road)
-                self.assertEqual(self.dispatched(**STRANDED, authed_fetch_result=fetch), NOTHING_DONE)
+                self.assertEqual(self.dispatched(**drift_reports.STRANDED, authed_fetch_result=fetch), NOTHING_DONE)
                 self.assertEqual(self.notices(), notices)
                 self.assertEqual(self.pinned()[RETURNED_VERDICT], handed)
                 self.assertEqual(self.held()[1:], NOTHING_HELD)

@@ -39,8 +39,6 @@ REVIEW_ROUND = "review_round"
 
 PR_LAST_COMMENT_ID = "pr_last_comment_id"
 
-SETTLED_ROUND = _records.SETTLED_ROUND
-
 # The record a report owed and not yet settled is read back as.
 PENDING = "pending"
 
@@ -81,7 +79,7 @@ class UnlandedSettlementTest(unittest.TestCase, world._FixReportMixin):
             (
                 self.records()[PENDING],
                 self.pinned()[REVIEW_ROUND],
-                self.pinned()[SETTLED_ROUND],
+                self.pinned()[_records.SETTLED_ROUND],
                 self.github.label_history[-1],
             ),
             (None, 1, True, (ISSUE, LABEL_FIXING)),
@@ -136,7 +134,7 @@ class UnlandedSettlementTest(unittest.TestCase, world._FixReportMixin):
                 self.records()["current"].report_revision,
                 self.pinned()[REVIEW_ROUND],
                 self.pinned().get(PR_LAST_COMMENT_ID),
-                self.pinned().get(SETTLED_ROUND),
+                self.pinned().get(_records.SETTLED_ROUND),
                 self.github.label_history[-1],
             ),
             (1, None, self.revision, 1, answered, None, (ISSUE, LABEL_VALIDATING)),
@@ -165,7 +163,7 @@ class CapturedFeedbackSettlementTest(unittest.TestCase, _feedback.FeedbackTicks)
                 self.assertEqual(self.standing()[-1], LABEL_FIXING)
                 self.dispatched(**_held.UNMOVED)[RUN_AGENT].assert_not_called()
                 self.assertEqual(self.standing(), _feedback.HANDED_BACK)
-                self.assertEqual(self.fields(PR_LAST_COMMENT_ID, SETTLED_ROUND), (asked, None))
+                self.assertEqual(self.fields(PR_LAST_COMMENT_ID, _records.SETTLED_ROUND), (asked, None))
                 self.assertEqual(accounted(self.pinned()), (1, 1))
 
 

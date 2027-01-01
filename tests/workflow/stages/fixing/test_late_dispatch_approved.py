@@ -25,6 +25,7 @@ from unittest.mock import patch
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.workflow.stages.implementing import late_push as _late_push
 from tests.support.publication import LandingPush
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
@@ -42,18 +43,6 @@ from tests.workflow.stages.fixing.test_published_gate_receipts import (
     _CrashesOnceTheReceiptIsWritten,
 )
 
-ISSUE = fixing.ISSUE
-PUSH_BRANCH = fixing.PUSH_BRANCH
-AWAITING_HUMAN = fixing.AWAITING_HUMAN
-PARK_REASON = fixing.PARK_REASON
-PARK_PUSH_FAILED = fixing.PARK_PUSH_FAILED
-
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-KEY_APPROVED_SHA = support.KEY_APPROVED_SHA
-KEY_APPROVED_LEASE = support.KEY_APPROVED_LEASE
-KEY_RECEIPT_SHA = support.KEY_RECEIPT_SHA
-PARK_CANDIDATE_MOVED = support.PARK_CANDIDATE_MOVED
-
 KEY_REVIEW_ROUND = "review_round"
 KEY_PENDING_FIX_AT = "pending_fix_at"
 KEY_PENDING_COMMENT = "pending_fix_reviewer_comment_id"
@@ -65,8 +54,8 @@ KEY_PENDING_COMMENT = "pending_fix_reviewer_comment_id"
 # -- and a world that never modelled the push's effect on the remote would
 # answer that question with a refusal the retry has already healed.
 _PUBLISHED_WORLD = MappingProxyType({
-    "head_shas": (MEASURED_CANDIDATE_SHA,),
-    "fetched_branch_tip": MEASURED_CANDIDATE_SHA,
+    "head_shas": (fixtures.MEASURED_CANDIDATE_SHA,),
+    "fetched_branch_tip": fixtures.MEASURED_CANDIDATE_SHA,
 })
 
 PUBLICATION_PAID = "_publication_paid"
@@ -133,7 +122,7 @@ class ReceiptCarriedRoundTest(unittest.TestCase, _FrozenPairMixin):
             self._run_fix_round(scenario)
 
         pinned = _pinned(github)
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
         self.assertEqual(pinned[KEY_REVIEW_ROUND], ROUND_SPENT)
         self.assertIsNone(pinned[KEY_PENDING_FIX_AT])
         self.assertIsNone(pinned[KEY_PENDING_COMMENT])
@@ -164,7 +153,7 @@ class ReceiptCarriedRoundTest(unittest.TestCase, _FrozenPairMixin):
         replayed = _pinned(crashed)
         self.assertIsNone(replayed[KEY_PENDING_FIX_AT])
         self.assertIsNone(replayed[KEY_PENDING_COMMENT])
-        self.assertIsNone(replayed[KEY_APPROVED_SHA])
+        self.assertIsNone(replayed[support.KEY_APPROVED_SHA])
 
     def _crashed_past_the_receipt(self):
         """The comment a tick that died on the write past its receipt left."""
@@ -178,7 +167,7 @@ class ReceiptCarriedRoundTest(unittest.TestCase, _FrozenPairMixin):
 
     def _run_the_stage(self, github):
         """One dispatched tick, with the real fixing handler behind it."""
-        return self._route_to_the_stage(github, github.get_issue(ISSUE))
+        return self._route_to_the_stage(github, github.get_issue(fixing.ISSUE))
 
     _seed_fix_round = support._SizeGateFixtureMixin._seed_fix_round
     _run_fix_round = support._SizeGateFixtureMixin._run_stranded_round
@@ -207,7 +196,7 @@ class _RacedCheckoutMixin(_FrozenPairMixin):
     def _run_the_stage(self, github, **run_options):
         """One dispatched tick, with the real fixing handler behind it."""
         return self._route_to_the_stage(
-            github, github.get_issue(ISSUE), **run_options,
+            github, github.get_issue(fixing.ISSUE), **run_options,
         )
 
     _seed_fix_round = support._SizeGateFixtureMixin._seed_fix_round
@@ -234,7 +223,7 @@ class RestoredCheckoutRetryTest(unittest.TestCase, _RacedCheckoutMixin):
         # instead, the tick that comes back reads the record as damage and
         # replaces the recoverable park with one that waits for a human.
         github = self._raced(candidate_commit=(
-            support.FrozenCommit(sha=MEASURED_CANDIDATE_SHA),
+            support.FrozenCommit(sha=fixtures.MEASURED_CANDIDATE_SHA),
             support.FrozenCommit(sha=support.MOVED_AFTER_PUSH),
         ))
 
@@ -258,19 +247,19 @@ class RestoredCheckoutRetryTest(unittest.TestCase, _RacedCheckoutMixin):
         # answer by restoring the worktree.
         raced = _pinned(self._raced(tree_states=_DIRTIED))
 
-        self.assertEqual(raced[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(raced[KEY_APPROVED_LEASE], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(raced[PARK_REASON], PARK_CANDIDATE_MOVED)
+        self.assertEqual(raced[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[support.KEY_APPROVED_LEASE], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[fixtures.KEY_PARK_REASON], support.PARK_CANDIDATE_MOVED)
 
     def _assert_finished(self, github) -> None:
         """The debt is paid, the park released, and the handler run behind."""
-        finished = github.pinned_data(ISSUE)
-        self.assertIsNone(finished[KEY_APPROVED_SHA])
-        self.assertIsNone(finished[KEY_APPROVED_LEASE])
-        self.assertEqual(finished[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertFalse(finished[AWAITING_HUMAN])
-        self.assertIsNone(finished[PARK_REASON])
-        self.assertIn((ISSUE, fixing.VALIDATING), github.label_history)
+        finished = github.pinned_data(fixing.ISSUE)
+        self.assertIsNone(finished[support.KEY_APPROVED_SHA])
+        self.assertIsNone(finished[support.KEY_APPROVED_LEASE])
+        self.assertEqual(finished[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertFalse(finished[fixtures.KEY_AWAITING_HUMAN])
+        self.assertIsNone(finished[fixtures.KEY_PARK_REASON])
+        self.assertIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), github.label_history)
 
 
 class ApprovedRetryEndToEndTest(unittest.TestCase, _FrozenPairMixin):
@@ -313,9 +302,9 @@ class ApprovedRetryEndToEndTest(unittest.TestCase, _FrozenPairMixin):
         self._run_the_stage(github, **_PUBLISHED_WORLD)
 
         pinned = _pinned(github)
-        self.assertFalse(pinned[AWAITING_HUMAN])
-        self.assertIsNone(pinned[PARK_REASON])
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertFalse(pinned[fixtures.KEY_AWAITING_HUMAN])
+        self.assertIsNone(pinned[fixtures.KEY_PARK_REASON])
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_the_retry_publishes_what_was_approved(self) -> None:
         # Named against the commit the approval is for and pinned to the head
@@ -324,9 +313,9 @@ class ApprovedRetryEndToEndTest(unittest.TestCase, _FrozenPairMixin):
 
         mocks = self._run_the_stage(github)
 
-        pushed = mocks[PUSH_BRANCH].call_args
-        self.assertEqual(pushed.kwargs[REVISION], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pushed.kwargs[LEASE], fixing.PR_HEAD_SHA)
+        pushed = mocks[fixing.PUSH_BRANCH].call_args
+        self.assertEqual(pushed.kwargs[REVISION], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pushed.kwargs[LEASE], fixtures.DEFAULT_PR_HEAD_SHA)
 
     def test_a_second_miss_leaves_the_park_alone(self) -> None:
         # A push that keeps missing is the ordinary way to reach this twice.
@@ -334,18 +323,18 @@ class ApprovedRetryEndToEndTest(unittest.TestCase, _FrozenPairMixin):
         # rewriting the reason would replace a transient park the stage
         # recoveries retry with one only a human clears.
         github = self._approved_but_unpushed()
-        announced = len(github.get_issue(ISSUE).comments)
+        announced = len(github.get_issue(fixing.ISSUE).comments)
 
         dispatched, mocks = self._route(
-            github, github.get_issue(ISSUE), push_branch=False,
+            github, github.get_issue(fixing.ISSUE), push_branch=False,
         )
 
         dispatched.assert_not_called()
-        mocks[PUSH_BRANCH].assert_called_once()
-        self.assertEqual(len(github.get_issue(ISSUE).comments), announced)
+        mocks[fixing.PUSH_BRANCH].assert_called_once()
+        self.assertEqual(len(github.get_issue(fixing.ISSUE).comments), announced)
         pinned = _pinned(github)
-        self.assertEqual(pinned[PARK_REASON], PARK_PUSH_FAILED)
-        self.assertEqual(pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], fixing.PARK_PUSH_FAILED)
+        self.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_a_crash_past_the_receipt_still_closes(self) -> None:
         # The retry has no caller behind it either, so what it owes rides the
@@ -360,23 +349,23 @@ class ApprovedRetryEndToEndTest(unittest.TestCase, _FrozenPairMixin):
             self._run_the_stage(github)
 
         pinned = _pinned(github)
-        self.assertEqual(pinned[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
         self.assertEqual(pinned[KEY_REVIEW_ROUND], ROUND_SPENT)
-        self.assertFalse(pinned[AWAITING_HUMAN])
+        self.assertFalse(pinned[fixtures.KEY_AWAITING_HUMAN])
 
     def _approved_but_unpushed(self):
         """The pinned comment a fix round whose push missed leaves behind."""
         scenario = self._seed_fix_round(**CONSUMED_BATCH)
         self._run_fix_round(scenario, push_branch=False)
         pinned = _pinned(scenario.github)
-        self.assertEqual(pinned[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(pinned[PARK_REASON], PARK_PUSH_FAILED)
+        self.assertEqual(pinned[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(pinned[fixtures.KEY_PARK_REASON], fixing.PARK_PUSH_FAILED)
         return scenario.github
 
     def _run_the_stage(self, github, **run_options):
         """One dispatched tick, with the real fixing handler behind it."""
         return self._route_to_the_stage(
-            github, github.get_issue(ISSUE), **run_options,
+            github, github.get_issue(fixing.ISSUE), **run_options,
         )
 
     _seed_fix_round = support._SizeGateFixtureMixin._seed_fix_round
@@ -408,21 +397,21 @@ class RacedCheckoutCrashTest(unittest.TestCase, _RacedCheckoutMixin):
         # receipt's own write, the two land together or not at all.
         raced = _pinned(self._raced(crashing=True, tree_states=_DIRTIED))
 
-        self.assertEqual(raced[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(raced[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(raced[KEY_APPROVED_LEASE], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[support.KEY_APPROVED_LEASE], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_a_crash_past_an_unreadable_head_keeps_it(self) -> None:
         # The other evidence the same proof refuses on: a checkout that could
         # not name its own head at all. It owes the same claim, and the same
         # crash must not be what loses it.
         raced = _pinned(self._raced(crashing=True, candidate_commit=(
-            support.FrozenCommit(sha=MEASURED_CANDIDATE_SHA),
+            support.FrozenCommit(sha=fixtures.MEASURED_CANDIDATE_SHA),
             support.FrozenCommit(failure=CANDIDATE_UNREADABLE),
         )))
 
-        self.assertEqual(raced[KEY_RECEIPT_SHA], MEASURED_CANDIDATE_SHA)
-        self.assertEqual(raced[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[support.KEY_RECEIPT_SHA], fixtures.MEASURED_CANDIDATE_SHA)
+        self.assertEqual(raced[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_the_retry_hands_nothing_on(self) -> None:
         # And what the claim buys. The tick that comes back republishes as the
@@ -433,7 +422,7 @@ class RacedCheckoutCrashTest(unittest.TestCase, _RacedCheckoutMixin):
 
         self._run_the_stage(crashed, tree_states=_STILL_DIRTY)
 
-        self.assertNotIn((ISSUE, fixing.VALIDATING), crashed.label_history)
+        self.assertNotIn((fixing.ISSUE, fixtures.LABEL_VALIDATING), crashed.label_history)
         self.assertEqual(
-            _pinned(crashed)[KEY_APPROVED_SHA], MEASURED_CANDIDATE_SHA,
+            _pinned(crashed)[support.KEY_APPROVED_SHA], fixtures.MEASURED_CANDIDATE_SHA,
         )

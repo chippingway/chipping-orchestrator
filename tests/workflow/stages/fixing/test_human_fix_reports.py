@@ -33,13 +33,9 @@ from tests.workflow import (
     drift_reports as _drift_world,
     fix_report_crashes as crashes,
     fix_reports as world,
+    fixtures,
     human_fix_reports as human,
     published_reports as _published_reports,
-)
-from tests.workflow.fixtures import (
-    LABEL_FIXING,
-    LABEL_IN_REVIEW,
-    LABEL_VALIDATING,
 )
 
 ISSUE = 1_795
@@ -49,10 +45,6 @@ PR = 17_950
 RUN_AGENT = "run_agent"
 
 PUSH_BRANCH = "_push_branch"
-
-AWAITING_HUMAN = "awaiting_human"
-
-PARK_REASON = "park_reason"
 
 REVIEW_ROUND = "review_round"
 
@@ -84,7 +76,7 @@ SPENT_ROUNDS = 2
 # Where a round this route hands back leaves the issue, and what the pull
 # request carries afterwards: `validating` for a fresh read, the approval's
 # count reset, nobody waited for, and the round's one report.
-HANDED_BACK = ((ISSUE, LABEL_VALIDATING), 0, False, 1)
+HANDED_BACK = ((ISSUE, fixtures.LABEL_VALIDATING), 0, False, 1)
 
 # The report a human published on the pull request themselves, which a round
 # can verify instead of writing one of its own.
@@ -128,7 +120,7 @@ def _handed(case, report: str = world.REPORT_TEXT) -> tuple:
     return (
         case.github.label_history[-1],
         case.pinned()[REVIEW_ROUND],
-        case.pinned()[AWAITING_HUMAN],
+        case.pinned()[fixtures.KEY_AWAITING_HUMAN],
         len(case.published_reports(report)),
     )
 
@@ -144,7 +136,7 @@ class HumanFeedbackHandoverTest(unittest.TestCase, human._HumanFixReportMixin):
         for described, asked, commits, head in _HANDOVERS:
             with self.subTest(handover=described):
                 self.seeded(
-                    ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS,
+                    ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS,
                 )
 
                 mocks = self.human_fix(
@@ -183,7 +175,7 @@ class HumanFeedbackHandoverTest(unittest.TestCase, human._HumanFixReportMixin):
         # that exact comment and holds its text to the digest the round named,
         # so the pull request keeps the one report it had -- and the route
         # hands the issue on for the same fresh review a written one earns.
-        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+        self.seeded(ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
         published = world.published_report(self, HUMAN_REPORT)
 
         self.human_fix(
@@ -207,7 +199,7 @@ class HumanFeedbackHandoverTest(unittest.TestCase, human._HumanFixReportMixin):
         # answering on the AUTHOR would silence: this comment wears the login
         # the orchestrator posts under and carries none of its markers. Read as
         # the feedback it is, it opens the round any other comment opens.
-        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+        self.seeded(ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
         human.shared_account_reply(self, human.HUMAN_REPORT_FEEDBACK)
 
         self.rescanned()
@@ -220,7 +212,7 @@ class HumanFeedbackHandoverTest(unittest.TestCase, human._HumanFixReportMixin):
         # round's prompt never carried it, so every reader stops below it and
         # the next `in_review` tick routes it to a fix of its own -- rather
         # than recording it as answered by a report that says nothing about it.
-        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+        self.seeded(ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
         landing = human.comments_mid_run(self, world.reported())
 
         self.human_fix(
@@ -232,14 +224,14 @@ class HumanFeedbackHandoverTest(unittest.TestCase, human._HumanFixReportMixin):
             self.pinned()[PR_LAST_COMMENT_ID], landing.comment.id,
             "the reader stops below the comment no prompt carried",
         )
-        self.github.apply_foreign_label(self.issue, LABEL_IN_REVIEW)
+        self.github.apply_foreign_label(self.issue, fixtures.LABEL_IN_REVIEW)
         _published_reports.approves_the_report(self.github, self.issue)
 
         self.rescanned()
 
         self.assertEqual(
             (self.github.label_history[-1], self.pinned()[PENDING_FIX_IDS]),
-            ((ISSUE, LABEL_FIXING), [landing.comment.id]),
+            ((ISSUE, fixtures.LABEL_FIXING), [landing.comment.id]),
             "the comment nobody answered opens a round of its own",
         )
 
@@ -255,16 +247,16 @@ class HumanFeedbackRefusalTest(unittest.TestCase, human._HumanFixReportMixin):
         # parks, with the bookmarks kept so a human's reply replays the batch
         # instead of losing it.
         roads = (
-            (VAGUE_FEEDBACK, ACK_REPLY, LABEL_IN_REVIEW, False),
+            (VAGUE_FEEDBACK, ACK_REPLY, fixtures.LABEL_IN_REVIEW, False),
             (
                 human.HUMAN_CODE_FEEDBACK, world.QUESTION_REPLY,
-                LABEL_FIXING, True,
+                fixtures.LABEL_FIXING, True,
             ),
         )
         for asked, reply, landed, parked in roads:
             with self.subTest(road=landed):
                 self.seeded(
-                    ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS,
+                    ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS,
                 )
 
                 self.human_fix(reply, feedback=asked, committed=False)
@@ -288,7 +280,7 @@ class HumanFeedbackRefusalTest(unittest.TestCase, human._HumanFixReportMixin):
         # of it goes out and nothing of the round is charged -- and the
         # baseline is left where the developer's own read put it, below the
         # edit, so the content nobody has answered still reads as unanswered.
-        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+        self.seeded(ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
 
         self.human_fix(
             self.mid_run("edit", world.reported()),
@@ -297,7 +289,7 @@ class HumanFeedbackRefusalTest(unittest.TestCase, human._HumanFixReportMixin):
         )
 
         self.assertEqual(
-            _handed(self), ((ISSUE, LABEL_FIXING), SPENT_ROUNDS, False, 0),
+            _handed(self), ((ISSUE, fixtures.LABEL_FIXING), SPENT_ROUNDS, False, 0),
         )
         self.assertNotEqual(
             self.pinned()[USER_CONTENT_HASH],
@@ -315,7 +307,7 @@ class HumanFeedbackRefusalTest(unittest.TestCase, human._HumanFixReportMixin):
         for described, breaks in _LOST_VERIFICATIONS:
             with self.subTest(verification=described):
                 self.seeded(
-                    ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS,
+                    ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS,
                 )
                 published = world.published_report(self, HUMAN_REPORT)
                 reply = world.verified(PR, published.id, HUMAN_REPORT)
@@ -332,10 +324,10 @@ class HumanFeedbackRefusalTest(unittest.TestCase, human._HumanFixReportMixin):
                 self.assertEqual(
                     (
                         *_handed(self, HUMAN_REPORT),
-                        self.pinned()[PARK_REASON],
+                        self.pinned()[fixtures.KEY_PARK_REASON],
                     ),
                     (
-                        (ISSUE, LABEL_FIXING),
+                        (ISSUE, fixtures.LABEL_FIXING),
                         SPENT_ROUNDS,
                         True,
                         0,
@@ -354,12 +346,12 @@ class HumanFeedbackRoundTest(unittest.TestCase, human._HumanFixReportMixin):
         # settlement raised: no second developer, no second report, and the
         # round still this route's own 0 rather than a count re-derived from a
         # comment whose `pending_fix_at` that settlement has already cleared.
-        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+        self.seeded(ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
         self.routed(human.HUMAN_REPORT_FEEDBACK)
 
         with crashes.dying_before_the_relabel(self):
             self.resumed(world.reported(), committed=False)
-        self.assertEqual(self.github.label_history[-1], (ISSUE, LABEL_FIXING))
+        self.assertEqual(self.github.label_history[-1], (ISSUE, fixtures.LABEL_FIXING))
 
         handed = self.polled()
 
@@ -373,7 +365,7 @@ class HumanFeedbackRoundTest(unittest.TestCase, human._HumanFixReportMixin):
         # what a settlement applies is the pair the transaction froze, and
         # re-derived here -- with the route anchor gone -- this route's reset
         # would read as the reviewer's bump.
-        self.seeded(ISSUE, PR, LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
+        self.seeded(ISSUE, PR, fixtures.LABEL_IN_REVIEW, review_round=SPENT_ROUNDS)
         self.human_fix(
             world.reported(),
             feedback=human.HUMAN_REPORT_FEEDBACK,

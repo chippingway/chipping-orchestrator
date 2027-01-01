@@ -17,31 +17,17 @@ switch can take away.
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
+from orchestrator import config
 from orchestrator.git.measurement.models import MeasurementFailure
+from tests.support import fakes
+from tests.workflow import fixtures
 from tests.workflow.stages.fixing import (
     fixing_test_support as fixing,
     published_gate_support as support,
 )
-
-AT_THE_CEILING = support.AT_THE_CEILING
-BASE_OBJECT_PRESENT = support.BASE_OBJECT_PRESENT
-CEILING = support.CEILING
-COUNT_ADDED_LINES = support.COUNT_ADDED_LINES
-FREEZE_BASE_COMMIT = support.FREEZE_BASE_COMMIT
-LABEL_DECOMPOSING = support.LABEL_DECOMPOSING
-LABEL_READY = support.LABEL_READY
-MEASURED_BASE_SHA = support.MEASURED_BASE_SHA
-MEASURED_CANDIDATE_SHA = support.MEASURED_CANDIDATE_SHA
-PAST_THE_CEILING = support.PAST_THE_CEILING
-UNDER_THE_CEILING = support.UNDER_THE_CEILING
-_SizeGateFixtureMixin = support._SizeGateFixtureMixin
-recorded_generation = support.recorded_generation
-
-FIXING = fixing.FIXING
-ISSUE = fixing.ISSUE
-PR_HEAD_SHA = fixing.PR_HEAD_SHA
-PR_NUMBER = fixing.PR_NUMBER
 
 # A branch this issue's record does not name: what a pull request left over
 # from a cycle that ran on another ref is open on, and the one shape where the
@@ -51,14 +37,8 @@ _ANOTHER_BRANCH = f"{fixing.BRANCH}-elsewhere"
 # Somebody else's copy of this repository: where a fork's head lives, which is
 # the only fact that tells its pull request from one of this issue's own.
 _FORK_REPO = "somebody-else/orchestrator"
-PUSH_BRANCH = fixing.PUSH_BRANCH
-SHA_BEFORE = fixing.SHA_BEFORE
-STAGE_FIXING = fixing.STAGE_FIXING
-VALIDATING = fixing.VALIDATING
-config = fixing.config
-patch = fixing.patch
 
-_HELD = (ISSUE, LABEL_DECOMPOSING)
+_HELD = (fixing.ISSUE, fixtures.LABEL_DECOMPOSING)
 # What a publication road that could not read its checkout reports its park
 # under, which is its own rather than the gate's: the tree is proved before the
 # push, so the refusal happens with the gate never asked. The pinned
@@ -79,15 +59,13 @@ SET_WORKFLOW_LABEL = "set_workflow_label"
 RELABEL_REJECTED = "label write rejected"
 # A second pull request on the same branch, for the record frozen on the
 # first: the same head can be the tip of both.
-OTHER_PR_NUMBER = PR_NUMBER + 1
+OTHER_PR_NUMBER = fixing.PR_NUMBER + 1
 # A path no checkout is at, for the host the frozen pair was not made on.
-ABSENT_WORKTREE = fixing.Path("/tmp/orchestrator-absent-checkout")
-REVIEW_ROUND = fixing.REVIEW_ROUND
-PENDING_FIX_AT = fixing.PENDING_FIX_AT
+ABSENT_WORKTREE = Path("/tmp/orchestrator-absent-checkout")
 
 def _pushing_fix_agent():
     """The resumed run every rewind case here drives, spelled once."""
-    return fixing._agent(
+    return fixtures._agent(
         session_id=fixing.DEV_SESSION,
         last_message=fixing.PUSHED_FIX_MESSAGE,
     )
@@ -95,17 +73,17 @@ def _pushing_fix_agent():
 
 def _published_pr(scenario):
     """The pull request this fixture's round is publishing onto."""
-    return scenario.github.get_pr(PR_NUMBER)
+    return scenario.github.get_pr(fixing.PR_NUMBER)
 
 
 def _assert_nothing_was_read(case, scenario, mocks) -> None:
     """Nothing pushed, nothing measured, and a human asked for."""
     case._assert_held(scenario, mocks)
     case._assert_parked(scenario)
-    mocks[COUNT_ADDED_LINES].assert_not_called()
+    mocks[support.COUNT_ADDED_LINES].assert_not_called()
 
 
-class GateRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
+class GateRefusalTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """Every reading the gate could not take costs the push, not the work."""
 
     def test_an_unreadable_tree_refuses_the_push(self) -> None:
@@ -126,9 +104,9 @@ class GateRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
                     )
 
                 self._assert_held(scenario, mocks)
-                mocks[COUNT_ADDED_LINES].assert_not_called()
+                mocks[support.COUNT_ADDED_LINES].assert_not_called()
                 self.assertTrue(
-                    self._pinned(scenario)[fixing.AWAITING_HUMAN],
+                    self._pinned(scenario)[fixtures.KEY_AWAITING_HUMAN],
                 )
                 self.assertIn(
                     UNREADABLE_NOTICE,
@@ -149,9 +127,9 @@ class GateRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
         # pull request has nowhere for the push to land, which makes a count
         # against it a question nobody can act on.
         scenario = self._seed_fix_round()
-        closing = fixing.MagicMock(side_effect=support._ClosesThePullRequest(
-            scenario.github.get_pr(PR_NUMBER),
-            fixing._agent(
+        closing = MagicMock(side_effect=support._ClosesThePullRequest(
+            scenario.github.get_pr(fixing.PR_NUMBER),
+            fixtures._agent(
                 session_id=fixing.DEV_SESSION,
                 last_message=fixing.PUSHED_FIX_MESSAGE,
             ),
@@ -204,22 +182,22 @@ class GateRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
         # would come to. The record is left naming the head it froze rather
         # than re-entered over the one that landed, which is what keeps the
         # move visible to whoever reconciles it.
-        scenario = self._seed_fix_round(**recorded_generation())
-        scenario.github.get_pr(PR_NUMBER).head.sha = support.MOVED_HEAD
+        scenario = self._seed_fix_round(**support.recorded_generation())
+        scenario.github.get_pr(fixing.PR_NUMBER).head.sha = support.MOVED_HEAD
 
         mocks = self._run_fix_round(scenario)
 
         self._assert_refused(scenario, mocks)
         self.assertEqual(
-            scenario.github.pinned_data(ISSUE)[support.KEY_PUBLISHED_SHA],
-            PR_HEAD_SHA,
+            scenario.github.pinned_data(fixing.ISSUE)[support.KEY_PUBLISHED_SHA],
+            fixtures.DEFAULT_PR_HEAD_SHA,
         )
 
     def _refuses_one_read(self, scenario, failing: str):
         """A dev run that leaves the pull request refusing one attribute."""
-        return fixing.MagicMock(side_effect=support._BreaksThePullRequest(
-            scenario.github, PR_NUMBER, failing,
-            fixing._agent(
+        return MagicMock(side_effect=support._BreaksThePullRequest(
+            scenario.github, fixing.PR_NUMBER, failing,
+            fixtures._agent(
                 session_id=fixing.DEV_SESSION,
                 last_message=fixing.PUSHED_FIX_MESSAGE,
             ),
@@ -228,7 +206,7 @@ class GateRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
     _assert_refused = _assert_nothing_was_read
 
 
-class EntryStageRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
+class EntryStageRefusalTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """A stage the entry may not freeze a publication group on.
 
     The five that push onto a pull request the remote already carries are the
@@ -244,9 +222,9 @@ class EntryStageRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
         # reconciliation may measure or push a candidate from -- and the group
         # is the one thing a later tick could not re-derive.
         scenario = self._seed_fix_round()
-        moved = fixing.MagicMock(side_effect=support._RelabelsTheIssue(
-            scenario.issue, LABEL_READY,
-            fixing._agent(
+        moved = MagicMock(side_effect=support._RelabelsTheIssue(
+            scenario.issue, fixtures.LABEL_READY,
+            fixtures._agent(
                 session_id=fixing.DEV_SESSION,
                 last_message=fixing.PUSHED_FIX_MESSAGE,
             ),
@@ -256,11 +234,11 @@ class EntryStageRefusalTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         _assert_nothing_was_read(self, scenario, mocks)
         self.assertNotIn(
-            support.KEY_SOURCE_STAGE, scenario.github.pinned_data(ISSUE),
+            support.KEY_SOURCE_STAGE, scenario.github.pinned_data(fixing.ISSUE),
         )
 
 
-class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
+class PublicationMovedMidRunTest(unittest.TestCase, support._SizeGateFixtureMixin):
     """A pull request somebody else pushed to while the agent was out.
 
     The branch is in sync with its publication when a fix round opens -- the
@@ -281,9 +259,9 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
         mocks = self._run_fix_round(
             scenario,
             run_agent=support._MovesThePullRequest(
-                scenario.github.get_pr(PR_NUMBER),
+                scenario.github.get_pr(fixing.PR_NUMBER),
                 support.MOVED_HEAD,
-                fixing._agent(
+                fixtures._agent(
                     session_id=fixing.DEV_SESSION,
                     last_message=fixing.PUSHED_FIX_MESSAGE,
                 ),
@@ -293,7 +271,7 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
         self._assert_refused(scenario, mocks)
         # And the pull request is left exactly where the other push put it.
         self.assertEqual(
-            scenario.github.get_pr(PR_NUMBER).head.sha, support.MOVED_HEAD,
+            scenario.github.get_pr(fixing.PR_NUMBER).head.sha, support.MOVED_HEAD,
         )
 
     def test_a_move_onto_the_candidate_refuses(self) -> None:
@@ -312,16 +290,16 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
             scenario,
             run_agent=support._MovesThePullRequest(
                 published,
-                MEASURED_CANDIDATE_SHA,
+                fixtures.MEASURED_CANDIDATE_SHA,
                 _pushing_fix_agent(),
             ),
         )
 
         self._assert_refused(scenario, mocks)
         self.assertNotIn(
-            (ISSUE, LABEL_DECOMPOSING), scenario.github.label_history,
+            (fixing.ISSUE, fixtures.LABEL_DECOMPOSING), scenario.github.label_history,
         )
-        self.assertEqual(published.head.sha, MEASURED_CANDIDATE_SHA)
+        self.assertEqual(published.head.sha, fixtures.MEASURED_CANDIDATE_SHA)
 
     def test_a_rewind_onto_its_own_receipt_refuses(self) -> None:
         # The sharp form of the same rewind, and the one pairing the receipt
@@ -337,7 +315,7 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
         for lease in (support.STALE_RECEIPT, None):
             with self.subTest(lease=lease):
                 scenario = self._seed_fix_round(**{
-                    support.KEY_RECEIPT_SHA: MEASURED_CANDIDATE_SHA,
+                    support.KEY_RECEIPT_SHA: fixtures.MEASURED_CANDIDATE_SHA,
                     support.KEY_RECEIPT_LEASE: lease,
                 })
                 published = _published_pr(scenario)
@@ -346,7 +324,7 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
                     scenario,
                     run_agent=support._MovesThePullRequest(
                         published,
-                        MEASURED_CANDIDATE_SHA,
+                        fixtures.MEASURED_CANDIDATE_SHA,
                         _pushing_fix_agent(),
                     ),
                 )
@@ -362,14 +340,14 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
         # Absent and unreadable are the same answer: a record nothing can tie
         # to a publication may not license the carve-out.
         for described, identity in (
-            ("another pull request", PR_NUMBER + 1),
+            ("another pull request", fixing.PR_NUMBER + 1),
             ("none at all", None),
             ("one nothing can read", "not-a-number"),
         ):
             with self.subTest(receipt=described):
                 scenario = self._seed_fix_round(**{
-                    support.KEY_RECEIPT_SHA: MEASURED_CANDIDATE_SHA,
-                    support.KEY_RECEIPT_LEASE: PR_HEAD_SHA,
+                    support.KEY_RECEIPT_SHA: fixtures.MEASURED_CANDIDATE_SHA,
+                    support.KEY_RECEIPT_LEASE: fixtures.DEFAULT_PR_HEAD_SHA,
                     support.KEY_RECEIPT_PR: identity,
                 })
                 published = _published_pr(scenario)
@@ -378,7 +356,7 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
                     scenario,
                     run_agent=support._MovesThePullRequest(
                         published,
-                        MEASURED_CANDIDATE_SHA,
+                        fixtures.MEASURED_CANDIDATE_SHA,
                         _pushing_fix_agent(),
                     ),
                 )
@@ -391,9 +369,9 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
         # the publication this call is freezing IS this issue's own push having
         # landed, and the reading it interrupted is what finishes.
         scenario = self._seed_fix_round(**{
-            support.KEY_RECEIPT_SHA: MEASURED_CANDIDATE_SHA,
-            support.KEY_RECEIPT_LEASE: PR_HEAD_SHA,
-            support.KEY_RECEIPT_PR: PR_NUMBER,
+            support.KEY_RECEIPT_SHA: fixtures.MEASURED_CANDIDATE_SHA,
+            support.KEY_RECEIPT_LEASE: fixtures.DEFAULT_PR_HEAD_SHA,
+            support.KEY_RECEIPT_PR: fixing.PR_NUMBER,
         })
         published = _published_pr(scenario)
 
@@ -401,12 +379,12 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
             scenario,
             run_agent=support._MovesThePullRequest(
                 published,
-                MEASURED_CANDIDATE_SHA,
+                fixtures.MEASURED_CANDIDATE_SHA,
                 _pushing_fix_agent(),
             ),
         )
 
-        mocks[PUSH_BRANCH].assert_called_once()
+        mocks[fixing.PUSH_BRANCH].assert_called_once()
 
     def test_a_move_onto_a_stale_receipt_refuses(self) -> None:
         # The one move the entry forgives is this issue's OWN push having
@@ -424,9 +402,9 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
         mocks = self._run_fix_round(
             scenario,
             run_agent=support._MovesThePullRequest(
-                scenario.github.get_pr(PR_NUMBER),
+                scenario.github.get_pr(fixing.PR_NUMBER),
                 support.STALE_RECEIPT,
-                fixing._agent(
+                fixtures._agent(
                     session_id=fixing.DEV_SESSION,
                     last_message=fixing.PUSHED_FIX_MESSAGE,
                 ),
@@ -435,14 +413,14 @@ class PublicationMovedMidRunTest(unittest.TestCase, _SizeGateFixtureMixin):
 
         self._assert_refused(scenario, mocks)
         self.assertEqual(
-            scenario.github.get_pr(PR_NUMBER).head.sha, support.STALE_RECEIPT,
+            scenario.github.get_pr(fixing.PR_NUMBER).head.sha, support.STALE_RECEIPT,
         )
 
     _assert_refused = _assert_nothing_was_read
 
 
 class FrozenPublicationIdentityTest(
-    unittest.TestCase, _SizeGateFixtureMixin,
+    unittest.TestCase, support._SizeGateFixtureMixin,
 ):
     """The whole frozen group is compared, or nothing is measured at all."""
 
@@ -452,7 +430,7 @@ class FrozenPublicationIdentityTest(
         # taken against one would be settled against the other under the same
         # generation.
         scenario = self._seed_fix_round(
-            **recorded_generation(), pr_number=OTHER_PR_NUMBER,
+            **support.recorded_generation(), pr_number=OTHER_PR_NUMBER,
         )
         scenario.github.add_pr(self._open_pr(number=OTHER_PR_NUMBER))
 
@@ -460,8 +438,8 @@ class FrozenPublicationIdentityTest(
 
         self._assert_refused(scenario, mocks)
         self.assertEqual(
-            scenario.github.pinned_data(ISSUE)[support.KEY_PUBLISHED_PR],
-            PR_NUMBER,
+            scenario.github.pinned_data(fixing.ISSUE)[support.KEY_PUBLISHED_PR],
+            fixing.PR_NUMBER,
         )
 
     def test_a_pull_request_on_another_branch_refuses(self) -> None:
@@ -472,8 +450,8 @@ class FrozenPublicationIdentityTest(
         # touches: the settlement, the receipt and the relabel would all be
         # spent against somebody else's publication.
         scenario = self._seed_fix_round()
-        _published_pr(scenario).head = fixing.FakePRRef(
-            sha=PR_HEAD_SHA, ref=_ANOTHER_BRANCH,
+        _published_pr(scenario).head = fakes.FakePRRef(
+            sha=fixtures.DEFAULT_PR_HEAD_SHA, ref=_ANOTHER_BRANCH,
         )
 
         mocks = self._run_fix_round(scenario)
@@ -487,10 +465,10 @@ class FrozenPublicationIdentityTest(
         # and frozen on those two alone, the settlement, the receipt and the
         # relabel would all be spent against somebody else's publication.
         scenario = self._seed_fix_round()
-        _published_pr(scenario).head = fixing.FakePRRef(
-            sha=PR_HEAD_SHA,
+        _published_pr(scenario).head = fakes.FakePRRef(
+            sha=fixtures.DEFAULT_PR_HEAD_SHA,
             ref=fixing.BRANCH,
-            repo=fixing.FakePRRepo(full_name=_FORK_REPO),
+            repo=fakes.FakePRRepo(full_name=_FORK_REPO),
         )
 
         mocks = self._run_fix_round(scenario)
@@ -509,12 +487,12 @@ class FrozenPublicationIdentityTest(
 
         self._assert_refused(scenario, mocks)
         self.assertNotIn(
-            support.KEY_PUBLISHED_SHA, scenario.github.pinned_data(ISSUE),
+            support.KEY_PUBLISHED_SHA, scenario.github.pinned_data(fixing.ISSUE),
         )
 
     def _damaged(self) -> dict:
         """A frozen group whose head a hand edit took off the record."""
-        damaged = recorded_generation()
+        damaged = support.recorded_generation()
         damaged.pop(support.KEY_PUBLISHED_SHA)
         return damaged
 
