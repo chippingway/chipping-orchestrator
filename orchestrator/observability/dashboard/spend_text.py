@@ -10,8 +10,7 @@ from __future__ import annotations
 from types import MappingProxyType
 
 from orchestrator.observability.analytics.query.cost_cohorts import CostCohort
-from orchestrator.observability.dashboard import cost_text
-from orchestrator.observability.usage import cost_evidence as usage_cost
+from orchestrator.observability.usage import cost_evidence as usage_cost, cost_text
 
 SUBTOTAL = "Subtotal"
 

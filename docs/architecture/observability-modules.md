@@ -22,7 +22,11 @@ guard for the first, and the owner's own tests for each channel of the second, s
 - **Observation-only.** Nothing here sits on the workflow's decision path, so no module may import the workflow
   engine, a stage, or an application entry point — the CLI and the runtime loop on one side, the two `streamlit run`
   targets under `apps/` on the other. The dependency runs one way and an entry point composes these owners rather
-  than the reverse. That is also what makes every surface safe to truncate, rotate, or delete.
+  than the reverse. That is also what makes every surface safe to truncate, rotate, or delete. Nor does a workflow
+  module import `dashboard/`, `trajectory_viewer/`, or the vocabulary the usage parsers share, `usage/protocol.py`, at
+  any scope: `tests/repository/test_layering.py` holds those three imports out with no exceptions. The `AGY` name that
+  `implementing/developer_run.py` and `documenting/failed_pass.py` compare a backend with is imported from
+  `settings/agent_backends.py`.
 - **An initializer binds nothing, with two declared exceptions.** Importing one owner must not charge the importer
   for its siblings: the recording path runs inside every tracked agent run, and a binding would put the query owners
   and the database driver behind that import. `usage/` and `analytics/recording/` pay that cost deliberately, since
@@ -115,7 +119,8 @@ orchestrator/
                         per backend over a shared JSONL vocabulary and the first-party rate tables, beside the
                         provider-neutral per-request usage records, normalization, coverage, context changes, and
                         bounded scan, and the Antigravity, Claude, and Codex request collectors dispatched through
-                        them -- the Codex one reading native session log lines it is handed, with no I/O of its own
+                        them -- the Codex one reading native session log lines it is handed, with no I/O of its own --
+                        and the one wording a cost reads in, its amount beside its basis and completeness
     dashboard/          the Streamlit analytics page: the visual theme both pages are drawn in, the window and
                         filters one run of it carries, the two waves a load is staged into from the one table of
                         reads they are made of, the cost details, banner, and headline numbers drawn between
@@ -169,13 +174,10 @@ orchestrator/
   owners that draw take it in as an argument. Its usage views read a record's cost and token evidence through
   `usage/`'s own readers and fold costs with its reduction rather than a second copy of either, so every owner that
   names a usage view pays for the `usage/` package, which is standard-library code and needs no optional group. A cost
-  on the page is worded by the dashboard's `cost_text`, the one owner a basis and its completeness are worded through,
-  and the one the analytics page's Cost details section names its sources by.
-- That owner is also the one reach into `dashboard/` from outside these packages: the workflow's terminal usage
-  receipt (`workflow/engine/issue_usage.py`) words an issue's pinned cost evidence through `cost_text` too, so an
-  amount reads with the same basis and qualifier on the issue thread as on the trajectory page. `cost_text` names
-  nothing but `usage/`, so the reach charges the workflow neither Streamlit nor the optional `dashboard` group, and the
-  direction still runs one way: nothing under `dashboard/` reads the workflow back.
+  on the page is worded by `usage/cost_text.py`, beside the evidence it words: the one owner a basis and its
+  completeness are worded through, and the one the analytics page's Cost details section names its sources by. The
+  workflow's terminal usage receipt (`workflow/engine/issue_usage.py`) words an issue's pinned cost evidence through it
+  too, so an amount reads with the same basis and qualifier on the issue thread as on the trajectory page.
 - The two `streamlit run` targets are the one launch path each page has and own nothing the page decides:
   everything they compose is imported inside the pass that reaches it, Streamlit and pandas included, so importing
   an app costs the `sys.path` shim and nothing else.

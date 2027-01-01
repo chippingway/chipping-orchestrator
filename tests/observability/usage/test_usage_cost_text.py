@@ -5,8 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.observability.dashboard import cost_text
-from orchestrator.observability.usage import cost_evidence as usage_cost
+from orchestrator.observability.usage import cost_evidence as usage_cost, cost_text
 from tests.observability.trajectory_viewer.trajectory_viewer_test_support import (
     cost,
 )

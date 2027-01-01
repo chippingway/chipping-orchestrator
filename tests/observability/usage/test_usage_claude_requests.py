@@ -12,8 +12,8 @@ import operator
 import unittest
 from types import MappingProxyType
 
-from orchestrator.observability.dashboard import cost_text as _cost_text
 from orchestrator.observability.usage import (
+    cost_text as _cost_text,
     metrics as _metrics,
     protocol as _protocol,
     trajectory as _trajectory,

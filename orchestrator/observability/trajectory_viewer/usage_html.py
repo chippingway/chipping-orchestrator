@@ -11,13 +11,14 @@ from __future__ import annotations
 import html
 from types import MappingProxyType
 
-from orchestrator.observability.dashboard import cost_text, formatting
+from orchestrator.observability.dashboard import formatting
 from orchestrator.observability.trajectory_viewer.models import (
     RunUsageView,
     TurnUsageView,
 )
 from orchestrator.observability.trajectory_viewer.runs import TrajectoryRun
 from orchestrator.observability.usage import (
+    cost_text,
     protocol,
     token_evidence as usage_tokens,
 )

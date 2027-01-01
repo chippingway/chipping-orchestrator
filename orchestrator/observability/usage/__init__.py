@@ -3,7 +3,8 @@
 """The package API one finished agent run is metered through: the parsers of
 the provider payloads a run is metered from -- token and cost metering, skill
 evidence, and the ordered timeline with its per-request usage -- over a shared
-JSONL vocabulary and the first-party price catalogue. The initializer
+JSONL vocabulary and the first-party price catalogue, beside how a cost reads
+in words with its basis and completeness. The initializer
 publishes exactly the nine parsers and the six result types their answers are
 built from (``__all__``), each bound once at import to its defining owner's
 own object. No owner here reads a file or reaches the workflow that calls it.

@@ -16,9 +16,9 @@ from github.Issue import Issue
 
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.observability.dashboard import cost_text as _cost_text
 from orchestrator.observability.usage import (
     cost_evidence as _usage_cost,
+    cost_text as _cost_text,
     token_evidence as _usage_tokens,
 )
 from orchestrator.typed_values import pinned_keys as _pinned_keys

@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from orchestrator.observability.analytics.query.cost_models import (
     BackendEfficiencyRow,
 )
-from orchestrator.observability.dashboard import cost_text, spend_text
+from orchestrator.observability.dashboard import spend_text
+from orchestrator.observability.usage import cost_text
 
 _TOKENS_PER_MILLION = 1_000_000
 

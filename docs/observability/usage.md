@@ -22,10 +22,12 @@ Each dispatches across Codex, Claude, and Antigravity. The six result types come
 `UsageMetrics` and `SkillTriggers` from the first two, and `AgentTrajectory` / `TrajectoryStep` /
 `SourceItem` / `TurnUsage` from `trajectory_models.py`. Provider payload handling is split behind them: `protocol.py`
 holds the JSONL vocabulary and `event_stream.py` the resilient line decoder and the cost-precedence selection,
-`cost_evidence.py` the cost basis, completeness, and reduction, `unpriced.py` the reasons an estimate leaves usage
-unpriced, and `token_evidence.py` the token-counter semantics every surface shares, `prices.py` the first-party API
-price catalogue over the dated rows and bounded lookup on `price_catalogue.py`, and `model_names.py` the nested
-model-name lookup, `claude_rows.py` / `claude_summary.py` and `codex_rows.py` /
+`cost_evidence.py` the cost basis, completeness, and reduction, `cost_text.py` how one cost reads with its basis on
+the trajectory viewer, the workflow's terminal usage receipt, and the analytics dashboard's Cost details section,
+`unpriced.py` the reasons an estimate leaves usage unpriced, and `token_evidence.py` the token-counter semantics every
+surface shares, `prices.py` the first-party API price catalogue over the dated rows and bounded lookup on
+`price_catalogue.py`, and `model_names.py` the nested model-name lookup,
+`claude_rows.py` / `claude_summary.py` and `codex_rows.py` /
 `codex_summary.py` the per-provider frame decoding and run summary, with `claude_settlement.py` settling each Claude
 message's final output count between the two and `claude_requests.py` holding each Claude usage row's scope, the
 lifetime of each of its cache writes, and the estimate it is priced at, and `codex_requests.py` what one Codex usage

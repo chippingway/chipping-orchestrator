@@ -9,13 +9,14 @@ from typing import Any
 
 from orchestrator.observability.analytics.query.cost_cohorts import CostCohort
 from orchestrator.observability.analytics.query.overview_models import Summary
-from orchestrator.observability.dashboard import cost_text, spend_text
+from orchestrator.observability.dashboard import spend_text
 from orchestrator.observability.dashboard.kpi_series import (
     DailyKpiSeries,
     daily_kpi_series,
     throughput_totals,
 )
 from orchestrator.observability.dashboard.kpis import kpi_delta, rework_totals
+from orchestrator.observability.usage import cost_text
 
 # The keys the strip's HTML builder reads each entry back by.
 _LABEL_KEY = "label"
