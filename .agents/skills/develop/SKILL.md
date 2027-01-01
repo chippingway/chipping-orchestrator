@@ -168,11 +168,11 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
   parks, drift, live pause — with the fixtures they share in a `*_test_support.py` beside them. Follow the split
   that is there instead of growing one omnibus module, and put a stage's shared fixtures in
   its own support module rather than in a sibling stage's.
-- `tests/repository/test_clean_imports.py` imports every module under `orchestrator/` in a fresh interpreter, once
-  plain and once with the optional page dependencies refused, and reads its subjects off disk, so adding, moving,
-  or renaming a module owes it no edit. A test-economy pass never trims it: one fresh process per module and per
-  environment is the floor, since importing several modules in one interpreter hides a cycle behind an already
-  populated `sys.modules`. Each tests package keeps the guards particular to it — layering direction, import cost,
+- `tests/repository/test_clean_imports.py` imports every module under `orchestrator/` in a fresh interpreter that
+  refuses the optional page dependencies, and reads its subjects off disk, so adding, moving, or renaming a module
+  owes it no edit. A test-economy pass never trims it: one fresh process per module, in the refusing environment, is
+  the floor, and never several modules in one interpreter, since that hides a cycle behind an already populated
+  `sys.modules`. Each tests package keeps the guards particular to it — layering direction, import cost,
   a publisher's `__all__` — in its own `test_imports.py`. A guard states a rule, such as what a module may load or
   that no owner binds a function or class a sibling defines, rather than a table pairing every name with the module
   that defines it, so adding a function, or renaming or moving one no rule names, owes it no edit. A guard that holds

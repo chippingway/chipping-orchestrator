@@ -10,6 +10,7 @@ from typing import get_type_hints
 
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
+    _planted_by_owner,
 )
 from tests.support.import_probes import BACKEND_NAMES
 from tests.support.package_owners import package_owners
@@ -118,8 +119,7 @@ class LayeringTest(unittest.TestCase):
     """The owners reach only what they compose, and never the driver."""
 
     def test_no_owner_reaches_past_what_it_composes(self) -> None:
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(

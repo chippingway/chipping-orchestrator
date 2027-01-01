@@ -2,24 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tree discovery and the import probes the observability guards read.
 
-Two kinds of probe answer here. The planted set is a projection of the shared
-clean-interpreter recording in `tests/support/import_probes.py`, so every
-guard asking what naming a module costs shares one run per module with the
-tree-wide check that the same module imports standalone, while that run is
-still cached. The script runner
-beside it is for the guards that ask their interpreter something else -- an
-order two imports are staged in, an exit code carrying what was found -- since
-each of those is a different environment that recording cannot answer for.
+The planted sets here are projections of the shared clean-interpreter recording
+in `tests/support/import_probes.py`, so every guard asking what naming a module
+costs shares one run per module with the tree-wide check that the same module
+imports standalone.
 """
 from __future__ import annotations
 
-import subprocess
-import sys
+from collections.abc import Iterable, Mapping
 from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
-from tests.support.import_probes import BACKEND_NAMES, probe_import
+from tests.support.import_probes import BACKEND_NAMES, probe_import, side_by_side
 
 _ROOT = "orchestrator.observability"
 _ANALYTICS = f"{_ROOT}.analytics"
@@ -109,16 +104,6 @@ def _observability_packages() -> tuple[str, ...]:
     ))
 
 
-def _run_import_probe(script: str) -> subprocess.CompletedProcess[str]:
-    """Run `script` in a fresh interpreter and hand back what it reported."""
-    return subprocess.run(
-        [sys.executable, "-c", script],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
 def _imported_orchestrator_modules(module: str) -> frozenset[str]:
     """Names of the orchestrator modules a fresh `import module` plants.
 
@@ -132,3 +117,12 @@ def _imported_orchestrator_modules(module: str) -> frozenset[str]:
     if probe.returncode != 0:
         raise AssertionError(f"{module} does not import: {probe.stderr}")
     return probe.orchestrator_modules
+
+
+def _planted_by_owner(
+    package: str, owners: Iterable[str],
+) -> Mapping[str, frozenset[str]]:
+    """What a fresh import of each of `package`'s `owners` plants, by owner name."""
+    return side_by_side(
+        lambda owner: _imported_orchestrator_modules(f"{package}.{owner}"), owners,
+    )

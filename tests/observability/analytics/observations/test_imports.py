@@ -7,7 +7,7 @@ import unittest
 from types import MappingProxyType
 
 from tests.observability.observability_test_support import (
-    _imported_orchestrator_modules,
+    _planted_by_owner,
     _under,
 )
 from tests.support.package_owners import package_owners
@@ -58,16 +58,12 @@ _REACHABLE = MappingProxyType({
 })
 
 
-def _qualified(owner: str) -> str:
-    return f"{_PACKAGE}.{owner}"
-
-
-def _reaches_beyond(owner: str) -> tuple[str, ...]:
+def _reaches_beyond(owner: str, planted: frozenset[str]) -> tuple[str, ...]:
     """Modules one owner plants that are neither siblings nor declared."""
     allowed = (_PACKAGE,) + _REACHABLE[owner]
     return tuple(sorted(
         imported
-        for imported in _imported_orchestrator_modules(_qualified(owner)) - _ALWAYS_PLANTED
+        for imported in planted - _ALWAYS_PLANTED
         if not _under(imported, allowed)
     ))
 
@@ -85,6 +81,6 @@ class LayeringTest(unittest.TestCase):
     """The owners reach only what they compose."""
 
     def test_no_owner_reaches_past_what_it_composes(self) -> None:
-        for owner in _OWNERS:
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             with self.subTest(owner=owner):
-                self.assertEqual(_reaches_beyond(owner), ())
+                self.assertEqual(_reaches_beyond(owner, planted), ())

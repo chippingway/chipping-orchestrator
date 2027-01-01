@@ -8,6 +8,7 @@ from types import MappingProxyType
 
 from tests.observability.observability_test_support import (
     _imported_orchestrator_modules,
+    _planted_by_owner,
     _under,
 )
 from tests.support.import_probes import BACKEND_NAMES
@@ -79,7 +80,7 @@ def _qualified(owner: str) -> str:
     return f"{_PACKAGE}.{owner}"
 
 
-def _reaches_beyond(owner: str) -> tuple[str, ...]:
+def _reaches_beyond(owner: str, planted: frozenset[str]) -> tuple[str, ...]:
     """Modules one owner plants that are neither siblings nor declared.
 
     An owner reaching the usage parsers pays for the agent backend names they
@@ -91,7 +92,7 @@ def _reaches_beyond(owner: str) -> tuple[str, ...]:
         paid |= BACKEND_NAMES
     return tuple(sorted(
         imported
-        for imported in _imported_orchestrator_modules(_qualified(owner)) - paid
+        for imported in planted - paid
         if not _under(imported, allowed)
     ))
 
@@ -109,9 +110,9 @@ class LayeringTest(unittest.TestCase):
     """The owners reach only what they compose, and every caller names them."""
 
     def test_no_owner_reaches_past_what_it_composes(self) -> None:
-        for owner in _OWNERS:
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             with self.subTest(owner=owner):
-                self.assertEqual(_reaches_beyond(owner), ())
+                self.assertEqual(_reaches_beyond(owner, planted), ())
 
     def test_every_caller_names_the_owner(self) -> None:
         for caller, owner in _CALLERS.items():

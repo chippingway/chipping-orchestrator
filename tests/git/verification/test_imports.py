@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import unittest
 
-from tests.support.import_probes import CONFIGURATION_READS, probe_import
+from tests.support.import_probes import CONFIGURATION_READS, probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _PACKAGE = "orchestrator.git.verification"
@@ -71,9 +71,10 @@ class LayeringTest(unittest.TestCase):
     """The owners import nothing from the workflow or application layers."""
 
     def test_result_owners_stay_in_the_git_domain(self) -> None:
-        for module in _RESULT_OWNERS:
+        for module, probe in side_by_side(probe_import, _RESULT_OWNERS).items():
             with self.subTest(module=module):
-                for imported in _imported_orchestrator_modules(module):
+                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+                for imported in sorted(probe.orchestrator_modules):
                     self.assertTrue(
                         self._within_allowed_layers(imported),
                         f"{module} reaches above the git domain via {imported}",

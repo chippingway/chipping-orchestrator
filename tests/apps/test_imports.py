@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from tests.support.import_probes import probe_import
+from tests.support.import_probes import probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _ORCHESTRATOR = "orchestrator"
@@ -47,19 +47,21 @@ class AppImportCostTest(unittest.TestCase):
         # it, because under a script launch the repo root only reaches
         # `sys.path` on the line above them. Holding the cost to the shim is
         # what keeps that ordering from being undone by a tidy-looking hoist.
-        for app in _APPS:
+        for app, probe in side_by_side(probe_import, _APPS).items():
             with self.subTest(app=app):
                 self.assertEqual(
-                    tuple(sorted(probe_import(app).orchestrator_modules)),
+                    tuple(sorted(probe.orchestrator_modules)),
                     tuple(sorted((*_ROOT_MODULES, _PACKAGE, _BOOTSTRAP, app))),
                 )
 
     def test_no_path_costs_the_dashboard_group(self) -> None:
-        # The whole recorded set rather than the chain above: what a hoisted
-        # import would cost an operator who installed the optional group is a
-        # third-party root, and that is where it shows up.
-        for app in _APPS:
-            planted = probe_import(app).modules
+        # What a hoisted import would cost an operator who installed the
+        # optional group is a third-party root, so this reads past the chain
+        # above. The recording refuses Plotly and Streamlit, which puts an
+        # import of one among the refused attempts and never in the planted
+        # set; nothing refuses Pandas, so that one is planted.
+        for app, probe in side_by_side(probe_import, _APPS).items():
+            reached = probe.modules.union(probe.refused)
             for dependency in _DASHBOARD_GROUP:
                 with self.subTest(app=app, dependency=dependency):
-                    self.assertNotIn(dependency, planted)
+                    self.assertNotIn(dependency, reached)

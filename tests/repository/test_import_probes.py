@@ -3,42 +3,45 @@
 """One interpreter per probed target, reused by every guard that asks for it.
 
 The tree-wide sweep asks whether each module under `orchestrator/` imports in
-an interpreter nothing else has populated, and the package guards ask what
-some of those imports planted, a few of them more than once. A question asked
-about a target while its recording is still cached is read back rather than
-launching another interpreter, and none of the guards observes that: drop the
-memo and every one of them still passes, at one launch per repeated question.
-This is where it is observed instead, together with the recorded fields the
-guards divide between them -- the return code and traceback one asserts on,
-the planted set the others are read off -- and with the side-by-side launch
-the tree-wide sweep fills the memo through.
+an interpreter nothing else has populated, and whether it asked for an optional
+dependency there, and the package guards ask what some of those imports
+planted, a few of them more than once. A question asked about a target already
+recorded is read back rather than launching another interpreter, and none of
+the guards observes that: drop the memo and every one of them still passes, at
+one launch per repeated question. This is where it is observed instead,
+together with the recorded fields the guards divide between them -- the return
+code and traceback, the refused imports, the planted set -- and with the
+side-by-side launch the tree-wide sweep fills the memo through.
 """
 from __future__ import annotations
 
 import subprocess
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 from tests.support import import_probes as _probes
 
-# Names no module answers on, so a recording that escaped this module could
-# not be read back by a guard as some real owner's.
-_TARGET = "orchestrator.probe_target"
-
-_OTHER_TARGET = "orchestrator.probe_target_sibling"
+# A module beneath the package under test, for the planted set to hold.
+_OWNER = "orchestrator.probed_owner"
 
 # A planted set spanning what the projection has to divide: the root package,
 # a module beneath it, a third-party root, and a name that merely starts with
 # the package's letters -- a sibling of `orchestrator` rather than a part of
 # it, and what a prefix test written as a bare string match would swallow.
-_PLANTED = ("json", "orchestrator", _TARGET, "orchestratorish", "sys")
+_PLANTED = ("json", "orchestrator", _OWNER, "orchestratorish", "sys")
 
-_UNDER_TEST = frozenset(("orchestrator", _TARGET))
+_UNDER_TEST = frozenset(("orchestrator", _OWNER))
 
 _PLANTED_LINE = " ".join(_PLANTED)
 
-# What the probe script's `print` leaves on stdout.
-_STDOUT = f"{_PLANTED_LINE}\n"
+# What the probe script reports on the launched stdout: the refused imports on
+# a line of their own, empty where there was none, then the planted set.
+_STDOUT = f"\n{_PLANTED_LINE}\n"
+
+_REFUSED = ("plotly.express", "streamlit")
+
+_REFUSED_LINE = " ".join(_REFUSED)
 
 _TRACEBACK = "Traceback (most recent call last):\nModuleNotFoundError: nope\n"
 
@@ -72,23 +75,25 @@ def _launching(launcher: _Launcher):
 def _imports(script: str) -> list[str]:
     """The import statements one probe script is built out of."""
     return [
-        line for line in script.splitlines()
-        if line.startswith("import ")
+        line.strip() for line in script.splitlines()
+        if line.strip().startswith(("import ", "from "))
     ]
 
 
 class _ProbeCase(unittest.TestCase):
-    """Leave the process-wide memo as empty as it was found.
+    """Give each run of a case targets nothing else asks for.
 
-    A canned recording left in it would be handed to the next guard that named
-    the same target, and the real recordings already in it answer for modules
-    this case never launched. Dropping it either side is what keeps the two
-    apart.
+    The memo is the process-wide one, so a canned recording outlives the run
+    that took it. No module answers on a case's own id, and the suffix tells
+    one run of the case from the next, so none is read back as some real
+    owner's, as another case's, or as an earlier run's -- while clearing the
+    memo instead would cost every guard collected after this module the
+    interpreters the sweep already spent.
     """
 
     def setUp(self) -> None:
-        _probes.probe_import.cache_clear()
-        self.addCleanup(_probes.probe_import.cache_clear)
+        self.target = f"{self.id()}_{uuid4().hex}"
+        self.targets = (self.target, f"{self.target}_sibling")
 
 
 class ProbeReuseTest(_ProbeCase):
@@ -97,26 +102,27 @@ class ProbeReuseTest(_ProbeCase):
     def test_an_identical_target_is_launched_once(self) -> None:
         launcher = _Launcher(stdout=_STDOUT)
         with _launching(launcher):
-            first = _probes.probe_import(_TARGET)
-            second = _probes.probe_import(_TARGET)
+            first = _probes.probe_import(self.target)
+            second = _probes.probe_import(self.target)
         self.assertEqual(len(launcher.scripts), 1)
         self.assertIs(first, second)
 
     def test_each_target_is_launched_on_its_own(self) -> None:
         # One target per script as well as per launch: a batch would answer
         # for a module in an interpreter the targets ahead of it had already
-        # populated, which is the state the recording exists to rule out.
+        # populated, which is the state the recording exists to rule out. Its
+        # own imports are the two every interpreter starts with, since any
+        # other would be there for a target that forgot to import it.
         launcher = _Launcher()
-        targets = (_TARGET, _OTHER_TARGET)
         with _launching(launcher):
-            for target in targets:
+            for target in self.targets:
                 _probes.probe_import(target)
-        self.assertEqual(len(launcher.scripts), len(targets))
-        for target, script in zip(targets, launcher.scripts, strict=True):
+        self.assertEqual(len(launcher.scripts), len(self.targets))
+        for target, script in zip(self.targets, launcher.scripts, strict=True):
             with self.subTest(target=target):
                 self.assertEqual(
                     _imports(script),
-                    ["import sys", f"import {target}"],
+                    ["import os", "import sys", f"import {target}"],
                 )
 
 
@@ -126,26 +132,43 @@ class ProbeRecordingTest(_ProbeCase):
     def test_a_successful_run_is_recorded_whole(self) -> None:
         launcher = _Launcher(stdout=_STDOUT)
         with _launching(launcher):
-            probe = _probes.probe_import(_TARGET)
+            probe = _probes.probe_import(self.target)
         self.assertEqual(
             probe,
             _probes.ImportProbe(
-                returncode=0, stderr="", modules=frozenset(_PLANTED),
+                returncode=0, stderr="", refused=(), modules=frozenset(_PLANTED),
             ),
         )
         self.assertEqual(probe.orchestrator_modules, _UNDER_TEST)
+
+    def test_a_swallowed_refusal_is_recorded(self) -> None:
+        # An import that swallowed the refusal succeeded, so the attempt is
+        # recorded beside the planted set rather than among its names.
+        launcher = _Launcher(stdout=f"{_REFUSED_LINE}{_STDOUT}")
+        with _launching(launcher):
+            probe = _probes.probe_import(self.target)
+        self.assertEqual(
+            probe,
+            _probes.ImportProbe(
+                returncode=0, stderr="", refused=_REFUSED, modules=frozenset(_PLANTED),
+            ),
+        )
 
     def test_a_failed_import_is_recorded_not_raised(self) -> None:
         # The return code and the traceback belong to the guard that asks
         # whether the module imports standalone: raising here would report the
         # failure against whichever guard happened to name the target first.
-        launcher = _Launcher(returncode=1, stderr=_TRACEBACK)
+        # A refusal that failed the import is still reported, and nothing is
+        # reported as planted.
+        launcher = _Launcher(
+            returncode=1, stdout=f"{_REFUSED_LINE}\n", stderr=_TRACEBACK,
+        )
         with _launching(launcher):
-            probe = _probes.probe_import(_TARGET)
+            probe = _probes.probe_import(self.target)
         self.assertEqual(
             probe,
             _probes.ImportProbe(
-                returncode=1, stderr=_TRACEBACK, modules=frozenset(),
+                returncode=1, stderr=_TRACEBACK, refused=_REFUSED, modules=frozenset(),
             ),
         )
 
@@ -158,10 +181,9 @@ class SideBySideTest(_ProbeCase):
         # is the memo's own recording: a guard asking after the same target
         # afterwards reads it back rather than launching a second interpreter.
         launcher = _Launcher(stdout=_STDOUT)
-        targets = (_TARGET, _OTHER_TARGET)
         with _launching(launcher):
-            probes = _probes.side_by_side(_probes.probe_import, targets)
-            recorded = _probes.probe_import(_TARGET)
-        self.assertEqual(tuple(probes), targets)
-        self.assertEqual(len(launcher.scripts), len(targets))
-        self.assertIs(probes[_TARGET], recorded)
+            probes = _probes.side_by_side(_probes.probe_import, self.targets)
+            recorded = _probes.probe_import(self.target)
+        self.assertEqual(tuple(probes), self.targets)
+        self.assertEqual(len(launcher.scripts), len(self.targets))
+        self.assertIs(probes[self.target], recorded)

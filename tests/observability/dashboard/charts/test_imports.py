@@ -5,14 +5,11 @@ from __future__ import annotations
 
 import unittest
 
-from tests.observability.observability_test_support import (
-    _imported_orchestrator_modules,
-    _run_import_probe,
-)
+from tests.observability.observability_test_support import _planted_by_owner
 
 _DASHBOARD = "orchestrator.observability.dashboard"
 
-from tests.support.import_probes import BACKEND_NAMES
+from tests.support.import_probes import BACKEND_NAMES, probe_import, side_by_side
 from tests.support.package_owners import package_owners
 
 _PACKAGE = f"{_DASHBOARD}.charts"
@@ -35,19 +32,10 @@ _PERMITTED_PREFIXES = ("orchestrator.observability", "orchestrator._package")
 # built with an import inside the call rather than at module scope. Both the
 # package a page reaches these builders through and the owner behind it have to
 # stay importable in the default install, which carries neither Plotly nor
-# Streamlit -- the tree-wide sweep in `tests/repository/test_clean_imports.py`
-# proves the import is refused there, and this probe proves it is not paid for
-# in an install that does have the package.
-_PLOTLY_PROBE = """
-import sys
-import {module}
-loaded = [name for name in sys.modules if name.split('.')[0] == 'plotly']
-sys.exit(', '.join(loaded) if loaded else 0)
-"""
-
-
-def _qualified(owner: str) -> str:
-    return f"{_PACKAGE}.{owner}"
+# Streamlit, and cost neither in an install that does have them. The recording
+# refuses both, so what answers for each install is that no import of one was
+# attempted: the planted set is clean of a refused root either way.
+_MODULES = (_DASHBOARD, _PACKAGE, *(f"{_PACKAGE}.{owner}" for owner in _OWNERS))
 
 
 class LayeringTest(unittest.TestCase):
@@ -57,8 +45,7 @@ class LayeringTest(unittest.TestCase):
     """
 
     def test_no_owner_reaches_outside_observability(self) -> None:
-        for owner in _OWNERS:
-            planted = _imported_orchestrator_modules(_qualified(owner))
+        for owner, planted in _planted_by_owner(_PACKAGE, _OWNERS).items():
             for imported in planted:
                 with self.subTest(owner=owner, imported=imported):
                     self.assertTrue(
@@ -69,9 +56,7 @@ class LayeringTest(unittest.TestCase):
                     )
 
     def test_no_import_here_loads_plotly(self) -> None:
-        for module in (_DASHBOARD, _PACKAGE, *map(_qualified, _OWNERS)):
-            completed = _run_import_probe(_PLOTLY_PROBE.format(module=module))
+        for module, probe in side_by_side(probe_import, _MODULES).items():
             with self.subTest(module=module):
-                self.assertEqual(
-                    completed.returncode, 0, msg=completed.stderr,
-                )
+                self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+                self.assertEqual(probe.refused, ())

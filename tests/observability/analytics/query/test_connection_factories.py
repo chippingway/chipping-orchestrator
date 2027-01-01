@@ -25,19 +25,14 @@ from tests.observability.analytics.query.query_test_support import (
     DB_URL,
     read_error_from,
 )
-from tests.observability.observability_test_support import _run_import_probe
+from tests.support.import_probes import probe_import
 
 # The whole point of deferring the import: a caller that only consumes the read
 # dataclasses -- typing, tests, a docs build -- must not pay for the driver, or
 # meet an ImportError from an install that never asked for one.
-_DEFERRED_IMPORT_PROBE = """
-import sys
+_DRIVER = "psycopg"
 
-import orchestrator.observability.analytics.query.connections
-
-if "psycopg" in sys.modules:
-    sys.exit("importing the owner loaded the driver")
-"""
+_OWNER = "orchestrator.observability.analytics.query.connections"
 
 _FACTORIES = (default_connect, default_persistent_connect)
 
@@ -52,8 +47,9 @@ class DeferredDriverTest(unittest.TestCase):
     """
 
     def test_the_owner_imports_without_the_driver(self) -> None:
-        completed = _run_import_probe(_DEFERRED_IMPORT_PROBE)
-        self.assertEqual(completed.returncode, 0, msg=completed.stderr)
+        probe = probe_import(_OWNER)
+        self.assertEqual(probe.returncode, 0, msg=probe.stderr)
+        self.assertEqual(sorted(probe.planted_under(_DRIVER)), [])
 
     def test_an_absent_driver_is_a_read_error(self) -> None:
         for factory in _FACTORIES:
