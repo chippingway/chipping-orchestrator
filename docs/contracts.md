@@ -171,7 +171,7 @@ publication or cleanup; those also require
 [author trust](security.md#comment-trust-boundary-allowed_issue_authors).
 
 **Checks:** [state](../tests/github/test_pinned_state.py), [startup refusal](../tests/cli/test_composition.py),
-[fuzzed admission](../tests/repository/test_fuzz_targets.py).
+[fuzzed admission](../tests/repository/test_fuzz_targets.py) (its Atheris run by hand).
 
 ## C-05: Writer claims and artifact maintenance
 
@@ -298,7 +298,7 @@ contract](workflow/conversations.md#the-developer-report-contract-in-developer-p
 [manifest contract](../tests/workflow/stages/decomposition/test_manifest.py),
 [correction eligibility](../tests/workflow/stages/decomposition/test_correction_eligibility.py),
 [manifest corrections](../tests/workflow/stages/decomposition/test_correction_road.py),
-[fuzzed manifests](../tests/repository/test_fuzz_targets.py),
+[fuzzed manifests](../tests/repository/test_fuzz_targets.py) (its Atheris run by hand),
 [finding assessment requests](../tests/workflow/stages/validating/test_finding_assessments.py).
 
 ## C-09: Reports, review subjects, and verification
@@ -396,10 +396,10 @@ launching shell exports, never both.
 **Checks:** [`.env` loading](../tests/config/test_dotenv.py),
 [resolution](../tests/config/test_credentials.py), [push credentials](../tests/git/test_credentials.py),
 [push credential refusals](../tests/git/test_transport_refusals.py),
-[container containment](../tests/repository/test_deployment_containment.py),
+[container containment](../tests/repository/test_deployment_containment.py) (run by hand),
 [deployment credentials](../tests/repository/test_deployment_credentials.py),
 [container start checks](../tests/repository/test_polling_start_checks.py),
-[deployment lifecycle](../tests/repository/test_deployment_lifecycle.py).
+[deployment lifecycle](../tests/repository/test_deployment_lifecycle.py) (run by hand).
 
 ## C-12: Observation and the audit recovery exception
 
@@ -525,6 +525,10 @@ Specs and each Checks lists at most 8 links, no two in one list share a label, a
 Checks. A contract at a cap moves detail to its specification instead of raising the cap.
 
 Checks lists the tests that fail when the rule itself is broken; they are representative, not proof of every clause.
+One noted *run by hand* is run by no workflow, so a green CI run says nothing about it;
+[checks run by hand](development.md#checks-run-by-hand) says how to run it. The note is plain text beside the link,
+since a link of its own would count toward the cap.
+
 [Documentation checks](../tests/repository/test_doc_links.py) validate links, navigation, the required-reading route
 from AGENTS.md, the instruction pages' links to [C-03], and the route to the deployment procedure. They also hold this
 register's IDs and heading anchors, each checklist row against its section's Rule, the section order, and these caps, a

@@ -444,20 +444,23 @@ Two GitHub-side controls combine to enforce this:
 
 Mark these checks **required** in the branch-protection rule (job names as they appear on the PR):
 
-- `lint`, `repository`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` from
+- `lint`, `repository`, `dashboard`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` from
   [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml)
   — `lint` runs Ruff and WPS (`flake8 orchestrator tests fuzz .github/scripts --select=WPS`) once, on Python 3.14,
   under a 10-minute job timeout; `repository` runs the tests under `tests/repository/`, which check the repository's
   own files, once, on Python 3.14, under a 15-minute job timeout; each `ci` job runs every other test directory with
   an informational coverage report, which coverage.py measures with its `sys.monitoring` core, and a launch of
   `chipping-orchestrator --help` and a read of both packaged `.env` templates from the built wheel and sdist in fresh
-  pip environments, under a 30-minute job timeout. Lint and tests install from [`../poetry.lock`](../poetry.lock). The
+  pip environments, under a 30-minute job timeout; `dashboard` runs the dashboard tests once more, on Python 3.14, with
+  the optional `dashboard` group that the `ci` jobs leave out, under a 10-minute job timeout, and fails on a test
+  skipped for anything but a missing browser. Lint and tests install from [`../poetry.lock`](../poetry.lock). The
   `ci` job is a matrix over the three tested interpreters, and each matrix job reports its own check name. The sweep
   that imports every module and the tests of the scripts the container image runs are in `tests/repository/`, so
   neither is run on Python 3.12, the oldest interpreter the distribution supports and the image's own; `ci (3.12)` and
   Ruff, which reads that floor from `requires-python`, are what check it. No other job runs Ruff and WPS over the
-  tree — the documentation `build` below lints only its build hook — and no `ci` job runs `tests/repository/`, so a
-  failure of either blocks a merge only while `lint` and `repository` are on this list
+  tree — the documentation `build` below lints only its build hook — no `ci` job runs `tests/repository/`, and the
+  tests needing the `dashboard` group skip in every `ci` job, so a failure of any of these blocks a merge only while
+  `lint`, `repository`, and `dashboard` are on this list
   ([`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration)).
 - `dependency-review` from [`../.github/workflows/dependency-review.yml`](../.github/workflows/dependency-review.yml)
   — fails when a PR introduces a vulnerable or non-compliant dep.
@@ -609,9 +612,9 @@ Every PR opened by the orchestrator is AI-generated, so the policy is the workfl
   ([`configuration.md#local-verification-gate`](configuration.md#local-verification-gate)). Set
   `VERIFY_COMMANDS=python3 -m pytest -q;ruff check .` (or your project equivalent) so an AI-produced regression is
   caught locally before the PR is advertised to humans for merge.
-- **CI on every PR.** The `lint`, `repository`, `ci`, `dependency-review`, and documentation `build` checks run on
-  every PR, and [Required checks](#required-checks) lists what each one covers. Mark every one of those checks
-  **required** in branch protection.
+- **CI on every PR.** The `lint`, `repository`, `dashboard`, `ci`, `dependency-review`, and documentation `build`
+  checks run on every PR, and [Required checks](#required-checks) lists what each one covers. Mark every one of those
+  checks **required** in branch protection.
 - **Human merge by default.** The orchestrator is permanently manual-merge-only — it pings HITL handles when a PR is
   mergeable, and its GitHub client has no merge call. A human clicks Merge on every PR that lands.
 - **Sandboxing reminder.** Agents are spawned with sandbox-bypass flags; the host (or container / VM) is the real trust

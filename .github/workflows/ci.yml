@@ -92,6 +92,49 @@ jobs:
       - name: Repository tests (pytest)
         run: poetry run python -m tests.support.parallel tests/repository
 
+  # The tests that need the optional `dashboard` group -- Plotly, pandas,
+  # Streamlit -- skip in the jobs around this one, which sync without it to
+  # prove the package and the suite work on the default install. This job syncs
+  # with the group and runs the paths those tests are in.
+  dashboard:
+    runs-on: ubuntu-latest
+    # The tests take seconds; a hung one fails here rather than at GitHub's
+    # six-hour default.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry
+        run: pipx install "poetry==2.5.1"
+
+      - name: Select the interpreter
+        run: poetry env use "$(command -v python)"
+
+      - name: Check the lockfile
+        run: poetry check --lock
+
+      - name: Install from lock
+        run: poetry sync --with dashboard --no-interaction
+
+      # A test that misses the group skips rather than fails, so the step reads
+      # back the skips the run names and fails on any but a missing browser's.
+      # `shell: bash` is what adds `pipefail`: without it the step would take
+      # the status of `tee` for the tests' own.
+      - name: Dashboard tests (pytest)
+        shell: bash
+        run: |
+          poetry run python -m tests.support.parallel \
+            tests/observability/dashboard tests/apps/test_analytics_dashboard_render.py \
+            | tee "$RUNNER_TEMP/dashboard-tests.log"
+          if grep '^SKIPPED' "$RUNNER_TEMP/dashboard-tests.log" | grep -v DASHBOARD_TEST_BROWSER; then
+            echo "Only a missing browser may skip a test in this job."
+            exit 1
+          fi
+
   ci:
     runs-on: ubuntu-latest
     # Generous next to the few minutes a green run takes, and far under the

@@ -1232,22 +1232,25 @@ with links to each part's setup and launch commands.
 
 ## Continuous integration
 
-[`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs three jobs for every push to `main` and every pull
+[`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs four jobs for every push to `main` and every pull
 request. The `lint` job runs `ruff check orchestrator tests fuzz .github/scripts` and
 `flake8 orchestrator tests fuzz .github/scripts --select=WPS` once, on Python 3.14, under a 10-minute job timeout. The
 `repository` job runs the tests under `tests/repository/`, which check the repository's own files, once, on Python
 3.14, under a 15-minute job timeout. The `ci` job runs every other test directory with an informational missing-line
 coverage report, `poetry build`, and, from the wheel and sdist in fresh environments with their declared runtime
 dependencies, a launch of `chipping-orchestrator --help` and a read of both packaged `.env` templates, as separate
-mandatory steps. Both jobs run their tests with the
-[parallel command](development.md#running-the-tests), one pytest process per processor of the runner at a time.
+mandatory steps. The `dashboard` job installs the optional `dashboard` group and runs the dashboard tests once, on
+Python 3.14, under a 10-minute job timeout: those that need Plotly or pandas skip in the `ci` job, which goes without
+the group, and a test skipped in this one for anything but a missing browser fails it. These three jobs run their
+tests with the [parallel command](development.md#running-the-tests), one pytest process per processor of the runner at
+a time. The checks no job runs are under [checks run by hand](development.md#checks-run-by-hand).
 The `ci` job runs its set on Python 3.12, 3.13, and 3.14 — the versions a run proves, out of the open-ended
 range `requires-python = ">=3.12"` admits — under a 30-minute job timeout, and on every one of them coverage.py
 measures lines with its `sys.monitoring` core (`COVERAGE_CORE=sysmon`). The sweep that imports every module and the
 tests of the scripts the container image runs are in `tests/repository/`, so neither is run on Python 3.12, the
 distribution's floor and the image's Python. What checks the floor is the `ci (3.12)` leg and Ruff, which reads it
 from `requires-python` on whatever interpreter it runs.
-Mark `lint`, `repository`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` required
+Mark `lint`, `repository`, `dashboard`, `ci (3.12)`, `ci (3.13)`, and `ci (3.14)` required
 ([`security.md#required-checks`](security.md#required-checks)).
 A second push to a pull request cancels the run its earlier push started, while a run on `main` is cancelled by
 nothing, queued or started. Dependabot opens weekly `workflow:dependencies` update PRs. The coverage report has no
