@@ -58,32 +58,38 @@ Three non-workflow **control labels** modify behavior without occupying the work
   sync), differing only in intent: `backlog` is a "not yet" hold on a fresh issue, `paused` freezes an already
   in-flight one without discarding its state. Removing it resumes processing on the next tick. Because those skip
   points read the issue's labels at tick start, every stage that runs an agent additionally re-checks both hard-skip
-  labels on a freshly fetched issue right after the run returns (`_paused_during_agent_run`, alongside each stage's
-  `interrupted` short-circuit — both live on the `workflow/engine/guards.py` owner the stage leaves import directly):
-  the dev-agent
-  stages that resume committed work (`implementing`, `in_review`, `fixing`, `resolving_conflict`, the `validating`
+  labels on a freshly fetched issue once the run has returned and its accounting, and the quota retirement a developer
+  run may owe, have settled -- either left unsettled holds the tick with the labels unread --
+  (`_paused_during_agent_run`, alongside each stage's `interrupted` short-circuit — both live on the
+  `workflow/engine/guards.py` owner the stage leaves import directly): the dev-agent stages that resume committed work
+  (`implementing`, `in_review`, `fixing`, `resolving_conflict`, the `validating`
   drift / awaiting-human / reviewer-change dev resumes, and the `documenting` initial and follow-up docs passes) and
   the stages whose agent is not a developer (the decomposer run in `decomposing`, fresh spawn and awaiting-human
   resume; the reviewer run in `validating`; and the question and discussion runs, opening round and awaiting-human
   resume alike) all consult it. The hold the run's return first read is the one honored, whatever a later fetch sees.
-  If the fresh label fetch fails, the guard allows processing to continue. A `paused`
-  applied mid-run stops before a PR opens, the label flips, a HITL park or ACK comment posts, a docs push lands, child
-  issues are created, watermarks advance, or pinned state advances past the writes
-  [C-10](../contracts.md#c-10-pauses-and-parks) permits, among them the run's own accounting -- which the tracked
-  spawn landed as the run returned, before the pause is asked, and which buys the run no replay -- so a dev stage's
-  committed
-  work stays on the branch and republishes through the normal recovered-worktree / stranded-fix path once the label is
-  removed -- except a reviewer-requested fix that captured no report and left a commit the recovery's branch reading
-  (`stranded._stranded_evidence`) finds missing from the pull request, its change request still handed: the
-  handed-request recovery retires that request only in the `report_undeliverable` park recording
-  the report the commit owes, nothing pushed and no review round spent -- while the read-only decomposer / reviewer /
-  question runs simply re-run from durable state on the next
-  tick. The `discussion` run is read-only only until the humans confirm the design: a confirmed round commits
-  `plans/issue-<number>.md`, so a pause can leave that commit on the branch with no disposition, exactly as a crash
-  can. It is not re-run — the pre-spawn write (the round anchor, `discussion_round_open`, and `discussion_base_sha`)
-  is durable whatever the pause withholds, and the next tick reads the commit back through it: a valid plan is judged
-  and published as the withheld round would have, and anything else parks on what the branch actually carries. Only a
-  round that committed nothing re-runs against the same replies, since the watermark it staged is one of the
+  If the fresh label fetch fails, the guard allows processing to continue. A `paused` that fetch shows stops the tick
+  before a PR opens, the label flips, a HITL park or ACK comment posts, a docs push lands, child issues are created,
+  watermarks advance, or the run's disposition is written -- the writes a hold still permits apart from it are
+  [C-10](../contracts.md#c-10-pauses-and-parks)'s, and buy the run no replay -- so a dev stage's
+  committed work stays on the branch and, once the label is removed, republishes through the normal recovered-worktree
+  / stranded-fix path where no park still standing comes first -- except a docs pass under a pinned Antigravity
+  command, which the next tick parks for a continue before anything it left is published ([step 7 of
+  `_handle_documenting`](delivery-stages.md#_handle_documenting-label-workflowdocumenting)), and a reviewer-requested
+  fix that captured no report and left a commit the recovery's branch reading (`stranded._stranded_evidence`) finds
+  missing from the pull request, its change request still handed: the handed-request recovery retires that request only
+  in the `report_undeliverable` park recording the report the commit owes, nothing pushed and no review round spent --
+  while a read-only decomposer / reviewer / question run is made again from durable state on the next tick, save a
+  manifest correction that had launched: that one is never launched again, and its attempt goes to a park for a human
+  where the issue still stands as it did ([step 5 of
+  `_handle_decomposing`](delivery-stages.md#_handle_decomposing-label-workflowdecomposing)). The `discussion` run is
+  read-only only until the humans confirm the design: a confirmed round commits `plans/issue-<number>.md`, so a pause
+  can leave that commit on the branch with no disposition, exactly as a crash
+  can. Where the next tick finds the tip moved off the round anchor, the round is not re-run — the pre-spawn write (that
+  anchor, `discussion_round_open`, and `discussion_base_sha`)
+  is durable whatever the pause withholds, and the tick reads the commit back through it: a valid plan goes to
+  the publication the withheld round would have reached, which parks one with no recorded session to name
+  (`discussion_plan_unattributed`), and anything else parks on what the branch actually carries. A round whose tip is
+  not found moved, its checkout clean, re-runs against the same replies, since the watermark it staged is one of the
   mutations the pause leaves unpersisted. Because `paused` is a plain control label, removing it is the entire resume
   protocol — the next poll picks the
   issue back up from durable state; there is no un-pause command. This is distinct from `/orchestrator continue`
@@ -1406,9 +1412,11 @@ The keys that matter for the state machine fall into a few groups:
   `children` register standing beside no integer `expected_children_count` is no split the
   [half-finished recovery](delivery-stages.md#_handle_decomposing-label-workflowdecomposing) can finish: it parks the
   parent with every recorded child kept rather than seeding or finalizing over it. A parent carrying no split marker at
-  all is one whose split never started, a current answer rather than unsupported input.
-  `split_rationale` is the decomposer's account of the split — on a parent that is no umbrella, the work it kept for the
-  parent's own pass — as the manifest's optional `rationale` gave it, stripped and cut to `MAX_RATIONALE` with
+  all is one whose split never started, a current answer rather than unsupported input. `umbrella_resolved_at` is
+  stamped by the write ahead of a resolved umbrella's `done`, and is what tells the [closed-owner
+  sweep](delivery-stages.md#closed-owner-cleanup-sweep-no-label-of-its-own) which terminal a closed `umbrella` owner
+  earned. `split_rationale` is the decomposer's account of the split — on a parent that is no umbrella, the work it kept
+  for the parent's own pass — as the manifest's optional `rationale` gave it, stripped and cut to `MAX_RATIONALE` with
   `RATIONALE_TRUNCATION_MARKER` as a late record is; a manifest whose `rationale` is missing, `null`, blank, or not a
   string still splits and records `null`. Every ordinary split writes the key, so none is read back with an earlier
   split's account, and neither the split's later writes nor its recovery drop it, so a split a failed create parks or a
@@ -1542,9 +1550,10 @@ The keys that matter for the state machine fall into a few groups:
   (`stages/decomposition/correction_settlement.py`): a usable manifest is acted on only once the issue, read afresh,
   still stands, the attempt is exhausted over a write leaving the caller's state its own, and the comment — still
   carrying the saved context and the attempt bound to its record and cycle — and then the issue, read afresh behind that
-  write, still stand, before the first child, split marker, or label; a close, a relabel, an edit, or a moved pin spends
-  it and makes nothing, and a hold or an unread reading makes nothing and spends nothing, save behind the exhaustion,
-  which leaves the spent attempt for the next tick to park over. Every park taken over an attempt — the correction's own
+  write, still stand, before the first child, split marker, or label; a close, a relabel, an edit, or a moved pin asks
+  for that exhaustion and, landed or not, makes nothing, and a hold or an unread reading makes nothing and spends
+  nothing, save behind the exhaustion, which leaves the spent attempt for the next tick to park over. Every park taken
+  over an attempt — the correction's own
   answer parked, and one armed with no launch granted given up behind the ordinary park — is taken only over a comment
   read back unmoved, still carrying the attempt and its saved context, and an issue that still stands, read afresh ahead
   of the post; ends on the hidden receipt `<!--orchestrator-decomposer-correction:issue=<n>:source=<nonce>-->`, the
@@ -1560,9 +1569,10 @@ The keys that matter for the state machine fall into a few groups:
   while the issue, read afresh right before that edit leaves, still stands, while the attempt is still pending; and has
   the attempt exhausted behind it only where it landed (`stages/decomposition/correction_notices.py`). A tick that finds
   the attempt owed a park it does not stand on takes it ahead of its frozen read and drift check (save an exhausted one
-  whose split transaction stands on the parent, the split recovery's to finish) — spending the attempt and ending the
-  tick instead on an issue closed or relabelled meanwhile, and going on with the issue fetched afresh where it read the
-  requirements moved, so the drift check reads what moved — recording it over a comment of ours past the reply boundary
+  whose split transaction stands on the parent, the split recovery's to finish) — asking for the attempt's exhaustion
+  and ending the tick instead on an issue closed or relabelled meanwhile, and going on with the issue fetched afresh
+  where it read the requirements moved, so the drift check reads what moved — recording it over a comment of ours past
+  the reply boundary
   carrying that receipt rather than posting it again, and bounded either way, so a reply written while the correction
   was out stays the saved session's to be resumed on (`stages/decomposition/correction_reconcile.py`). An eligible
   attempt on an issue no park stands on is launched there, one whose context moved retired — the tick's own reset
@@ -1710,7 +1720,7 @@ The keys that matter for the state machine fall into a few groups:
   baseline written for a prompt nobody read would mark the edit answered and hand the words under it to the next
   spawn recorded as delivered. `in_review` stages the refreshed value ahead of its run, and only because it may
   never become durable apart from `in_review_handoff_pending` below; the settlement then refines it to what the
-  prompt fingerprinted, and the two short-circuits that write no pinned state at all discard both. The `documenting`
+  prompt fingerprinted, and the short-circuits that withhold the disposition discard both. The `documenting`
   unwind writes it without delivering anything, and there it is a claim about the REROUTE rather than about the
   conversation: no agent ran, so no feedback watermark moves and the comments stay unread for the reviewer the
   relabel hands the issue to. A late adjudication on `workflow:decomposing` writes it too, whenever it consumes a
@@ -2207,7 +2217,7 @@ The keys that matter for the state machine fall into a few groups:
   `frozen` handoff as `[[<pinned key>, <sha256 of its spelling>], ...]` (sorted, at most twenty), the issue-thread
   stretch its prompt `delivered` as `[<after>, <through>]` (`[]` for a road whose delivered input is its watermarks
   alone; a `requirements_drift` capture alone may add two more ends, the stretch of the pull request conversation its
-  prompt quoted beside the thread, and each stretch's two ends are in order), the full
+  prompt covered beside the thread, and each stretch's two ends are in order), the full
   `command` the attempt ran under, the SHA-256 `prompt` revision, the `worktree`, `branch`, `before`
   and `source` commits, the conversation the run `resumed` (`null` where it opened a fresh one, a continuation of that
   one included), the one the tick still `pinned` as it returned (`null` where the launch dropped the pin or none
@@ -2307,8 +2317,9 @@ The keys that matter for the state machine fall into a few groups:
   made while the capture is pending a strict edit -- that park's through a guarded commit decided on every record
   the handoff froze -- held to the close latch
   and the admission read again behind its own walk to the comment -- the comment read once more after those
-  readings -- a close a poll latched, or one any fetch of the issue read from the dispatcher's admission on, cancelling
-  the cycle there, or latched for that cycle where the comment read again does not confirm it -- the fresh or
+  readings -- a close a poll latched, or one any fetch of the issue read from the dispatcher's admission on, asking for
+  the cycle's cancellation there, and latched for that cycle where the comment would not read again as that record or
+  the write raised, though not where the pinned writer declined it without raising, which goes unnoticed -- the fresh or
   replacement spawn having been handed the conversation of that same reading -- and every whole-state write behind a
   settled capture landed
   as a guarded commit decided on what the handoff froze and asked the issue's controls again, the owner read writing
@@ -2322,11 +2333,11 @@ The keys that matter for the state machine fall into a few groups:
   retirement or a handoff, for its controls and label, and what the effect stands on is read again behind it -- the
   issue's state and requirements, the checkout, and the pull request (`completion_effect.py`); uncertain or damaged, or
   held by a control, a relabel, a close, a reopening, an edit, or a checkout or pull request moved or put back
-  meanwhile, the stage is held with nothing written -- save a `late_revision` capture's close, which ends its cycle
-  instead, as above, whatever the decision -- and so is a capture whose run's usage was captured `unresolved`
-  until that run's receipt reads back on the ledger beside readable counters. On the implementing road, and on a late
-  revision's of a candidate adjudicated before its publication, a recorded pull request the implementing road reads as
-  the `discussion` stage's plan, merged or not, is none of the run's. Beside an auto-rebase
+  meanwhile, the stage is held with nothing written -- save a `late_revision` capture's close, which asks for its
+  cycle's cancellation instead, as above, whatever the decision -- and so is a capture whose run's usage was captured
+  `unresolved` until that run's receipt reads back on the ledger beside readable counters. On the implementing road, and
+  on a late revision's of a candidate adjudicated before its publication, a recorded pull request the implementing road
+  reads as the `discussion` stage's plan, merged or not, is none of the run's. Beside an auto-rebase
   anchor it is decided ahead of the anchor's hold and, on its own road, retired, since no road hands a report on over a
   rewrite no recovery finished -- or held, where the anchor reads as no commit; under a dependency hold it waits, and
   the anchor's hold answers the anchor; a late revision is held beside a late record whose measurement nobody can read.
@@ -3175,8 +3186,8 @@ The keys that matter for the state machine fall into a few groups:
   for the issue thread alone — stopping at the first it cannot. That carry is handed the RECORD rather than the read
   behind it: a bounded excerpt delivers less than it read, and the context it cut is exactly what the walk has to
   stop below. A comment the record names REFUSED — an outsider's, a pasted marker the id ledger cannot vouch for —
-  is crossed, since no reader is ever owed it and a walk that stopped there would stop forever. A carry to the
-  newest comment would skip a PR comment
+  is crossed, since the reading behind that record owed it to no reader. A carry to the newest comment would skip a PR
+  comment
   written while the tick was deciding, permanently (see [`delivery-stages.md`](delivery-stages.md),
   `_handle_in_review`). Every one of these walks reads the issue thread first and the pull request second, so a
   thread comment landing between the two reads is in neither while a later one on the pull request is in the
@@ -3826,11 +3837,12 @@ The keys that matter for the state machine fall into a few groups:
   nothing for `retained` and `unconfigured`, and for `executed` runs the configured commands on the issue's checkout
   and binds only a run of exactly the final head under exactly the configuration read for it, recorded as an
   orchestrator-executed transaction answering for the final head over the approved subject beside the record naming
-  it; a run that failed, tested anything else, or binds nothing records nothing. Every pass that finishes records one,
-  in the completion it lands straight into `in_review` (`stages/documenting/final_completion.py`): that guarded commit
-  owns the record, the pending transaction, the history, and the revision floor beside the stamp, decided on every bound
-  record. An `executed` record is the one thing that lets such a run answer for the approved subject at a head that
-  subject is not about (`workflow/engine/verification_subject.py`), and only bound to exactly what a run of the final
+  it; a run that failed, tested anything else, or binds nothing records nothing. Every pass that finishes with something
+  recorded for one to follow or rest on records one, in the completion it lands straight into `in_review`
+  (`stages/documenting/final_completion.py`): that guarded commit owns the record, the pending transaction, the history,
+  and the revision floor beside the stamp, decided on every bound record. An `executed` record is the one thing that
+  lets such a run answer for the approved subject at a head that subject is not about
+  (`workflow/engine/verification_subject.py`), and only bound to exactly what a run of the final
   head answers for -- the settled report's repository, pull request, and branch at that head, under the approved
   requirements, so a run moved onto another publication is licensed by nothing -- so the reconciliation above proves,
   publishes, and settles it like any other transaction -- its artifact naming the docs commit as the one tested and
@@ -3932,8 +3944,9 @@ The keys that matter for the state machine fall into a few groups:
   guarded commit ahead of the launch — a launch it did not land on is not made — and standing until the run's outcome
   is recorded or proved not to need it: the disposition drops it in the write that records the outcome, and a launch
   never made drops it alone. A held return -- a pass a live pause or the shutdown sweep stopped, whatever it did, or a
-  tick a quota retirement or an unresolved accounting withheld -- writes its accounting and nothing else, and leaves
-  it, as does a poller that died mid-run, so the next tick not answering a park takes the park the pass earned
+  tick a quota retirement or an unresolved accounting withheld -- has its disposition withheld, whatever else
+  [C-10](../contracts.md#c-10-pauses-and-parks) lets it write, and so leaves this record, as does a poller that died
+  mid-run, so the next tick not answering a park takes the park the pass earned
   (retryable `agent_silent`) instead of publishing what it left through the recovered-commit shortcut or launching a
   pass unasked, and drops it in that park's own write; a stamped docs verdict and a drift unwind that resets the
   commits away drop it too.
@@ -3949,14 +3962,16 @@ The keys that matter for the state machine fall into a few groups:
   ([the ready-ping publication contract](delivery-stages.md#the-ready-ping-publication-contract)). A recorded
   approval retires it beside `ready_ping_sha`, so the ping a fresh approval earns on the same head is armed with a
   receipt of its own; a record of any other shape names no ping and the next arming replaces it.
-  `docs_drift_unwind_pending` is set while `_handle_documenting`'s drift block is reconciling and cleared only on the
-  relabel back to `workflow:validating`. `docs_drift_unwind_asked_at` rides beside it on the failure road: the id of the
-  notice a git step that could not be proved parked with. It is NOT the reply boundary — no agent runs on that road, so
-  the comment that moved the requirements is still unread and `last_action_comment_id` is put back where the tick found
-  it, where a developer resumed past it is still handed that comment — it is the boundary the unwind's silence is kept
-  behind, so only a trusted reply ABOVE that notice retries the reconcile rather than the triggering comment doing so on
-  every poll. Additive: an issue parked before the field existed falls back to `last_action_comment_id`, which is where
-  that park left its mark.
+  `docs_drift_unwind_pending` is set while `_handle_documenting`'s drift block is reconciling and cleared only by the
+  pinned write behind the relabel back to `workflow:validating`. `docs_drift_unwind_asked_at` rides beside it on the
+  failure road: where the park of a git step that could not be proved, or a bare continue refused on that park since,
+  left `last_action_comment_id` — ordinarily on its notice, and short of it where that post returned no id. It is NOT
+  the reply boundary — no agent runs on that road, so the comment that moved the requirements is still unread and
+  `last_action_comment_id` is put back where the tick found it, where a developer resumed past it is still handed that
+  comment — it is the boundary the unwind's silence is kept behind: a fresh edit, or a trusted reply above it that is
+  no bare continue the park refuses, retries the reconcile, and a mark left on the notice keeps the triggering comment
+  from doing so on every poll. Additive: with none recorded the boundary is `last_action_comment_id`
+  (`parks._asked_since`), which is where a park taken before the field existed left its mark.
 - **Fix routing.** `pending_fix_at` + per-namespace `pending_fix_issue_max_id` / `pending_fix_review_max_id` /
   `pending_fix_review_summary_max_id` recorded by the `in_review → fixing` route, plus the full `pending_fix_issue_ids`
   / `pending_fix_review_ids` / `pending_fix_review_summary_ids` batch lists. They are hints, not watermarks — the
@@ -4030,13 +4045,16 @@ The keys that matter for the state machine fall into a few groups:
   again ahead of its scan; once one has, the move back is answered like any other. `review_subject` cannot say this,
   since it names the report a launch the run budget refused as well as one a reviewer read.
 - **Crash-recovery anchors.** `discussion_round_branch` + `discussion_round_sha` — the branch a discussion round
-  opened on and the SHA it was at, written BEFORE the spawn and surviving every exit the stage takes; a published plan
-  moves the pair onto the tip it pushed (that commit is what the stage now vouches for) and only a
-  successful relabel out (`_clear_stale_read_only_park`) drops it. It answers two questions, and which one is
-  being asked is settled by whether the discussion stage has the issue parked:
-  on an unparked issue it means a round ended with no disposition (withheld by a mid-run `paused`, or cut short) and
-  comparing it to the branch says whether that round committed; on a parked one it says everything the branch carries
-  AT that SHA predates this stage — which is what `relabel_evidence.py` reads to let a discussion held on an
+  opened on and the SHA it was at, written BEFORE the spawn and surviving every exit the stage takes; a published plan,
+  or one whose pull request a tick adopted, moves the pair onto the tip its checkout was read at ahead of the
+  publication (the commit pushed, where the stage pushed it) and only a successful relabel out
+  (`_clear_stale_read_only_park`) drops it. It answers two questions, and which one is being asked is settled by
+  whether the discussion stage has the issue parked:
+  on an issue it has not parked, comparing it to the branch says whether the tip has moved since, and
+  `discussion_round_open` whether a round that ended with no disposition (withheld by a mid-run `paused`, or cut short)
+  is there to have moved it; on a parked one it names a tip already accounted for — everything the branch carries
+  AT that SHA predates the round that opened there or, once a publication or an adoption has moved the pair, that SHA is
+  the one recorded for the plan — which is what `relabel_evidence.py` reads to let a discussion held on an
   inherited PR branch relabel to implementing. A park that *did* find a commit keeps the pair for that second reading:
   it is the tip the park tells the operator to reset back to, and the one the guard then certifies, so dropping it
   would strand a PR-backed issue whose only other remedies (reset to base, delete the branch) destroy the PR. The
@@ -5948,10 +5966,9 @@ rather than preserving.
   on the register and only the adoption lookup can say otherwise. The field holds the **cycle** the seal belongs to
   rather than a bare flag, and is believed by that cycle alone. It is a decomposition key, so the write that clears
   late mode leaves it exactly where it was: read as a bare "yes", a later split stopped mid-loop would look complete
-  and release the ref its own unrecorded children were cut from. A drift reset drops it beside the count it is a
-  fact about, and so does a restart's projection, which keeps nothing about the cycle whose register it sealed.
-  Anything that is not a positive identity reads back as no seal at all — which holds the ref rather than releasing
-  it.
+  and release the ref its own unrecorded children were cut from. A drift reset drops it beside that count, and so does a
+  restart's projection, which keeps nothing about the cycle whose register it sealed. Anything that is not a positive
+  identity reads back as no seal at all — which holds the ref rather than releasing it.
 - **Applied terminal.** `late_terminal_cycle_id` and `late_terminal_confirmed` are one two-phase record of a cycle's
   `rejected`, and they sit outside `LATE_STATE_KEYS` with the retired cycle for the same reason: clearing late mode
   drops exactly the generation's own group, and this is a fact about that generation an ending writes and a later

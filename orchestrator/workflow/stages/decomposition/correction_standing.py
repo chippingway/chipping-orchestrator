@@ -3,41 +3,25 @@
 """What one reading says of an issue's manifest correction, and what its one launch is held to.
 
 `read` classifies the attempt a reading carries (`correction_records`), asking
-nothing beyond the reading itself. Only ELIGIBLE grants anything, and only to a
-pending attempt that is the record's own -- its source charged on this very
-comment, in the cycle the comment is on -- whose context still stands, whose
-launch the ledgers rule out a start of, and whose comment still has room for
-its launch and its widest resolution. Everything else grants nothing:
+nothing beyond the reading itself. Only ELIGIBLE grants a launch, and it is a
+pending attempt none of the others describes:
 
 - STARTED: the ledgers show its launch's start, or cannot rule one out
-  (`started`). The launch is owed exactly once at the rejected run's charge
-  (`run_charge_state.OwedLaunch`), and the circuit records that count
-  (`run_ledger_values.AGENT_RUN_OWED_STARTED`) in the very write that starts
-  its charge; the run count, the reservation's phase, the usage meter, and the
-  usage receipts have to rule a start out as well, so a record a hand edit
-  dropped grants nothing. It is never launched again: an ambiguous start is the caller's to
-  answer, never a retry.
-- STALE: a reading proves the context it was armed under moved -- a recorded
-  requirements baseline other than the revision its source was handed, or a
-  decomposer pin naming another command or session, or retired. Asked ahead
+  (`started`).
+- STALE: a reading proves the context it was armed under moved. Asked ahead
   of the start, since a moved context is what ends even a started attempt.
-- UNPROVED: neither proves it moved and something it is held to cannot be read
-  -- a baseline that is no digest, a pin the record's own reader of that member
-  refuses -- which is no evidence of drift and no license either.
+- UNPROVED: with a start ruled out, nothing proves the context moved, but
+  something it is held to cannot be read -- a baseline that is no digest, a pin
+  the record's own reader of that member refuses -- which is no evidence of drift
+  and no license either.
 - CROWDED: the comment has no room for the charge, start, and receipt its
   launch leaves beside its widest resolution (`correction_room.launches`).
 - EXHAUSTED and RETIRED: resolved; DAMAGED: a claim nothing can read, or a
   cycle identity nothing can; DISPLACED: a source charged on another record or
   in another cycle; ABSENT: nothing armed.
 
-`owed_launch` is the seam the run circuit cooperates through: the one launch an
-eligible attempt buys, owed at its source's charge, with `stands` asking every
-reading the circuit charges or starts from (`run_circuit._owed_stands`) whether
-that very attempt still reads ELIGIBLE there. No second charging system: the
-reservation, its honoring across a crash, the start, and the lifetime ceiling
-are the circuit's own. Nothing here writes; the launch is asked by
-`correction_road.launch`, at the rejection that armed it or on the tick that
-finds it still owed (`correction_reconcile`).
+What each ledger rules out, and how the run circuit takes that one launch, is in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -93,7 +77,8 @@ class Standing(StrEnum):
     DISPLACED = "displaced"
 
 
-# The resolved stages, read as what they are whatever the reading beside them.
+# The resolved stages, read as what they are on the record they are bound to,
+# whatever its context and ledgers say.
 _RESOLVED = MappingProxyType({
     _records.CorrectionStage.EXHAUSTED: Standing.EXHAUSTED,
     _records.CorrectionStage.RETIRED: Standing.RETIRED,
@@ -102,7 +87,7 @@ _RESOLVED = MappingProxyType({
 
 @dataclasses.dataclass(frozen=True)
 class CorrectionReading:
-    """One reading's standing, and the attempt it carries where one reads."""
+    """One reading's standing, and its attempt: None where it carries none or a damaged claim."""
 
     standing: Standing
     attempt: _records.CorrectionAttempt | None = None
@@ -142,28 +127,8 @@ def read(reading: PinnedState, issue_number: int) -> CorrectionReading:
 def started(reading: PinnedState, owed_at: int) -> bool:
     """Whether `reading`'s ledgers show, or cannot rule out, the start of a launch owed at `owed_at`.
 
-    The circuit records that count in the very write that starts the launch's
-    charge, so a start recorded at it, or at a later count, or spelled as no
-    count, may be it. Its absence is not taken on its own word, since a hand
-    edit can drop it: the run count has to rule a start out as well. A count
-    still at the source's charge saw no launch charged since; one past it rules
-    a start out only where the one charge since stands `reserved`, unstarted --
-    the charge the circuit honors across a crash for the launch it was taken
-    for, which is kept for it rather than paid again
-    (`correction_room.reserved_since`) -- and a count further
-    on, or a phase reading `started`, none, or one this build does not write,
-    may be the launch's own. A count read below the source's charge rules
-    nothing out, since the count only ever rises, and neither does a usage
-    receipt of a process charged after the source, or a receipt ledger
-    nobody can read. Nor does a usage meter past the source's charge, whatever
-    phase the reservation reads: the meter counts processes that returned, each
-    one charged first, so a count past the source's is a process charged after
-    it that ran -- evidence a reservation set back to `reserved` cannot answer.
-    The count is read strictly
-    (`run_ledger_values._runs_used_strictly`): the run ledger's own charge
-    count, which has to read as one, beside the usage meter, absent or
-    readable, since the meter alone is only a floor of what was spent, so a
-    charge count nobody can read rules nothing out either.
+    The absence of a recorded start rules nothing out alone; what does is in
+    `docs/state-machine.md#pinned-state` ("Pinned state").
     """
     recorded = _run_ledger_values._owed_started(reading)
     if reading.carries(_run_ledger_values.AGENT_RUN_OWED_STARTED) and (recorded is None or recorded >= owed_at):
@@ -197,12 +162,8 @@ def owed_launch(
 ) -> OwedLaunch:
     """The one launch `attempt` buys on `issue_number`, owed at its source's charge and held to the attempt.
 
-    `stands` asks every reading the circuit charges or starts it from whether
-    that very attempt still reads ELIGIBLE there, so a resolution, a context
-    moved, a start recorded, or a comment pinned in its place since refuses
-    it with nothing written; `resolves` is the caller's own question of what
-    stands beyond the comment -- a hold, the owner, the requirements read
-    again -- asked right behind the charge.
+    `stands` asks whether that very attempt still reads ELIGIBLE (`_stands`), and
+    `resolves` is the caller's own question of what stands beyond the comment.
     """
     return OwedLaunch(at=attempt.owed_at, resolves=resolves, stands=partial(_stands, issue_number, attempt))
 

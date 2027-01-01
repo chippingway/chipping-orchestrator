@@ -49,8 +49,8 @@ other.
 The drift-sensitive handlers — `_handle_decomposing`, `_handle_ready`, `_handle_umbrella`, `_handle_implementing`,
 `_handle_validating`, `_handle_documenting`, `_handle_in_review`, `_handle_resolving_conflict` — run
 `_detect_user_content_change` somewhere in their flow. The hash covers the issue title, body, and every
-human-authored *issue-thread* comment body (PR-conversation comments are not in the hash). The hash and eight
-filters below live in `workflow/engine/content_hash.py`; baseline handling lives in
+human-authored *issue-thread* comment body the filters below keep (PR-conversation comments are not in the hash). The
+hash and eight filters below live in `workflow/engine/content_hash.py`; baseline handling lives in
 `workflow/engine/drift.py`, the decomposition reset the pre-implementation routes take in
 `workflow/stages/decomposition/drift.py`, and the frozen prompt every drift resume is answered with — on an open pull
 request as much as before one — in `workflow/engine/drift_delivery.py`. Operator-command filters read the
@@ -99,8 +99,8 @@ uncapped, each nonempty reply the batch may deliver reaches the followup whole.
 quoted entire below the bounded thread and recorded uncapped for the same reason the reply batch is — every comment
 an agent may be shown reaches the prompt whole. The two halves stay apart in the
 record because they answer different cursors and because only one of them is bounded. An outsider's comment is kept
-as a refused entry rather than dropped: no reader is ever owed it, so the watermark carry may cross it, and an entry
-nothing recorded would have stopped that walk on it forever.
+as a refused entry rather than dropped: that reading owed it to no reader, so the watermark carry may cross it, and
+with nothing recorded that walk would have stopped on it.
 
 The rules below follow from the frozen record, and they are the general rules for feedback a prompt is settled by
 — on either surface it may quote — rather than anything specific to a body edit:
@@ -256,18 +256,19 @@ included — is drift, reported for the route below to answer and left as record
 spelling or rewritten in the current one. A parked tick's narrower check (above) holds the park's answered reading to
 the same one fingerprint. On drift the action depends on lifecycle position:
 
-- **`workflow:decomposing`** — handled inline at the top of `_handle_decomposing`: drop `decomposer_session_id`, wipe
-  `children` / `dep_graph` / `expected_children_count` / `split_attempt` / `split_rationale` / `umbrella`, clear park
-  flags, post a `:pencil2: issue content changed` notice, then fall through in the same tick so the decomposer
-  re-spawns against the updated body. On a parked tick the edit is measured off the tick's one frozen read (see
-  that handler's step 2): a reply past the park's boundary is no edit and resumes the locked session instead, while a
-  changed title, body, or already-read comment resets — a reply beside it included, which the fresh decomposer reads
-  in its conversation, rendered off the same read — and the baseline it ends on is that read's fingerprint,
+- **`workflow:decomposing`** — handled inline at the top of `_handle_decomposing`: post a `:pencil2: issue content
+  changed` notice naming any children the reset orphans, then drop `decomposer_session_id`, wipe `children` /
+  `dep_graph` / `expected_children_count` / `split_ledger_sealed` / `split_attempt` / `split_rationale` / `umbrella`,
+  and clear park flags, so a tick that dies between the two detects the edit again. The same tick then goes on to
+  re-spawn the decomposer against the updated body, unless the `DECOMPOSE` kill switch (that handler's step 4) or a
+  refusal or hold in its step 5 takes the tick first. On a parked tick the edit is measured off the tick's one frozen
+  read (see that handler's step 2): a reply past the park's boundary is no edit and resumes the locked session instead,
+  while a changed title, body, or already-read comment resets — a reply beside it included, which the fresh decomposer
+  reads in its conversation, rendered off the same read — and the baseline it ends on is that read's fingerprint,
   recorded by the fresh run's settlement rather than by the reset, so a run that never read the edit leaves it owed.
-  An issue
-  standing on a `retry_cap` park is held one step ahead of this (see that handler's step 1): the re-spawn it falls
-  through to is exactly the spawn that park refused, so the edit waits with everything else the issue carries until
-  a human continues it. The continuation moves no reply boundary, so every tick spending the attempt it bought
+  An issue standing on a `retry_cap` park is held one step ahead of this (see that handler's step 1): the re-spawn it
+  falls through to is exactly the spawn that park refused, so the edit waits with everything else the issue carries
+  until a human continues it. The continuation moves no reply boundary, so every tick spending the attempt it bought
   measures the edit off a frozen read of its own the same way, and the replies that park held reach the fresh
   decomposer whole.
 - **`workflow:blocked`** — nothing: the hold is answered only by its release, and the edit is `workflow:ready`'s to
@@ -319,7 +320,7 @@ the same one fingerprint. On drift the action depends on lifecycle position:
   watermark carry, which re-reads both at one moment, crosses exactly the ids the record names, and stops at the first
   it cannot; `pr_last_review_comment_id` / `pr_last_review_summary_id` never move, since no prompt on this road quotes
   an inline comment or a review summary. An outsider's PR comment reaches neither the prompt nor the delivered half of
-  the record — it is retained as a refused entry, which is what lets that carry cross a comment no reader is ever owed.
+  the record — it is retained as a refused entry, which is what lets that carry cross it.
   Whatever the excerpt bound dropped, and whatever landed while the agent was out, is in neither record and is still
   unread on the next tick. On `workflow:implementing` an **unspent `retry_cap_continued`** outranks the recorded session
   and sends the edit down the no-session road instead (park cleared, nothing recorded, fall through to the gated fresh
@@ -333,8 +334,8 @@ Result routing in `_post_user_content_change_result`:
 
 - a shutdown-`interrupted` resume short-circuits before any branch below: the helper self-guards (returns `"parked"`
   without posting, parking, or pushing) and the drift callers in turn bail WITHOUT writing pinned state (in_review /
-  resolving_conflict guard ahead of the helper via `_ignore_if_interrupted`), so the killed run leaves durable state
-  untouched for the next process to retry;
+  resolving_conflict guard ahead of the helper via `_ignore_if_interrupted`), so nothing of the killed run's
+  disposition is recorded and the next process retries it;
 - a clean pushed fix hands straight back to `workflow:validating` from every stage that runs the drift resume; from
   `workflow:implementing` the drift path publishes through the shared committed-work seam, so the size gate measures
   the resumed commit before `_on_commits` opens/pushes the PR;
@@ -396,8 +397,8 @@ Per-stage specifics:
   invalidates the prior approval) and bounce directly back to `workflow:validating` — a pushed head without waiting
   for its report, since the approval is stale either way and it is `validating` that holds the reviewer for it. The
   drift block also captures unread PR-conversation comments past `pr_last_comment_id` BEFORE posting its notice:
-  that capture is both how they reach the resume prompt and how the record that prompt is frozen with names them, so the
-  watermark carry afterwards may advance over them ([what that carry is handed](labels-and-state.md#pinned-state)).
+  the prompt quotes those its delivery record admits, and that record names the refused ones beside them, so the
+  watermark carry afterwards may advance over both ([what that carry is handed](labels-and-state.md#pinned-state)).
 - For **`workflow:resolving_conflict`** drift, ONLY the "pushed" outcome relabels back to `workflow:validating` (with
   `review_round=0`, `conflict_round` bumped). Ack, "reported", and parked outcomes stay on
   `workflow:resolving_conflict` — the rebase work is still unfinished, and the next tick finds the branch on its base,
@@ -493,9 +494,11 @@ On `workflow:implementing`, `workflow:validating` and `workflow:resolving_confli
 settlement of the prompt that answered the edit and by nothing else, so a single edit triggers exactly one re-route
 once something has read it, and a tick that delivered nothing leaves it for the next one. `in_review` stages it
 ahead of the run beside the marker saying the issue owes `workflow:validating` a move, since a write that made one
-durable without the other would leave an approval standing over requirements nobody has reviewed — and the two
-short-circuits that persist no pinned state discard both. The `documenting` unwind persists it on every reaction,
-because there it is the claim that this stage has already rerouted rather than a claim that anybody read anything.
+durable without the other would leave an approval standing over requirements nobody has reviewed — and the
+short-circuits that persist no pinned state discard both. The `documenting` unwind stages it ahead of its notice and
+persists it with the write its tick ends on, a park's or the one behind the relabel, because there it is the claim that
+this stage has already rerouted rather than a claim that anybody read anything; a checkout refused behind that notice
+leaves it unwritten ([step 4](#_handle_documenting-label-workflowdocumenting)).
 
 ## `_handle_decomposing` (label `workflow:decomposing`)
 - **Trigger**: each tick while the label is `workflow:decomposing`.
@@ -631,12 +634,12 @@ because there it is the claim that this stage has already rerouted rather than a
      is said where no comment of this orchestrator's on the thread carries the receipt the marker names — a hold may
      have stopped the `workflow:ready` tick between its relabel and its notice — so it is said once, and its ledger
      entry rides the retirement. A thread nobody could read, a `paused` or `backlog` applied meanwhile — read ahead of
-     the notice, whether or not it is already on the thread, and again behind it — or a retirement that does not land
-     holds the tick — no recovery, kill switch, or decomposer — with the marker standing and, for an unlanded write, the
-     tick's state withheld, and the next tick asks again. A hold read once more behind a retirement that landed holds
-     the tick too, with the marker gone, so no decomposer runs until a tick with the hold off goes on with nothing left
-     to retire. The check behind it then compares against the baseline the reset recorded, so the reroute's own edit is
-     not met a second time.
+     the notice, whether or not it is already on the thread, and again behind it — or a retirement refused or never
+     confirmed holds the tick — no recovery, kill switch, or decomposer — with the tick's state withheld for that write,
+     and the next tick asks again of the marker it then reads. A hold read once more behind a retirement that landed
+     holds the tick too, with the marker gone, so no decomposer runs until a tick with the hold off goes on with nothing
+     left to retire. The check behind it then compares against the baseline the reset recorded, so the reroute's own
+     edit is not met a second time.
 
      A PARKED tick — and one spending an attempt a `retry_cap` continuation bought that no run has spent yet (step 1,
      `replies.reads_the_thread`) — reads its thread once between that retirement and the check (`replies.freeze`) —
@@ -671,8 +674,9 @@ because there it is the claim that this stage has already rerouted rather than a
      than that one, naming it without adopting it. (The child
      itself, whose seed is not the one its receipt owes it, is held by the dispatcher under every label but a
      terminal until that seed is there — see [pinned state](labels-and-state.md#pinned-state) — and the write that
-     seeds it below clears `awaiting_human` with it.) Otherwise repair any child whose pinned `parent_number` was never
-     seeded, once every recorded child is recognized as this split's own — and, where the parent sits inside a late
+     seeds it below clears `awaiting_human` with it.) Otherwise walk the recorded children in order, repairing one whose
+     pinned `parent_number` was never seeded once it is recognized as this split's own, and stopping at the first that
+     is refused — and, where the parent sits inside a late
      lineage, hold every recorded child to the lineage step 7 would have given it, read off the parent's record rather
      than the child's text: while the parent's split still holds its snapshot every recorded child is owed the pointer,
      so one `late_consumers` no longer names is recorded there again (a parent write ahead of the seed and the finalize)
@@ -762,13 +766,14 @@ because there it is the claim that this stage has already rerouted rather than a
      retiring that session. Each is taken only where the pinned comment, read back as the tick's own reading and still
      carrying the attempt bound to its record and cycle, and then the issue, read afresh behind the receipt's thread
      read and ahead of any post or write, still stand (`correction_live.answers`): a comment moved under the tick, a
-     hold, or an unread reading holds the tick with nothing said or written, and so does an exhaustion behind the park
-     that does not land; a moved context or requirements spends the attempt with no park, dropping a notice the record
-     held for that park (`correction_settlement.discards`), and leaves the move to step 2's drift road, the rest of the
-     tick decided on the issue fetched afresh behind that reading so the drift check and any fresh decomposition it buys
-     read what moved rather than the tick's snapshot; and a close or a relabel spends it too, dropping such a notice,
-     and ends the tick, so no decomposer is charged, nor child made, nor notice left on the comment, on an issue another
-     label owns. Each is said once and bounded: its notice ends on the receipt
+     hold, or an unread reading holds the tick with nothing said or written, and an exhaustion that does not land,
+     behind the park or in its place, holds it too; a moved context or requirements takes no park and asks for the
+     exhaustion of an attempt still pending, and once it reads spent a notice the record held for that park is dropped
+     (`correction_settlement.discards`) and the move is left to step 2's drift road, what the tick prepares and launches
+     decided on the issue fetched afresh behind that reading so the drift check and any fresh decomposition it buys read
+     what moved rather than the tick's snapshot; and a close or a relabel does the same with the attempt and its notice
+     and ends the tick either way, so no decomposer is charged, nor child made, on an issue another label owns. Each is
+     said once and bounded: its notice ends on the receipt
      `<!--orchestrator-decomposer-correction:issue=<n>:source=<nonce>-->`; a comment of ours past the reply boundary
      already carrying it is recorded as the park, taken into our comment ledger, with nothing posted again
      (`correction_notices.py`); and either way the boundary walks our own comments and no further, so it stops short of
@@ -780,18 +785,19 @@ because there it is the claim that this stage has already rerouted rather than a
      stands: the rejected run settled the boundary through what it read, so a reply written since is past it — the saved
      session's next resume's, not an edit retiring it — and every park the launched correction's disposition takes is
      bounded by that read wherever its boundary is the one the requirements baseline was settled through
-     (`DecomposerReplies.bounds`); the read is never settled, since the correction is handed the error alone. With no
+     (`DecomposerReplies.bounds`); the read is never settled, as the correction is handed none of its replies. With no
      boundary, a reply written since is an edit the drift check reads whole, its reset retiring the attempt.
 
      Then resume on a new comment; otherwise gate on the per-issue retry budget
      (shared with `implementing`; an exhausted one parks the issue durably as `retry_cap`, says so once, and is held
      by step 1 from there on — see [the retry budget](labels-and-state.md#the-retry-budget)), ensure a read-only
-     worktree, resolve the spec via `_read_decomposer_session`, persist `decomposer_agent` BEFORE invoking
-     `run_agent`, and spawn the decomposer. A
+     worktree, resolve the spec via `_read_decomposer_session`, stage `decomposer_agent` for the run's disposition to
+     write, and spawn the decomposer. A
      mid-run `paused` / `backlog` re-check (`_paused_during_agent_run`) right after the run returns -- or an accounting
      left unresolved -- short-circuits both branches BEFORE the timeout / read-only park, manifest parse, child
      creation, or relabel, so the next tick re-runs the decomposer from durable state; the run's usage, an interrupted
-     run's included, was accounted as it returned, at the tracked spawn, and buys its manifest no replay.
+     run's included, went to the accounting checkpoint as it returned, at the tracked spawn, and buys its manifest no
+     replay.
 
      The resume is asked only of a park step 2 left standing, and is handed the replies of that step's frozen read
      past `last_action_comment_id`: `prompt_delivery`'s classification — an untrusted author, the pinned comment by
@@ -912,10 +918,11 @@ because there it is the claim that this stage has already rerouted rather than a
        latest error and rejected answer and says it followed the one automatic correction — is taken only where the
        pinned comment, read back so one moved since the tick read it withholds the tick's state, still carries the
        session, command, and baseline the attempt was armed under, and then the issue, read afresh, still stands as
-       above (`correction_live.answers`): a pin or baseline moved, a close, a relabel, or an edit since spends the
-       attempt and parks nothing on a conversation or owner it moved to — no whole-state write puts a human's pin back —
-       and a hold, an unread reading, or a withheld state parks and spends nothing. A park taken holds its notice on the
-       record (`decomposer_correction_notice`) before posting it — whole, or cut from its end to what the comment has
+       above (`correction_live.answers`): a pin or baseline moved, a close, a relabel, or an edit since asks for the
+       attempt's exhaustion and, landed or not, parks nothing on a conversation or owner it moved to — no whole-state
+       write puts a human's pin back — and a hold, an unread reading, or a withheld state parks and spends nothing. A
+       park taken holds its notice on the record (`decomposer_correction_notice`) before posting it — whole, or cut from
+       its end to what the comment has
        room for beside everything else it carries, saying so, its opening line naming the latest error — quoted to at
        most 1024 characters, marked where it runs on — the last of it cut — so a post that never lands is said in its
        own words — the latest error and rejected answer — by the next tick's step 5, and posts it — whole where one
@@ -931,16 +938,18 @@ because there it is the claim that this stage has already rerouted rather than a
        hold, an unresolved accounting, or an interruption leaves the attempt pending with its start on the ledgers,
        never launched again: the next tick's step 5 parks for a human. A usable answer is acted on only once the issue,
        read afresh, still stands as above, the attempt is exhausted over a write that left the tick's state its own, and
-       the issue, read afresh once more behind that write, still stands and its pinned comment still carries the
-       session, command, and baseline the attempt was armed under, the controls asked last, behind that comment's read,
+       the pinned comment and the issue, read afresh behind that write in the order `correction_live.answers` takes
+       them, still stand, the comment still carrying the session, command, and baseline the attempt was armed under,
        before the first child, split marker, or label: a comment moved since the tick's last write, or one no longer
        carrying the attempt bound to its record and cycle, withholds the tick's state and makes nothing of the answer,
        so no whole-state write puts a moved cycle back; a session or command pinned by hand, or a baseline moved, makes
-       nothing of the answer; a close, a relabel, or an edit since spends it and makes nothing of the answer — the edit
-       taking step 2's fresh decomposition on the next tick — and a hold or an issue GitHub would not answer for spends
-       nothing and makes nothing, save one met behind the exhaustion, which makes nothing of the spent attempt's answer
+       nothing of the answer; a close, a relabel, or an edit since asks for the exhaustion all the same and, landed or
+       not, makes nothing of the answer — the edit taking step 2's fresh decomposition on the next tick — and a hold or
+       an issue GitHub would not answer for spends nothing and makes nothing, save one met behind the exhaustion, which
+       makes nothing of the spent attempt's answer
        and leaves it for the next tick to park over.
-     - no fenced block → treat as a question; park.
+     - no `orchestrator-manifest` fence matched → treat as a question; park. One matched with nothing in it is an
+       invalid manifest, since the decoder refuses an empty payload.
      - `decision == "single"` → post the collected-context comment (rationale plus the manifest's optional
        `affected_files` / `notes`, built by `_build_single_decision_comment`) so the implementer inherits the
        decomposer's groundwork in its issue-thread excerpt; label `workflow:ready`, stamp `decomposed_at`. The
@@ -1004,19 +1013,23 @@ because there it is the claim that this stage has already rerouted rather than a
   the manifest fields a reroute resets). A record admission refuses abandons the handler with nothing done, and one
   nobody could read fails the tick the same way.
 - **Internal flow** (`stages/decomposition/ready.py`, `ready_handoff.py`, `ready_readings.py`):
-  0. **One reading of the thread** — every comment but the pinned one — is taken first, behind the issue fetched afresh
-     — whose title and body, not the dispatched object's, the decision compares — and handed to everything the decision
-     takes off it: the fingerprint, the receipts this orchestrator looks for, and, where nothing is announced in
-     between, the ratchet. A receipt counts only on a comment authored by this orchestrator's account that also carries
-     the hidden marker every post of ours carries, or whose id our ledger records: the account may be a human's too, and
-     a quotation of ours taken for ours would drop that human's words from the requirements. A thread nobody could read
-     holds the tick with nothing done. Ahead of each effect below — a reset landed, either relabel, a notice, a pickup
-     posted, a checkpoint landed (behind the reading it consumes), and the implementer's launch (behind its relabel) —
-     the issue is fetched again and a `paused` or `backlog` an operator applied while the tick ran stops it there
-     ([C-10](../contracts.md#c-10-pauses-and-parks)), and so does a relabel back to `workflow:blocked`, a dependency
-     hold this decision neither hands on nor reroutes; an issue that cannot be fetched holds as well. Ahead of the
-     handoff's pickup, its checkpoint, and its relabel to `workflow:implementing`, that fetch's title and body are
-     compared too, so an edit it shows reroutes there (step 4) rather than being announced or implemented.
+  0. **One reading of the thread** — as `comments_after` answers it, the comment it takes for the pinned one left out —
+     is taken first, behind the issue fetched afresh — whose title and body, not the dispatched object's, the decision
+     compares — and handed to everything the decision takes off it: the fingerprint and the receipts this orchestrator
+     looks for. A receipt counts only on a comment authored by this orchestrator's account that also carries the hidden
+     marker every post of ours carries, or whose id our ledger records: the account may be a human's too, and
+     a quotation of ours taken for ours would drop that human's words from the requirements. A thread this first
+     reading could not take holds the tick with nothing done. Ahead of each effect below — a reset landed, either
+     relabel, a notice, a pickup posted, a checkpoint landed (behind the reading it consumes), and the implementer's
+     launch (behind its relabel) — the issue is fetched again and a `paused` or `backlog` that fetch shows
+     stops the tick there ([C-10](../contracts.md#c-10-pauses-and-parks)), and so does a relabel back to
+     `workflow:blocked`, a dependency hold this decision neither hands on nor reroutes; an issue that cannot be fetched
+     holds as well. Ahead of the handoff's pickup, its checkpoint, and its relabel to `workflow:implementing`, that
+     fetch's title and body are compared too, so an edit it shows reroutes there (step 3) with the effect behind that
+     fetch not made: found ahead of the pickup, no pickup is posted; ahead of the checkpoint, no checkpoint is landed
+     and `last_action_comment_id` stays where it stands, though a pickup may already be on the thread and the anchor
+     staged for it can land in the reroute's own write; ahead of the relabel, the checkpoint stands and
+     nothing is implemented.
   1. **A reroute still owed.** A record carrying `ready_reroute` is one whose reroute reset already landed and whose
      relabel did not: the issue is relabelled to `workflow:decomposing`, with nothing compared, reset, or written
      again, and the reroute's notice is said unless a comment of this orchestrator's on the thread already carries
@@ -1055,9 +1068,10 @@ because there it is the claim that this stage has already rerouted rather than a
      the pickup posted — over the issue fetched again right ahead of it, whose title and body are compared too, so one
      edited while the decision read the thread or while the preparation ran takes step 3 with no pickup announced; an
      issue that pinned no comment at all is prepared by a fresh reading that still finds none, so
-     a pin appearing since — one admission refuses above all — announces nothing and is never written beside. Then the
-     thread is read once more, last of all ahead of the checkpoint, the issue itself is fetched again behind it, and the
-     requirements are compared again on that reading and the fetched title and body: a trusted comment, or a title or
+     a pin appearing since — one admission refuses above all — announces nothing and is never written beside. Then,
+     whether a pickup was posted, found, or anchored already, the thread is read once more, last of all ahead of the
+     checkpoint, the issue itself is fetched again behind it, and the requirements are compared again on that reading
+     and the fetched title and body: a trusted comment, or a title or
      body edit, that landed while the pickup was posted is a change, and the issue takes step 3 instead, with nothing
      consumed. Unchanged, `last_action_comment_id` is ratcheted to the newest comment on that same reading (so comments
      posted while the issue sat in `workflow:decomposing` / `workflow:blocked` are no reply the implementer owes an
@@ -1115,7 +1129,8 @@ because there it is the claim that this stage has already rerouted rather than a
   4. Any child `rejected` → park parent awaiting human.
   5. Any child closed but its label is not `done` / `rejected` / `in_review` → retry `_finalize_if_pr_merged` (covers
      an externally-merged child whose own handler has not yet finalized) before falling through to the manually-closed
-     park. The finalize is asked under the child's writer claim, off the child and its pinned record read again behind
+     park, which a child whose recorded pull request could not be fetched reaches as well. The finalize is asked under
+     the child's writer claim, off the child and its pinned record read again behind
      it, and that record is held to admission: a child another poller holds, and one whose record admission refuses —
      unversioned, under a version this build does not admit, or unparseable — is neither finalized nor counted as
      closed by hand. Nothing is written to it — no label, close or reopen, comment, pinned write, or checkout and branch
@@ -1160,7 +1175,7 @@ because there it is the claim that this stage has already rerouted rather than a
      an ordinary split created — anything but a late split's own register — are released only while the lineage and
      snapshot decision their split was proved on still holds off the parent's record: a refusal (a snapshot entry no
      longer held or released, a base gone, an ancestry damaged) releases none and parks the parent
-     `replacement_lineage_unproved`, once. Every child the walk would release is held to the recognition step 3's
+     `replacement_lineage_unproved`, once. Every such child the walk would release is held to the recognition step 3's
      recovery applies before the first of them is relabelled, with its parent link required rather than
      backfilled: a `parent_number` that is not this parent's number (a float or a
      bool equal to it included), an ancestry that is not the whole group it was owed (any of it, for an issue no late
@@ -2463,13 +2478,13 @@ and handed off -- and this is what it guarantees and what stops it.
   report alone going onto the head the pull request carries and spending none (`validating/captured_drift`).
   `in_review`'s fetches the pull request and stages the move to `validating` the edit owes, then hands the issue back
   with the round reset, settling the reading its capture froze; its carry crosses this orchestrator's posts, the
-  delivered stretch, and the comments its prompt quoted on either surface, read back over the two stretches its road
-  froze -- the issue thread's above what the excerpt left out, and the pull request conversation's -- into a record
-  the carry alone is handed, so an omission still holds the reply boundary and the cursor below it, a comment written
-  since the prompt was read stays for the next scan, and a surface that will not read -- the read-back, or the
-  carry's own read of both ahead of the report -- holds the capture with nothing written
-  (`in_review/captured_drift`). `resolving_conflict`'s
-  publishes through the road the body edit and the report-owed reply share, leased against the head the run's caller
+  delivered stretch, and the comments inside the two stretches its road froze -- the issue thread's above what the
+  excerpt left out, and the pull request conversation's, each comment quoted by the prompt or owed to nobody
+  (`engine/drift_delivery._quoted_back`) -- read back into a record the carry alone is handed, so an omission still
+  holds the reply boundary and the cursor below it, a comment written since the prompt was read stays for the next
+  scan, and a surface that will not read -- the read-back, or the carry's own read of both ahead of the report -- holds
+  the capture with nothing written (`in_review/captured_drift`). `resolving_conflict`'s publishes through the road the
+  body edit and the report-owed reply share, leased against the head the run's caller
   proved, which its road froze as the head the run began on -- and froze no code-publication receipt, so the capture
   is admitted only while the pull request stands on that lease or on the commit reported on -- a pushed round counted
   once and handed to `validating`, a report alone settled on the head the pull request carries
@@ -2548,31 +2563,32 @@ and handed off -- and this is what it guarantees and what stops it.
   makes no request: latched so by a poll, or read so by any fetch of the issue the recovery made, from the
   dispatcher's admission on (`captured_revision_closes.seeing`). So a control, relabel, close latched or made, edit, or
   move landing behind any reading the recovery took, or behind that walk, writes no park and consumes nothing; a close
-  latched or read there cancels the cycle in the same dispatch, over the comment read again, however the recovery
-  returns (`captured_revision_closes.rereading`), so reopening the issue afterwards revives nothing of the capture. A
-  cancellation that reading does not confirm -- the comment would not read again, read as another record, or refused
-  the write -- leaves the close latched for that cycle in the process's close latch (`engine/observations.py`), which
-  every later barrier and dispatch asks and the cleanup pass it routes the issue to settles. Behind a capture no longer
-  pending, every whole-state write the owner read makes --
+  latched or read there asks for the cycle's cancellation in the same dispatch, over the comment read again, however the
+  recovery returns (`captured_revision_closes.rereading`), and once that lands, reopening the issue revives nothing of
+  the capture. Where that comment would not read again, or read as one admission refuses or as another record, or the
+  write raised, the close stays latched for that cycle in the process's close latch (`engine/observations.py`), which
+  every later barrier and dispatch asks and the cleanup pass it routes the issue to settles. A write the pinned writer
+  declines without raising goes unnoticed, and latches nothing. Behind a capture no longer pending, every whole-state
+  write the owner read makes --
   its claim, its settlement, the persists behind its notices -- lands as a guarded commit decided on what the handoff
   froze, its strict edit asking the issue's controls and label again: an obligation recorded since refuses it, and a
   control or relabel holds it. The owner read also asks of the issue it fetches, and a control or relabel on an open
   issue there writes and says nothing more -- the owner read left claimed, the park's notice owed, the re-measured
   candidate's notice unsaid -- for the tick after the control comes off to take that read. A closed issue outranks
-  any hold: the close ends the cycle on the cancellation's own road, written over the comment read again where a hold
-  kept the recovery's own write out, so reopening the issue resumes nothing of the cycle. Each comment the
+  any hold: the close asks for the cancellation on its own road, over the comment read again where a hold kept the
+  recovery's own write out, and once that lands, reopening the issue resumes nothing of the cycle. Each comment the
   settlement says -- the staged park's notice, the unreadable owner's park, the re-measured candidate's notice -- goes
   out only behind that settlement's own write, the unreadable owner's park written with its notice owed before
   anything is said, and reads the owner once more right before it goes out (`late_owner._may_post`), so a control,
-  relabel, or close landing as that write returned keeps it unsaid and owed on the record, the close ending the cycle
-  there too. The re-measured candidate is the late gate's on the next tick, answered small and handed to implementing
-  or adjudicated again. No developer or adjudicator is launched, no run charged, no verdict recorded, no child created,
-  no label moved, and nothing published. This recovery publishes nothing of its own and infers no review,
+  relabel, or close landing as that write returned keeps it unsaid and owed on the record, the close asking for the
+  cancellation there too. The re-measured candidate is the late gate's on the next tick, answered small and handed to
+  implementing or adjudicated again. No developer or adjudicator is launched, no run charged, no verdict recorded, no
+  child created, no label moved, and nothing published. This recovery publishes nothing of its own and infers no review,
   verification, approval, or docs pass.
 - **Retires** a capture a reading proved stale -- an auto rebase of its branch begun and not recovered, its anchor
-  reading as a commit, the issue closed (save a late revision's, whose close ends its cycle instead, below) or
-  labelled `done` or `rejected`, moved onto any other road than the one it
-  reported on, a record its handoff froze moved to a spelling its reader takes, the pull request, debt, or adjudication
+  reading as a commit, the issue closed (save a late revision's, whose close asks for its cycle's cancellation instead,
+  below) or labelled `done` or `rejected`, moved onto any other road than the one it reported on, a record its handoff
+  froze moved to a spelling its reader takes, the pull request, debt, or adjudication
   its road answers gone -- a debt another pull request's or branch's or of another head than the one a refresh reported
   on, a replacement pull request on the same head included -- the requirements edited, the record pinning another
   branch, the checkout moved off the commit the report is about, the pull request merged, closed, replaced, or pushed
@@ -2604,14 +2620,17 @@ and handed off -- and this is what it guarantees and what stops it.
   a capture or cycle identity nobody can read, or a capture of another comment or of a cycle the record has left, which
   only a human's repair or removal of the field ends. A cancelled cycle never reaches here, and a restart's projection
   drops the capture.
-- **Ends the cycle** of a late developer revision whose admission read its issue closed at any of its fetches, in
-  place of whatever that admission decided -- a retirement, or a hold where the issue reads open again behind it: the
-  admission is decided over a client that keeps any close a fetch of the issue reads (`completion_closes.py`), and a
-  close kept there goes to the road's close owner (`stages/decomposition/captured_revision_closes.py`), which cancels
-  the cycle over the comment read again, or latches the close for that cycle where that reading does not confirm it,
-  with nothing of the capture finished, retired, or handed on. A reopening the next dispatch reads revives none of it.
-  The same client rides on into a late revision's admitted handoff, so a close the recovery's own fetches read is kept
-  alike; every other road reads a close as above.
+- **Asks for the cycle's cancellation** where a late developer revision's admission read its issue closed at any of its
+  fetches, in place of whatever that admission decided -- a retirement, or a hold where the issue reads open again
+  behind it: the admission is decided over a client that keeps any close a fetch of the issue reads
+  (`completion_closes.py`), and a close kept there goes to the road's close owner
+  (`stages/decomposition/captured_revision_closes.py`), which asks for that cancellation over the comment read again, or
+  latches the close for that cycle where the comment would not read again as that record or the write raised, with
+  nothing of the capture finished, retired, or handed on. A write the pinned writer declines without raising goes
+  unnoticed here too, and latches nothing. With the cancellation landed, or the close latched in this process, a
+  reopening the next dispatch reads revives none of it. The same client rides on
+  into a late revision's admitted handoff, so a close the recovery's own fetches read is kept alike; every other road
+  reads a close as above.
 - **Waits through** a dependency hold (`workflow:blocked`), the `ready` decision that answers one, and an issue a
   human took the workflow label off: each runs as it would with no capture, and nothing releases, re-baselines,
   hands on, or retires it there -- beside an auto-rebase anchor too. None of those labels is one the base refresh
@@ -2901,9 +2920,10 @@ and handed off -- and this is what it guarantees and what stops it.
     is a request, and the receipts are the one cleanup effect that writes to somebody *else's* issue. The mark
     does not buy a shortcut through the reclamation rules; what it changes is what the settling owes anybody,
     since a cancelled cycle tells its consumers nothing;
-  - **the umbrella walk** (`umbrella.py`), past the child scan, behind the settlement its terminal waits on, and
-    once more immediately before the write that records the resolution — the scan is a request per child, and so is
-    the settlement. `done` is the write that cannot be recovered from, because it takes the issue off every label
+  - **the umbrella walk** (`umbrella.py`), past the child scan, behind the settlement its terminal waits on, and once
+    more ahead of the write that records the resolution, with only the question whether the superseded pull request was
+    undone between the two — the scan is a request per child, and so is the settlement. `done` is the write that cannot
+    be recovered from, because it takes the issue off every label
     the closed-owner sweep queries, so what makes it safe is the write *ahead* of it: one pinned write that stamps
     the resolution and **retires the cycle** together, carrying the two ledgers across the way the `single`
     publication's own retirement does. A close observed before that write stops the terminal outright and leaves the
@@ -3520,7 +3540,7 @@ and handed off -- and this is what it guarantees and what stops it.
        saw the pre-run labels, and that first reading is the answer whatever a later fetch sees. Applies to the fresh
        spawn, the awaiting-human resume (including the pre-disposition `_resume_dev_with_text` poisoned-session retry),
        the `/orchestrator continue` retry, and the user-content-change resume. The committed work stays on the branch:
-       under a captured report the dispatcher's recovery publishes it once the label is removed, with no developer run
+       under a captured report the dispatcher's recovery takes it up once the label is removed, with no developer run
        ([the captured-completion recovery](#the-captured-completion-recovery-every-dispatch)), and a run that reported
        nothing republishes through step 3's recovered-worktree path, held there for its report. An attempt whose
        accounting stayed unresolved
@@ -3915,8 +3935,9 @@ and handed off -- and this is what it guarantees and what stops it.
      interception here.
 
      The batch that classification reads is cut from what the park ASKED (`parks._asked_since`) rather than from
-     the reply boundary, and on a half-finished drift unwind those are different comments: step 4's failure road
-     holds the boundary back under input nobody delivered and records its own notice as `docs_drift_unwind_asked_at`.
+     the reply boundary, and on a half-finished drift unwind those can be different comments: step 4's failure road
+     holds the boundary back under input nobody delivered and records the mark its park left as
+     [`docs_drift_unwind_asked_at`](labels-and-state.md#pinned-state).
      Cut from the boundary instead, the instruction that triggered the unwind would sit in the batch beside the
      command and demote it to "continue plus guidance" — so the operator's bare nudge would fall through and re-run
      the reconcile rather than earning the refusal this step exists for. The refusal delivers nothing either, so on
@@ -3930,17 +3951,22 @@ and handed off -- and this is what it guarantees and what stops it.
      the relabel hands the issue to. The refreshed hash is not about that comment — it says this stage has already
      rerouted for the edit, which is what keeps the next poll from announcing it again.
      Reconcile the PR worktree (fetch, then probe ahead/behind; on `ahead > 0`, `behind > 0`, or dirty files run `git
-     reset --hard <remote>/<branch>` + `git clean -fd`) so no docs work authored against the pre-drift requirements
-     survives. On retry the [`docs_drift_unwind_pending` marker](labels-and-state.md#pinned-state) brings the
-     handler back to cleanup before it can launch a docs pass. The relabel to `workflow:validating` clears both the
-     marker and `docs_drift_unwind_asked_at`. That reset discards whatever the tree carries, so the checkout at the
-     issue's path is proven the issue's own (`creation._retained_checkout`)
-     before the notice, again before the reset, behind its fetch and probe, once more before the clean behind that
-     reset, and last before the unwind is completed -- a tree already in sync and clean takes no reset, so that last
+     reset --hard <remote>/<branch>` + `git clean -fd`), dropping the unpushed docs commits and tracked edits made
+     against the pre-drift requirements and the untracked paths that command takes, an ignored one and a nested Git
+     repository not among them; with no checkout at the path there is nothing to reset. On retry the
+     [`docs_drift_unwind_pending` marker](labels-and-state.md#pinned-state) brings the handler back to cleanup before it
+     can launch a docs pass. Completing the unwind stages both the marker and `docs_drift_unwind_asked_at` cleared,
+     relabels to `workflow:validating`, and writes pinned state last, so a failure between the relabel and that write
+     leaves on the record whichever of the two it held. The reset and the clean discard work, so the checkout at the
+     issue's path is proven the issue's own (`creation._retained_checkout`) before the notice, again before the reset,
+     behind its fetch and probe, once more before the clean behind that reset, and last before the unwind is completed
+     -- a tree already in sync and clean takes no reset, so that last
      proof is what keeps one switched at the same commit during the fetch from being handed back
      (`creation._proven_checkout`): one on any other branch, the flat `orchestrator/issue-<n>` among them, refuses
-     (`naming.BranchRefused`) with nothing posted, recorded, reset, cleaned, or relabelled past that point, and
-     `docs_drift_unwind_pending` left on the record.
+     (`naming.BranchRefused`) with nothing posted, recorded, reset, cleaned, or relabelled past that point.
+     `docs_drift_unwind_pending` is on the record only where a park of an earlier unwind tick wrote it: an edit refused
+     behind its own notice has recorded nothing, so the tick that finds the checkout restored detects and announces it
+     again.
   5. Awaiting-human + no new comment → early return BEFORE the fetch so a transient `fetch_failed` / `diverged_branch`
      doesn't re-post its park every tick.
   6. Ensure the PR worktree (`_ensure_pr_worktree`, under the restoration rules in step 6 of
@@ -3956,11 +3982,12 @@ and handed off -- and this is what it guarantees and what stops it.
        an in-sync branch answers — collapsed into that, a stale checkout is spawned over and force-pushed, and the
        head that push is pinned to is empty, which has the size gate adopt whatever the pull request has moved to.
      - `behind > 0` → park with `diverged_branch` to protect changes on the PR that the docs checkout lacks.
-     - `ahead > 0` recovered commits → synthesize an `AgentResult` and skip the agent; the unified branch below pushes
-       the recovered docs commit, pinned to the tip this count was taken against rather than to whatever the pull
-       request is standing on by then. Not, whatever the counts, where `docs_launched_sha` still stands: an
-       Antigravity launch (steps 10–11) whose outcome nothing recorded — a live pause or the shutdown sweep stopped
-       it, a quota retirement the comment would not take or an unresolved accounting withheld its tick, or the
+     - `ahead > 0` recovered commits, with no park standing (a parked issue's reply is resumed first, step 10) →
+       synthesize an `AgentResult` and skip the agent; the unified branch below pushes the recovered docs commit,
+       pinned to the tip this count was taken against rather than to whatever the pull request is standing on by then.
+       Not, whatever the counts, where `docs_launched_sha` still stands: an Antigravity launch (steps 10–11) whose
+       outcome nothing recorded — a live pause or the shutdown sweep stopped it, a quota retirement the comment would
+       not take or an unresolved accounting withheld its tick, or the
        poller died with it out. That takes the park
        the pass earned instead (`failed_pass._unfinished_pass_owed`, `_park_documenting_unvouched`, `agent_silent`
        pinned and reported), dropping the record in its write, with nothing launched or pushed, for the
@@ -3997,7 +4024,8 @@ and handed off -- and this is what it guarantees and what stops it.
      one is only starting on — which the in_review merge gate reads as a head this orchestrator has documented, and
      pings as ready for a human to merge, from the moment this pass spawns until it finishes.
   10. Awaiting-human resume: rebuild the FULL docs prompt via `_build_documentation_prompt` (this may be the first time
-     the session sees the docs-stage instructions), persist `docs_checked_sha=before_sha` BEFORE the spawn, then
+     the session sees the docs-stage instructions, and one that never saw them could answer with a stray
+     `DOCS: NO_CHANGE` and hand the issue on with no docs pass run), stage `docs_checked_sha=before_sha`, then
      `_resume_dev_with_text`. The `/orchestrator continue` that answers a failed pass's park comes through here, and
      the conversation it runs in is the shared resume's to pick: one an Antigravity quota retired is never resumed,
      so the prompt goes to a fresh conversation over the same worktree, under the pinned `dev_agent` command whatever
@@ -4005,8 +4033,8 @@ and handed off -- and this is what it guarantees and what stops it.
      refuses it (`agent_run_limit`). A tick with no trusted reply launches nothing (step 5). The commit the failed
      pass left is still ahead of the remote, so a `DOCS: NO_CHANGE` from the rerun publishes it through the
      `ahead > 0` push below rather than advancing past it.
-  11. Fresh spawn: snapshot `before_sha`, persist `docs_checked_sha=before_sha` and `dev_agent` BEFORE invoking the
-      agent (through the same `session._pin_dev_command`, so a `dev_session_id` standing with no command is dropped
+  11. Fresh spawn: snapshot `before_sha`, stage `docs_checked_sha=before_sha` and `dev_agent` ahead of the run (the
+      latter through the same `session._pin_dev_command`, so a `dev_session_id` standing with no command is dropped
       rather than resumed under the configured one), build the prompt (issue body + recent comments + `DOCS: NO_CHANGE`
       marker contract), then run. Under a pinned Antigravity command both spawning shapes first land `docs_launched_sha`
       (the head they launch on) alone through the guarded commit (`failed_pass._armed`); a record that did not land
@@ -4015,7 +4043,9 @@ and handed off -- and this is what it guarantees and what stops it.
       that published nothing (`final_completion._completes_unchanged`, through `_hand_off_to_in_review`), or a published
       docs commit (`final_completion._completes_published`, under **Landed** below) -- recording the head the pass
       completed on as its final-documentation completion (`docs_final_provenance`) beside the approval rather than in
-      it, which ratchets `pr_last_comment_id` past any issue-thread reply the resume consumed — the reply is dropped by
+      it, which ratchets `pr_last_comment_id` to where the in-review walk stops, unless the recorded one is past that.
+      The walk gets past an issue-thread reply the resume consumed only where nothing stops it sooner — the
+      reply is dropped by
       in_review's own delivery-cursor read either way, so what the ratchet buys is a watermark that does not leave the
       next stage re-reading that span. The order is the crash contract: **stamp, prepare, announce, land, relabel** —
       one durable write, and the relabel behind it. That write is a checkpoint. The tick holds the issue writer claim
@@ -4052,24 +4082,29 @@ and handed off -- and this is what it guarantees and what stops it.
       alone (below) recorded none, so its next tick runs the pass again whichever way the write went. Branches:
 
       - `interrupted` → A shutdown kill takes precedence over the outcomes below. Discard the partial result and the
-        staged `docs_checked_sha` and watermark changes. The next process reruns the docs pass without a pinned
-        outcome from this attempt. The recovered `ahead > 0` path synthesizes a
-        non-interrupted result, so it is unaffected. A run carrying an Antigravity failure record is ignored here
-        only where an OS signal killed its process (`_ignores_the_run`): a `CANCELED` or `INTERRUPTED` terminal the
-        CLI ended its own run on, which the shared guard reads as the sweep's kill, is a failed run the branches
-        below park, since dropping it would leave its commit for the recovered road to publish. A run this branch
-        ignores writes its accounting and nothing else, so `docs_launched_sha` stands for step 7 to park on; only a
+        staged `docs_checked_sha` and watermark changes. The next process decides what follows, a commit the run left
+        included, in the order the `paused` branch below says. The recovered `ahead > 0` path synthesizes a
+        non-interrupted result, so it is unaffected. A run carrying an Antigravity failure record is ignored here only
+        where an OS signal killed its process (`_ignores_the_run`): a `CANCELED` or `INTERRUPTED` terminal the CLI
+        ended its own run on, which the shared guard can take for the sweep's kill
+        (`is_shutdown_sweep_interrupted` says when), goes on to the branches below as a failed run, which they park only
+        where the `paused` one does not end the tick first. A run this branch ignores has
+        its disposition withheld, so `docs_launched_sha` stands for step 7 to park on; only a
         launch never made drops it alone (`failed_pass._settle`), having run nothing.
       - `paused` / `backlog` applied mid-run → same short-circuit as `interrupted`: `_paused_during_agent_run`
         re-reads a FRESHLY fetched issue after the initial-docs and awaiting-human resumes, and on a hit the handler
-        returns WITHOUT pushing, posting the docs notice, advancing to `in_review`, ratcheting watermarks, or writing
-        pinned state. The committed docs work stays on the branch and republishes through the `ahead > 0` recovered
-        path once the label is removed (the recovered path itself runs no agent, so it observes no live-pause window)
-        — save under a pinned Antigravity command, whose `docs_launched_sha` the held return leaves standing whatever
-        the pass did, since it writes its accounting and nothing else: step 7 takes the park that pass earned on the
-        next tick, and a continue reruns it. An accounting left unresolved, or a quota retirement the comment would
-        not take, holds the tick the same way, so the record stands for step 7 too, with the commit ahead of the
-        remote or not.
+        withholds the disposition: nothing is pushed, no docs notice posted, no label or watermark advanced, and nothing
+        the tick staged written. The writes a hold still permits, independent of that disposition, are
+        [C-10](../contracts.md#c-10-pauses-and-parks)'s. The committed docs work stays on the branch. Once the label is
+        removed, an issue that was parked still is, with the reply this run was resumed on still unread: the resume on
+        it (step 10) comes ahead of the recovered path, and what that run comes to decides what is published. With no
+        park standing, the commit republishes through the `ahead > 0` recovered path (which itself runs no agent, so the
+        result it synthesizes carries no live pause; one is still asked for behind a push that lands, under **Landed**
+        below) — save under a pinned Antigravity command, whose `docs_launched_sha` the
+        withheld disposition leaves standing whatever the pass did: step 7 takes the park that pass earned on the next
+        tick, and a continue reruns it. An accounting left unresolved, or a quota retirement the comment would not
+        take, holds the tick the same way, so the record stands for step 7 too, with the commit ahead of the remote or
+        not.
       - `timed_out` → park (`agent_timeout`); where an account quota stopped the run, the shared question park's
         session-limit branch instead (`agent_silent` pinned, `agent_session_limit` reported). Nothing is published
         either way.
@@ -4195,8 +4230,10 @@ and handed off -- and this is what it guarantees and what stops it.
       - no commit + `DOCS: NO_CHANGE` verdict: when `ahead > 0` the recovered commit goes through that same amendment
         and gate and earns the same answers — the verdict certifies the local tree and says nothing about what the
         remote carries or what its subject names — and, being a publication, never takes the evidence proof below.
-        Otherwise the pull request is still on the head the approval moved here, so before anything is stamped the
-        verification evidence that approval rests on is proved whole again (`documenting/retention._retains`, through
+        Otherwise a head `docs_settled_sha` names is a docs commit this approval's pass already published -- a continue
+        over its failed verification resumes on one -- and is completed as **Landed** describes, with no evidence
+        proof. Over any other head, before anything is stamped, the
+        verification evidence the approval rests on is proved whole again (`documenting/retention._retains`, through
         `verification_proof.current_evidence_verdict` over the issue read afresh): still the latest revision, its
         handoff describing it, its artifact re-read and still the one that settled, the pull request open on its
         branch and standing on its head, the branch fetched and level with it, the tested commit and that head reading
@@ -6300,12 +6337,18 @@ no such debt.
   4. **Fresh PR feedback (including any human CI-fix request) → route to `workflow:fixing`.** Read four sources
      independently: issue thread, PR conversation (shares the IssueComment id space but not its delivery record —
      each is read against its own cursors and merged only afterwards), inline review comments, PR review summaries
-     (filtered to non-empty `CHANGES_REQUESTED` / `COMMENTED`). If any source is newer
-     than its watermark, record `pending_fix_at` + per-namespace `pending_fix_*_max_id` bookmarks (and the full
-     `pending_fix_*_ids` batch lists) and flip to `workflow:fixing`. The handler does NOT honor
-     `IN_REVIEW_DEBOUNCE_SECONDS` here or spawn the dev — `fixing` owns debouncing, the dev resume, and the DIRECT
-     bounce back to `workflow:validating`. Watermarks are NOT advanced on this route so `fixing` can re-discover the
-     triggering comments.
+     (filtered to non-empty `CHANGES_REQUESTED` / `COMMENTED`). A standing auto-rebase park
+     (`_AUTO_REBASE_PARK_REASONS`) stays silent whatever they show, its reply left to the [base
+     refresh](labels-and-state.md#base-refresh). Otherwise, if the scan keeps a comment on any of them
+     (`feedback._scan_fresh_pr_feedback` owns its filters, the author trust filter among them), flip to
+     `workflow:fixing` and, behind the relabel, write `pending_fix_at` + per-namespace `pending_fix_*_max_id` bookmarks
+     (and the full `pending_fix_*_ids` batch lists), any standing park cleared, and `user_content_hash` refreshed over
+     the title, the body, and the issue thread's comments as the drift check filters them — the PR conversation, the
+     inline comments, and the review summaries of the batch never enter it. Left stale, it would let a drift check that
+     ran before `fixing` answered the batch, after a human moved the label on, resume the dev on the batch's thread
+     comments as an edit. The handler does NOT honor `IN_REVIEW_DEBOUNCE_SECONDS` here or spawn the dev — `fixing` owns
+     debouncing, the dev resume, and the DIRECT bounce back to `workflow:validating`. Watermarks are NOT advanced on
+     this route so `fixing` can re-discover the triggering comments.
 
      Ahead of the scan, every watermark the issue carries unset is initialized, and recorded before the scan reads
      past it (`watermarks._initialize_unset_watermarks`). Two current roads leave one unset: a human relabeling the
@@ -6326,14 +6369,15 @@ no such debt.
   5. **User-content drift → relabel back to `workflow:validating`.** Reached when no fresh PR-side ID surfaced a
      comment but `_detect_user_content_change` still reports a hash change (a title/body edit, or an edit to an
      existing issue-thread comment whose id is already below the watermark). Capture unread PR-conversation comments
-     past `pr_last_comment_id` BEFORE posting the notice — they are quoted into the prompt below, and the same list is
-     what tells the watermark carry those ids were delivered rather than leaving it stopped under the lowest. Before
-     resuming, stage [`in_review_handoff_pending`](labels-and-state.md#pinned-state) alongside the updated
+     past `pr_last_comment_id` BEFORE posting the notice — the prompt below quotes those its delivery record admits
+     (`engine/drift_delivery._delivered_pr_conversation`; an untrusted author's stays on the record as refused), and
+     that same record is what lets the watermark carry cross them rather than leaving it stopped under the lowest.
+     Before resuming, stage [`in_review_handoff_pending`](labels-and-state.md#pinned-state) alongside the updated
      `user_content_hash`. A crash then leaves either an edit to detect or a pending move to finish, even after an
      `ACK:` or a park without a report. A run that commits and exits nonzero publishes nothing and records
      `developer_report_unreported_work` alongside the debt. Resume
      the locked dev session with `_build_user_content_change_prompt` (quoting issue body + recent comments + the
-     captured PR-conversation comments). The carry over that list is taken TWICE, once before the disposition and
+     admitted PR-conversation comments). The carry over that list is taken TWICE, once before the disposition and
      once after: the disposition writes durably — the report ahead of the size gate, the receipt the push leaves, a
      park's own state — and a process dying past one of those writes with the carry still to come leaves a report
      and a push standing over feedback marked unread, which buys a `fixing` round next time the issue is in review
@@ -6350,25 +6394,25 @@ no such debt.
      outcome parks via `_on_question`, and a push that fails parks here for that tick — step 3 hands it on after, on
      the handoff marker every parked outcome writes: the edit is unanswered, so the approval is stale and only
      `validating` reads the reply as the rest of that resume, ahead of the feedback scan that would otherwise route
-     it to `workflow:fixing`. An
-     `interrupted` resume short-circuits via `_ignore_if_interrupted` BEFORE `_post_user_content_change_result` and
-     the watermark bump, returning WITHOUT writing pinned state so the drift stays unconsumed for the next process to
-     retry. A mid-run `paused` / `backlog` (`_paused_during_agent_run`)
-     short-circuits the same way, right after the interrupted check. The resume runs on the drift road, frozen over
-     the issue thread's half of that reading and the stretch the prompt quoted on each surface, so a held return
-     keeps its report captured: the [recovery](#the-captured-completion-recovery-every-dispatch) stages the marker,
-     settles that half, and hands the issue back with `review_round` reset through this very disposition, its carry
-     crossing this orchestrator's own posts, the delivered stretch, and the comments the prompt quoted, read back
-     over those stretches -- a comment written since, or one the excerpt left out, is left for the next scan.
+     it to `workflow:fixing`. A launch the run circuit refused and a resume the interruption guard takes
+     (`is_shutdown_sweep_interrupted` says which) short-circuit via `_ignore_if_never_invoked` and
+     `_ignore_if_interrupted` BEFORE `_post_user_content_change_result` and the watermark bump: the disposition is
+     withheld, so the drift stays unconsumed for the next process to retry. A mid-run `paused` / `backlog`
+     (`_paused_during_agent_run`) short-circuits the same way, right after the interrupted check, the writes a hold
+     still permits being [C-10](../contracts.md#c-10-pauses-and-parks)'s. The resume runs on the drift road, frozen over
+     the issue thread's half of that reading and the stretch the prompt covered on each surface, so a held return's
+     report, where it was captured, can be answered by the
+     [recovery](#the-captured-completion-recovery-every-dispatch) through this very disposition. That section says when
+     the capture is admitted, held, or retired, and which comments its carry crosses.
   6. **Manual-merge HITL path** (only reached with no owed report, no fresh PR feedback, AND no drift):
      - `pr_is_mergeable` is `None` → try next tick.
      - `False` → park with `unmergeable`; HITL ping mentioning every `HITL_HANDLE`, then carry the issue-side
        watermark over the park comment — unless the pinned comment, read again first, no longer carries the report,
        verification evidence, or approval records (the review subjects and `review_approved_evidence`) or the
        `docs_final_provenance` completion in hand or points the issue elsewhere (`review_comment._records_in_hand`),
-       since the park would put a report settled, a revision recorded, a pointer moved, or a completion a maintainer
-       edited, during the request back — a completion put back being one the next readiness proof would trust;
-       nothing is posted or written then, and the next tick hands the issue back. Its notice and the carry are
+       since the request is time for a report to settle, a revision to be recorded, a pointer to move, or a maintainer
+       to edit a completion the next readiness proof would trust; nothing is posted or written then, and the next tick
+       decides on the records it reads. Its notice and the carry are
        requests of their own, so the park then lands as a guarded commit decided on those same records
        (`merge_gate._PARKING`) rather than as the state in hand written whole: one moved while the notice is posted
        refuses it, the notice the only thing said and the edit left standing. The park is a **bounded** one
@@ -6406,8 +6450,7 @@ no such debt.
        Unlike park branches, the ready ping does NOT call `_bump_in_review_watermarks`. It posts an issue comment
        like a park does, but it is not a park and owes the thread no "everything below here is read" claim: the ping
        is recorded in `orchestrator_comment_ids`, and carries the hidden orchestrator marker whether or not that
-       record lands, so the next tick's filter drops it with no mark having to move — and a mark that moved could
-       only cross a human comment that landed since the scan above.
+       record lands, so the next tick's filter drops it with no mark having to move.
   7. Every park inside this handler carries `pr_last_comment_id` over the orchestrator's own park comment, so the next
      tick does not see it as fresh PR feedback. The carry is a walk, never a jump to the newest comment: it starts at
      the mark already persisted and advances only through comments it can vouch for — ours by the id ledger or the
@@ -7454,7 +7497,7 @@ measurement exists to prevent.
   A park that owes no report — a question, a timeout —
   keeps the resolution road and writes no `requirements_drift_open`, since nothing on this stage reads that claim.
   Both runs -- the body edit's resume and the reply over a report-owed park -- are launched on the drift road, frozen
-  as starting on the head their publication is leased against, so a return a live hold kept from this disposition is
+  as starting on the head their publication is leased against, so a return a live hold kept from this disposition can be
   captured with its report and finished by the
   [recovery](#the-captured-completion-recovery-every-dispatch) through this same road on that exact lease: admitted
   only while the pull request still stands there or on the commit reported on, a push meanwhile retiring it, a round

@@ -2,75 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The dep-graph walk that decides which children may start next.
 
-A `blocked` child becomes `ready` the moment every dependency the manifest
-recorded for it is `done`. A child with no recorded dependencies satisfies that
-vacuously, which is deliberate: it is also the retry for a no-dep child whose
-same-tick activation flip failed at split time, so nothing has to remember that
-the flip was missed.
+A close, a hold on the parent, and a lapse each latch (`_ChildActivation.stopped`): a
+licence does not come back inside one walk, so none of the rest is released.
 
-A child an operator holds with `paused` or `backlog` is held rather than
-released, however its dependencies stand: the hold stops that child's
-workflow where it is, and a finished prerequisite is no permission to move it.
-Once the hold is lifted, the next walk that reads it without one releases it,
-and its requirements are compared on that entry to `ready`. A hold applied
-while the walk runs counts too: each child is read again right in front of its
-relabel, and so is the parent, a hold on which releases none of the rest. The
-relabel itself moves only the workflow label (`github/label_moves.py`), never
-writing the whole label set it read, so a hold landing after that last read --
-inside the publication lookup in front of it -- stays on the child it
-releases, which the dispatcher then holds until the hold is lifted.
-
-A child GitHub reports as closed is passed over, whatever label it wears.
-Closing an issue does not change its label, so a child a human ended while it
-was still `blocked` sits there looking startable forever -- and a walk that
-started it would relabel a closed issue `ready`, overriding the close and
-handing the umbrella a child that will never report. It is skipped rather than
-held, because nothing is going to release it.
-
-A parent whose children a late split handed over is asked one more thing, at
-exactly the same place and for exactly the same reason: those children start
-on the strength of the pull request their work was superseded on still being
-closed, and that can stop being true between one relabel and the next. A walk
-that asked once -- or that let its caller ask, one scan of the children
-earlier -- would release its second child on evidence taken before its first.
-So it is asked off this parent's own record, immediately in front of every
-relabel, and a refusal latches: a licence that has lapsed does not come back
-inside one walk. A parent that never entered the size gate carries no such
-record and answers without a request.
-
-That ask is itself a request, so the latch is taken on both sides of it: once
-in front, where it costs nothing to refuse early, and once behind, where a
-close a poll observed during the lookup would otherwise reach nothing before
-the relabel lands.
-
-Children an ordinary split created are released on the lineage its record
-proved, which may have changed since, so that decision is asked again in
-front of every walk -- and every child the walk would release is held, before
-the first is relabelled, to what a recovery holds it to (see
-`entitlement_lapsed`). Either refusal releases none and parks the parent once.
-The split's own same-tick release is this walk too, over the same fresh scan
-and behind the same parks; a late split's own children are released on that
-split's licence instead.
-
-Held children are logged rather than parked, because the tree is still making
-progress: their siblings run concurrently and are what will eventually release
-them. The line names the exact unfinished dependencies so an operator reading a
-tick log can tell a waiting parent from a stuck one without opening GitHub, and
-it is emitted only when something is actually held so a healthy parent stays
-quiet.
-
-A child another poller on this host is writing is held the same way, and for
-the same reason: nothing is wrong with it. Every child a walk would release is
-taken under its own writer claim (`child_claims`) before the first is vouched
-for, since vouching reads the child's record and the release writes its label,
-and each is read again under it, since the scan the walk chose them from was
-read before any claim was taken. One refused claim, or one child no longer open
-and `blocked` by then -- or held since by `paused` or `backlog` -- releases
-none of them, as one lapse does -- without the park, because the next walk
-scans again. So does one child whose own pinned record, read under its claim,
-admission refuses or nobody could read: on a late split's register too, where
-no lineage is asked, the walk starts nothing over a record nobody read and says
-why only in its own log.
+What a child is released on, what holds it alone, what releases none of them, and
+what parks the parent are in
+`docs/state-machine.md#_handle_blocked-label-workflowblocked`; where the walk asks
+the close latch is in `docs/state-machine.md#stage-handlers` ("Closed-owner cleanup
+sweep").
 """
 from __future__ import annotations
 
@@ -135,17 +74,10 @@ class _ChildActivation:
         return cls(gh, owner, spec.slug, state, scan, [], lineage, refusal)
 
     def parent_is_gone(self) -> bool:
-        """Whether a poll saw the parent closed since this walk began.
+        """Whether this walk is stopped, or a poll saw the parent closed, which stops it.
 
-        Asked before EVERY relabel rather than once for the walk, because a
-        relabel is a request and the poll runs beside it: a close latched
-        after the first child was released must not release the second. It
-        costs nothing to ask, and what it protects is an agent started
-        against a slice of work somebody has ended.
-
-        Nothing is written here. The parent's own record is not this walk's to
-        move -- the handler that called it owns the mark -- and stopping is
-        the whole of what a shared dep-graph walk may decide.
+        Nothing is written here: what a close ends on the parent's record is
+        not this shared walk's to decide.
         """
         if self.stopped:
             return True
@@ -160,23 +92,12 @@ class _ChildActivation:
         return True
 
     def licence_lapsed(self) -> bool:
-        """Whether this parent's children may still be released, right now.
+        """Whether this walk is stopped, or stops on the parent's hold or on its publication undone.
 
-        Asked before EVERY relabel on the rule the close is asked on, of two
-        facts that move between any two requests. The parent's own `paused` or
-        `backlog`, read off the parent fetched afresh (`_parent_hold`): the
-        dispatcher's hold check is as old as the tick and the walk behind it
-        is a request per child, so a hold an operator applies to the parent
-        meanwhile stops the releases its poll would still make. Then, for a
-        split's own children, the pull request their work was superseded on,
-        asked off this parent's own record rather than handed in, so a caller
-        cannot answer it a scan of the children too early -- and so a parent
-        that never entered the gate answers without a request at all.
-
-        Latched with the close, because the three mean the same thing to this
-        walk -- release none of the rest -- and because re-asking past the
-        first refusal spends a request to be told what it already knows. A
-        hold is an operator's word rather than a fault, so it is said at INFO.
+        Latched with the close, because re-asking past the first refusal spends
+        a request to be told what it already knows. What `_parent_hold` answers
+        is said at INFO: an operator's word is no fault, and a read that failed
+        is logged there.
         """
         if self.stopped:
             return True
@@ -193,17 +114,15 @@ class _ChildActivation:
         return True
 
     def entitlement_lapsed(self, child: Issue, number: int, child_state: PinnedState) -> bool:
-        """Whether this child is no longer one its split's lineage vouches for, as it stands now.
+        """Whether this walk is stopped, or stops on a child its split's lineage does not vouch for.
 
-        Read as it stands now -- `child_state` is the admitted reading taken
-        under the child's claim -- since any of it may have changed since the
-        split wrote it, and held to exactly what a recovery holds it to
-        (`ReplacementLineage.repair`): anything that recovery would refuse or
-        have to write -- a missing link or seed, a pointer the ledger no
-        longer keeps, a lost slot -- and a receipt other than the one stamped
-        for its slot (`split_seeds.stamp_lapse`) is a child that may not start.
-        A child of an ordinary split is held the same way. A lapse latches,
-        and says why.
+        Read off `child_state`, the admitted reading taken under the child's
+        claim, since any of it may have changed since the split wrote it. A child
+        whose record does not link to this parent may not start, nor one
+        `ReplacementLineage.repair` refuses or would have to repair, nor one
+        `split_seeds.stamp_lapse` refuses.
+        On a walk with no lineage (`_release_lineage`) none lapses. A lapse latches,
+        and leaves in `refusal` what the parent's park says of it.
         """
         if self.stopped:
             return True
@@ -230,30 +149,14 @@ class _ChildActivation:
     def releasable_now(self, number: int) -> Issue | None:
         """The child to relabel, as GitHub answers for it right now, where this walk may still release it; or None.
 
-        The latch first, because it is already in this process and costs
-        nothing. Then the child itself, read again -- a request -- and held to
-        what the walk chose it on: open, `blocked`, and free of `paused` or
-        `backlog`. Every request since the claimed re-read -- the records, the
-        lineage, the publication behind an earlier sibling -- is a window an
-        operator's hold or another move can land in, and a child this reading
-        shows moved or held is held alone: its siblings may already be
-        started.
+        Every request since the claimed re-read -- the records, an earlier
+        sibling's own barriers -- is a window an operator's hold or another
+        move can land in, and a child this reading shows moved or held, or that
+        will not read, is held alone: its siblings may start all the same.
 
-        Then the licence (`licence_lapsed`): the parent's own controls, and the
-        publication last of all in front of the relabel, since what licenses
-        releasing a split's own children is a pull request somewhere else still
-        being closed, and that moves between any two requests, the child's own
-        read included. The relabel moves the workflow label alone
-        (`move_workflow_label`), so a hold landing inside those lookups -- after
-        the child's read -- stays on the child rather than being written away
-        by a label set read before it. Then the latch AGAIN,
-        because each of those requests is exactly the kind of window a poll
-        observes a close inside. Asking either only further out would license
-        a release on a reading the lookups behind it had already outlived --
-        the same mistake this walk exists to stop one layer up.
-
-        The last ask is the one with nothing between it and the write, which
-        is the whole rule: every barrier here belongs immediately in front of
+        The close latch is asked behind the lookups as well as in front of them,
+        since each is the kind of window a poll observes a close inside: every
+        barrier here belongs immediately in front of
         the effect it licenses, and the cheapest one can afford to be the
         barrier twice.
         """
@@ -272,10 +175,10 @@ class _ChildActivation:
         return current.issues[number]
 
     def consider(self, idx: int, child_number) -> int | None:
-        """The child at this index where its dependencies are done and no hold stands on it, or None.
+        """The child at this index, if open, `blocked`, free of a hold, and its dependencies done.
 
-        One still waiting on a dependency, or on a `paused` or `backlog` hold,
-        is held.
+        None otherwise: an open `blocked` one is held, waiting on a dependency
+        or on a `paused` or `backlog`, and any other is passed over.
         """
         number = int(child_number)
         if not self.scan.waiting(number):
@@ -287,35 +190,23 @@ class _ChildActivation:
         return number
 
     def release(self, releasable: list[int]) -> None:
-        """Relabel each child `ready`, once every one of them is vouched for.
+        """Relabel `ready` each child still releasable, once every one of them is vouched for.
 
-        Every child this walk would release is held to its split's lineage
-        before the first is relabelled, because the refusal parks the parent
-        and a park is meant to leave the split unstarted: a walk that
+        Every child of an ordinary split this walk would release is held to its split's
+        lineage before the first is relabelled (`_release_lineage` says why a late
+        split's own register is not), because the refusal parks the parent
+        and a walk that parks is meant to start none of them: one that
         released as it checked would start the children in front of the one
         that lapsed. Each relabel is still licensed on its own, immediately in
         front of it, and made on the child read again there -- see
         `releasable_now`.
 
-        Every one of them is taken under its own writer claim before that,
-        and held until the walk ends: the lineage is read off the child's own
-        record and the relabel is a write to it, and a child another poller
-        on this host is writing is one this walk can neither vouch for nor
-        start. Each is then read again under its claim, and vouched for and
-        relabelled off that reading: the scan this walk chose them from was
-        read before any claim was taken, and in between that poller may have
-        relabelled, finished, closed, or held one of them -- a window the
-        claim closes only for a reading taken behind it. So a refused claim, a
-        read that fails, or a child no longer open and `blocked`, or held by
-        `paused` or `backlog`, releases none of them, as a lapse does, and
-        parks nothing, since none is one -- the next walk scans again.
-
-        Each child's own pinned record is read under its claim as well and
-        admitted before any is vouched for, on a late split's register as on
-        an ordinary split's: a child whose record admission refuses, or whose
-        record cannot be read, releases none of them either, says so locally,
-        and parks nothing, since what it needs is a human disposing of that
-        record rather than anything this split could repair.
+        Each is vouched for off a reading taken under its own writer claim, held
+        until the walk ends. In that first check a refused claim, a failed read, a
+        child no longer startable, or a record admission refuses releases none of
+        them, as a lapse does, and parks nothing, since none is one. What
+        `releasable_now` meets past it, in front of one relabel, leaves the ones
+        already made.
         """
         with _child_claims.held_children(self.gh, self.owner.number, releasable) as claimed:
             current = _parents._read_child_labels(self.gh, self.owner, releasable) if claimed else None
@@ -360,28 +251,12 @@ def _activate_ready_children(
     state: PinnedState,
     scan: _models._ChildScan,
 ) -> list:
-    """Dep-graph activation walk shared by `_handle_blocked` / `_handle_umbrella`.
+    """Relabel `ready` the `blocked` children this walk may release, and return those it held.
 
-    Any `blocked` child whose recorded dependencies are all `done` gets
-    relabeled `ready`. A child with no recorded deps also flips (vacuous
-    all-done over an empty list) -- this recovers any no-dep child that the
-    decomposer's same-tick activation step left as `blocked` (network blip,
-    label-flip failure, etc.). A child that is closed, or that this scan holds
-    no issue for, is passed over: the first has ended and the second cannot be
-    written to. A child carrying `paused` or `backlog` is held, its
-    dependencies done or not, until a walk reads it with the hold lifted.
-    Writes pinned state when at least one child was relabeled. Returns the
-    still-held children as `[(child_number, pending_dep_numbers)]` for
-    visibility logging.
-
-    A parent a poll observed closed stops the walk where it stands, asked
-    again before every relabel: this walk is the one step of a late split
-    that puts an agent on somebody's repository, and a close latched after
-    the first child was released may not release the second. A pull request a
-    split superseded these children out from under is asked about in the same
-    place and stops the walk the same way. Every child it would release is
-    claimed, read again, and held to its split's lineage first, and a lapse
-    in any one releases none of them.
+    Pinned state is written where at least one child was relabeled, and with
+    the park a refusal takes. The held come back as `[(child_number,
+    pending_dep_numbers)]`, none where the parent's lineage refused the walk
+    before any child was considered.
     """
     activation = _ChildActivation.start(gh, spec, issue, state, scan)
     if activation.refusal is None:
@@ -402,13 +277,7 @@ def _activate_created_children(
     state: PinnedState,
     children: list[int],
 ) -> None:
-    """Run this walk over children a split created this tick, the first release of them.
-
-    Over the fresh scan a later poll takes and behind the same parks, since a
-    human may have rejected or closed a child while its siblings were still
-    being created -- so the split's release is held to exactly what a later
-    poll's is.
-    """
+    """Release children a split created this tick, on the scan and parks a later poll takes."""
     scan = _parents._usable_child_scan(gh, spec, issue, state, children)
     if scan is not None:
         _activate_ready_children(gh, spec, issue, state, scan)
@@ -419,11 +288,8 @@ def _release_lineage(
 ) -> _replacement_lineage.ReplacementLineage | None:
     """The decision an ordinary split's children here are released on, asked afresh, or None.
 
-    Asked again off the parent's record, for no request, because a dependent
-    child starts polls after the record that licensed it may have changed; a
-    refusal parks the parent with the notice its creation would have. A late
-    split's own register answers None: what licenses releasing those children
-    is that split's own, asked by `licence_lapsed`.
+    A late split's own register answers None: what licenses releasing those
+    children is that split's own, asked by `licence_lapsed`.
     """
     register = _late_state.read_late_generation(state).split_children
     if tuple(int(number) for number in scan.children) == register:
@@ -450,14 +316,14 @@ def _log_held_children(
     issue: Issue, parent_kind: str, children: list, child_labels: dict,
     held: list,
 ) -> None:
-    """Surface which children are still held under a parent and the exact
-    unfinished dependencies gating each, so an operator can see at a glance
-    why a decomposed parent is not advancing.
+    """Surface which children a walk held under a parent and the unfinished
+    dependencies it found gating each -- none for one held on anything else --
+    so an operator can see at a glance why a decomposed parent is not advancing.
 
-    Children whose deps are satisfied are intentionally NOT held -- they run
-    concurrently while the parent waits, which is what drives the tree to
+    Logged rather than parked, since a child waiting on its siblings is no
+    fault: they run while the parent waits, which is what drives the tree to
     completion. Logged only when something is held to keep a healthy parent
-    from spamming the tick log. `parent_kind` is `"blocked"` or `_UMBRELLA`.
+    from spamming the tick log.
     """
     if not held:
         return

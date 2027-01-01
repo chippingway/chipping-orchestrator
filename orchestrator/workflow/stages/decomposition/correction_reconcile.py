@@ -1,67 +1,14 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a `decomposing` tick owes a manifest correction an earlier tick left pending, and the run it then makes.
+"""What a `decomposing` tick owes a correction an earlier tick left, and the run it then makes.
 
-Two questions, asked at two points of the tick.
+Two questions, asked at two points of the tick: a park the attempt is owed, ahead
+of the frozen read and the drift check (`recovers_park`), and the attempt itself,
+before any decomposer is charged behind it (`run_for_the_tick`).
 
-Ahead of the frozen read and the drift check (`recovers_park`, asked by
-`run._prepare_decomposer_run`), the record is asked whether the attempt is owed
-a park that does not stand: a claim nobody can read holds the tick with nothing
-written, since whatever it still owes cannot be said; an attempt STARTED (a
-launch whose answer nothing acted on: a hold, an unresolved accounting, an
-interruption, a lost write), CROWDED, UNPROVED, or whose saved command or
-session no resume may take is never launched; and an EXHAUSTED one with nothing
-charged since it resolved and its context standing is a correction's answer, or
-an attempt given up, that nothing was made of -- an exhaustion that landed
-ahead of a park write, or of a decision, that did not. Each parks for a human
-before anything reads a reply as an edit, so a reply written while the
-correction was out is the park's to deliver rather than drift that would retire
-the saved session: the park is said once (`correction_notices.parks_once`),
-recorded over a notice of ours carrying the attempt's receipt where one stands,
-and bounded, the reply boundary walking our own comments and no further; a
-pending attempt is exhausted behind it, and an exhaustion that does not land --
-over a charge count nobody can read, say -- holds the tick, so no resume or
-fresh decomposer is charged beside an attempt still pending. The tick then goes
-on as a parked one. A notice the record still holds for an attempt whose park a
-move or a close took away is dropped as that attempt is spent
-(`correction_settlement.discards`), since nothing will ever post it.
-
-Once the drift reset, the split recovery, and the kill switch have had their
-say, and before any decomposer is charged behind it (`run_for_the_tick`) --
-since an attempt resolved only after a new decomposer is charged would cover
-that decomposer's own rejected answer too -- the attempt is answered from the
-tick's reading of it (`reconciles`):
-
-- ELIGIBLE on an issue no park stands on is the launch an earlier tick owed and
-  never made -- a restart behind the arming, an arming read back, a start the
-  circuit refused, a lifetime grant answering the run-limit park its charge
-  took -- and it is launched now, with the error the record keeps
-  (`correction_road.launch`), on a tick that froze its thread for it
-  (`replies.reads_the_thread`), so a reply written since the rejected run is
-  no edit, and every park the launch's disposition takes is bounded by that
-  read wherever its boundary is the settled one.
-- STALE is an attempt whose requirements or saved conversation moved: an
-  edit's reset retiring the session, or the continuation a retry-cap park its
-  launch took was answered with. It is retired over a reading that proves the
-  move, the tick's own reset written first where the move is that reset's,
-  only over the comment the retirement read (`correction_settlement.retires`),
-  and the tick goes on to the fresh decomposition the move buys only once the
-  retirement has landed: a reset refused over a comment moved since, or a
-  retirement refused -- over a charge count nobody can read, say -- holds it.
-- Any other pending attempt is exhausted, behind a park where none stands; a
-  park already standing -- the one a correction's park left with its
-  exhaustion lost -- is its answer, and its tick goes on to the reply it waits
-  on.
-
-Then the run the tick makes is the resume of a park still standing, or the
-fresh spawn. ABSENT, RETIRED, DISPLACED, and EXHAUSTED owe nothing there but
-the drop of a park notice the record still holds for them, one an earlier
-tick's drop did not land (`correction_settlement.discards`), which the tick
-takes before its run and holds on where it does not land; a claim nobody can
-read holds the tick there too. A write over the attempt left
-unconfirmed, landing over a comment moved since the tick read it, or a thread a
-park could not read holds the tick, so no decomposer is charged behind an
-attempt nobody can say is resolved.
+Why each is asked there, what each standing of the attempt is answered with, and
+what holds the tick, is in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 
@@ -92,22 +39,18 @@ log = logging.getLogger("orchestrator.workflow")
 
 _STANDING = _standing.Standing
 
-# What owes a tick's run nothing: no attempt, a resolved one, or one naming another record.
+# What owes a tick's run nothing: no attempt, a resolved one, or one naming another record or cycle.
 _PASSIVE = frozenset((_STANDING.ABSENT, _STANDING.RETIRED, _STANDING.DISPLACED, _STANDING.EXHAUSTED))
 
 # What the tick settles before its ordinary run: a passive attempt, any notice
 # still held for it dropped, and a stale one, retired.
 _SETTLING = _PASSIVE | {_STANDING.STALE}
 
-# A pending attempt that may never be launched, whatever stands beside it, save
-# an eligible one whose saved command and session a resume may take.
+# A pending attempt this tick gives up rather than launches, save an eligible one
+# whose saved command and session a resume may take.
 _UNLAUNCHABLE = frozenset((_STANDING.STARTED, _STANDING.CROWDED, _STANDING.UNPROVED, _STANDING.ELIGIBLE))
 
-# What a park's live reading answers that holds the tick: a hold, or a reading
-# GitHub would not answer. A move of the requirements or the saved context is
-# the drift road's, so the attempt is spent and the tick goes on to it; a close
-# or a relabel spends it too, and ends the tick on an issue this label no
-# longer owns.
+# What a park's live reading answers that holds the tick with the attempt unspent.
 _HOLDING = frozenset((_live.Live.HELD, _live.Live.UNREAD))
 
 # The parent's markers of a split transaction begun: the count written before
@@ -128,19 +71,13 @@ _UNANSWERED = MappingProxyType({
 
 
 def recovers_park(gh: GitHubClient, issue: Issue, state: PinnedState) -> Issue | None:
-    """Take the park an attempt is owed where none stands; the issue the tick goes on with, None ending it.
+    """Take the park an attempt is owed where none stands; the issue to go on with, None ending the tick.
 
-    A park the issue no longer stands for takes nothing: a hold or an unread
-    reading ends the tick with the attempt as it stands; a close or a relabel
-    spends it and ends the tick, so no decomposer is charged on an issue
-    another label owns; and a move of the requirements or the saved context
-    spends it and goes on to the drift road -- on the issue fetched afresh
-    behind that reading (`correction_live.controls`), so the drift check and
-    any fresh decomposition it buys read the requirements the move was read
-    off, never the snapshot the tick began with. Either move drops a notice
-    the record held for that park (`correction_settlement.discards`). An
-    exhaustion, or that drop, that does not land ends the tick too, the
-    attempt left as it stands. Anything else goes on with the caller's issue.
+    A damaged claim ends the tick, and so does whatever
+    `correction_settlement.settles_park` holds it over. Where taking an owed park
+    met the requirements or the saved context moved, and that settlement lets the
+    tick go on, the issue is fetched afresh (`correction_live.controls`), a fetch
+    that does not stand ending the tick; otherwise it is the caller's.
     """
     reading = _standing.read(state, issue.number)
     if reading.standing is _STANDING.DAMAGED:
@@ -190,12 +127,7 @@ def reconciles(
 ) -> _DecomposerRunPlan | None:
     """The plan this tick's correction owes, or None where the tick goes on to its ordinary decomposer road.
 
-    An owed launch is made on a tick that froze its thread for it
-    (`replies.reads_the_thread`), and every park its disposition takes is
-    bounded by that read wherever its boundary is the one the rejected run
-    settled through (`DecomposerReplies.bounds`), so a reply written while the
-    correction was out stays past it; the read is never settled, since the
-    correction is handed the error alone.
+    A tick held is a plan with no run (`_held`).
     """
     reading = _standing.read(state, issue.number)
     attempt = reading.attempt
@@ -215,15 +147,10 @@ def reconciles(
 def _owed_park(state: PinnedState, reading: _standing.CorrectionReading) -> object:
     """Why the attempt `reading` carries is owed a park where none stands, or None where it owes none.
 
-    A pending attempt that may never be launched owes one; an eligible one
-    whose saved command and session a resume may take
-    (`correction_source.launchable`) owes none, being still to launch. An
-    exhausted one owes one only where nothing has been charged since it
-    resolved, its context stands, and no split transaction stands on the
-    parent, so the answer nothing was made of is the last thing the issue did:
-    a split's markers say its answer was acted on, and the split recovery
-    finishes it (`recovery._recover_stale_manifest`), seeding and handing off
-    the children it recorded, rather than a park taking its place.
+    An eligible one a resume may take (`correction_source.launchable`) owes
+    none, being still to launch. An exhausted one owes one only where nothing
+    has been charged since it resolved, its context stands, and no split
+    transaction stands on the parent, whose markers say its answer was acted on.
     """
     attempt = reading.attempt
     if reading.standing is _STANDING.EXHAUSTED:
@@ -241,7 +168,7 @@ def _owed_park(state: PinnedState, reading: _standing.CorrectionReading) -> obje
 def _given_up(
     gh: GitHubClient, issue: Issue, state: PinnedState, reading: _standing.CorrectionReading,
 ) -> _DecomposerRunPlan | None:
-    """Exhaust an attempt no launch may be made for, parking a human first where no park stands.
+    """Exhaust an attempt no launch may be made for, parking for a human first where no park stands.
 
     None lets a parked tick go on to the reply it waits on, and only once the
     attempt reads spent: an exhaustion that does not land holds the tick, so

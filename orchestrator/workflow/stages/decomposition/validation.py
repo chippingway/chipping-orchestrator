@@ -2,16 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Split-manifest envelope bounds, child validation, and dependency cycles.
 
-The envelope requires a bounded nonempty child list and a boolean umbrella
-flag when present. Every child validates before cycle detection indexes the
-graph, so malformed references remain refusals instead of traversal errors.
-
-One entry point asks the same rules of every reader. A fresh reply -- the
-initial decomposer's, or a late adjudicator's split -- and the late record
-that split is kept as both go through `_split_manifest_error`, so every child
-states its `depends_on` list (`child_validation`) whoever reads it: a record
-whose children leave one missing or null is no manifest anything is created
-or released from.
+The envelope requires a bounded nonempty child list and an umbrella flag that
+is absent, null, or a boolean. Every child validates before cycle detection
+indexes the graph, so malformed references remain refusals instead of traversal
+errors.
 """
 from __future__ import annotations
 
@@ -73,7 +67,7 @@ def _has_dep_cycle(children: list[dict]) -> bool:
 
 
 def _manifest_children_error(children: list) -> str | None:
-    """Validate every child and then the dependency graph as a whole."""
+    """Return the first invalid child's error, a dependency cycle's where every child is valid, or None."""
     for child_index, child in enumerate(children):
         child_error = _child_validation._manifest_child_error(
             child, child_index, len(children),
@@ -86,12 +80,9 @@ def _manifest_children_error(children: list) -> str | None:
 
 
 def _split_manifest_error(manifest: dict) -> str | None:
-    """Return the first error a split manifest is refused for.
+    """Return the first error a split manifest is refused for, or None.
 
-    Asked of a reply before anything is created from it, so a child that
-    leaves its prerequisites unstated parks the reply rather than being
-    released ahead of them -- and asked of the late record that reply was
-    kept as, which reads such a manifest as no split at all.
+    A reply and the late record kept of it are held to the same rules.
     """
     children, children_error = _split_manifest_children(manifest)
     if children_error is not None:

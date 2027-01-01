@@ -1,34 +1,15 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The five ways a documenting tick stops and waits for a human, and one hold.
-
-Two of them go through `_park_documenting`, which keeps their reason as the
-durable `park_reason`: the tag is what a later tick branches on --
-`/orchestrator continue` keys its retry-or-refuse decision off it, and the
-refresh loop recognizes its own auto-rebase reasons in it. The
-missing-`pr_number` park is the one that must not repeat: it fires on a label
-an operator applied by hand and would otherwise re-post on every poll, so
-`awaiting_human` alone gates it.
+"""The parks the documenting stage takes itself, and the reply boundary an unwind's park holds back.
 
 The dirty-tree and question parks defer to the implementing owner rather than
 composing their own notice, because both carry state this stage does not model
 -- the classified reason and the silent-park streak that eventually rotates a
-poisoned session, and the dirty-file count that rides on the event. Every park
-here writes pinned state, so the caller returns unconditionally.
+poisoned session, and the dirty-file count that rides on the event. A park
+taken here makes its own pinned write.
 
-`_park_documenting_unvouched` is the one a tick takes without running anyone,
-for a launch whose outcome nothing recorded (`failed_pass`): what it left
-waits for the continue that reruns the pass rather than being published by
-the recovered-commit shortcut or rerun unasked.
-
-`_holds_the_reply_boundary` is the hold, and it sits here rather than beside
-the road that needs it because it has to ride the park's OWN write. A drift
-unwind runs no agent, so a park it takes may not carry the reply boundary
-over the comment that moved the requirements -- and a correction applied
-afterwards is a second write, which a crash between the two loses in the
-direction that waits forever. `_asked_since` is the other half of that split:
-where the hold is in force, the boundary a parked road reads its replies from
-is the notice, not the reply boundary.
+What earns each park, and what a bare `/orchestrator continue` does with it, is in
+`docs/state-machine.md#_handle_documenting-label-workflowdocumenting` ("`_handle_documenting`").
 """
 from __future__ import annotations
 
@@ -48,7 +29,7 @@ from orchestrator.workflow.stages.documenting import (
 from orchestrator.workflow.stages.implementing import checkout_parks as _checkout_parks, parks as _dev_parks
 from orchestrator.workflow.state import WorkflowLabel
 
-# The retryable reason a bare continue reruns the docs pass on.
+# A retryable reason: a bare continue reruns the docs pass on it.
 _AGENT_SILENT = "agent_silent"
 
 
@@ -58,18 +39,8 @@ def _park_documenting(
     """Park the docs pass awaiting a human, `reason` kept as the durable
     `park_reason`.
 
-    Later ticks decide on that field: whether a bare `/orchestrator continue`
-    reruns the docs pass or is refused, and whether the base refresh leaves
-    the park alone or reads a reply to it as its own retry. Writes pinned
-    state; the caller returns unconditionally.
-
     A park taken while a drift UNWIND is pending holds the reply boundary
-    back instead of carrying it, because that road runs no agent at all: the
-    comment that moved the requirements is still unread, and a boundary left
-    on this notice would have a git failure answer it -- no developer resumed
-    past the boundary would ever be handed it. The unwind block owns
-    every tick a pending unwind stands on, so no docs-pass park ever reaches
-    that branch.
+    back instead of carrying it (`_holds_the_reply_boundary`). Writes pinned state.
     """
     boundary = ctx.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     _guards._park_awaiting_human(
@@ -83,16 +54,9 @@ def _park_documenting(
 def _asked_since(state: PinnedState) -> int | None:
     """The comment a parked tick reads its replies from.
 
-    Ordinarily the reply boundary, which a park stamps at the notice it
-    posted, so "what a human has said since we asked" and "what a resume
-    hands over next" are one boundary. A drift unwind is where they part: its
-    road hands nothing to any agent, so it holds the reply boundary back under
-    the words that moved the requirements and records its own notice beside
-    it. Every
-    road that classifies a parked reply reads THIS, or the instruction the
-    unwind never delivered joins the batch -- and a bare `/orchestrator
-    continue` beside it reads as a command somebody wrote guidance for, which
-    is the one shape that is neither refused nor retried.
+    A parked drift unwind's own boundary where one is recorded
+    (`_holds_the_reply_boundary`), since that road puts the reply boundary back
+    where it was; ordinarily the reply boundary.
     """
     asked_at = state.get(_state._UNWIND_ASKED_AT)
     if isinstance(asked_at, int):
@@ -101,17 +65,8 @@ def _asked_since(state: PinnedState) -> int | None:
 
 
 def _holds_the_reply_boundary(state: PinnedState, boundary) -> None:
-    """Put back the reply boundary an unwind's park just moved, before the
-    write that would make it durable.
-
-    The shared park records the thread read as far as the notice it posted,
-    which is right for a park decided between two of one tick's own steps: our
-    own sentence has to be crossed or the next poll answers itself. Nothing on
-    the unwind road delivered anything, so the comment that MOVED the
-    requirements sits below that notice having reached no agent -- and a
-    developer the eventual retry resumes past the boundary would never be
-    handed it. The delivered stretch is no part of this: the park records
-    no delivery either way.
+    """Put back the reply boundary an unwind's park, or a continue refused on
+    one, just moved, before the write that would make it durable.
 
     What the park's mark is still needed for is the silence that road keeps
     while nothing fresh has happened, so it is kept as the unwind's own
@@ -136,9 +91,7 @@ def _park_documenting_without_pr(
     Documenting only runs against an existing PR worktree. Without a
     pinned `pr_number` we cannot anchor on the dev's branch and must not
     branch off the base (that would orphan the docs commit from the
-    implementing PR). Park once and let the operator relabel; idempotency
-    by `awaiting_human` mirrors `_handle_in_review`'s missing-pr-number
-    guard.
+    implementing PR). Parks once: one already awaiting a human is left as it is.
     """
     if state.get(_pinned_keys.AWAITING_HUMAN):
         return
@@ -160,10 +113,8 @@ def _park_documenting_dirty(
     ctx: _models._DocumentingContext, documentation_result: AgentResult, dirty,
 ) -> None:
     """Park an uncommitted docs edit via `_on_dirty_worktree`; writes pinned
-    state. The reported route names the docs pass so the record says which
-    kind of developer run left the tree loose, which the shared refusal --
-    reached from a fresh run, a fix round, and a rebase resume as well -- can
-    only be told by its caller."""
+    state. The reported route names the docs pass, which only the caller can say.
+    """
     _checkout_parks._on_dirty_worktree(
         ctx.gh, ctx.issue, ctx.state,
         _guards._ParkedRun(
@@ -175,13 +126,10 @@ def _park_documenting_dirty(
 
 
 def _park_documenting_unvouched(ctx: _models._DocumentingContext, ahead: int) -> None:
-    """Take the park a docs pass that did not finish earned, rather than publish or rerun it unasked.
+    """Park `agent_silent` over a docs launch whose outcome nothing recorded.
 
-    Retryable under `agent_silent`, as the park the pass never recorded would
-    have been, so a bare continue reruns the full docs prompt -- in a fresh
-    conversation where the issue owes one -- and only a pass that succeeds
-    publishes what this one left. The record the launch landed goes in the
-    same write: the park now answers for it. Writes pinned state.
+    The launch record is dropped in the same write: the park now answers for
+    it. Writes pinned state.
     """
     _failed_pass._forget(ctx.state)
     _park_documenting(
@@ -205,11 +153,8 @@ def _park_documenting_question(
     *,
     before_sha: str | None = None,
 ) -> None:
-    """Park an unknown verdict via `_on_question`.
-
-    `_on_question` posts the HITL ping, distinguishes the silent-crash case
-    via stderr diagnostics, and tags `silent_park_count` so a poisoned session
-    can be dropped on the next resume. Writes pinned state.
+    """Park a quota stop, a failed run, or an unknown verdict via `_on_question`;
+    writes pinned state.
     """
     _dev_parks._on_question(
         ctx.gh, ctx.issue, ctx.state,

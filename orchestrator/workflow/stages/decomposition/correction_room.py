@@ -2,38 +2,30 @@
 # SPDX-License-Identifier: Apache-2.0
 """The room a decomposer manifest correction needs on its pinned comment.
 
-Two measurements, each of a candidate built over what the comment carries and
+Two measurements of an attempt, beside the one of a park's held notice
+(`notice_held`), each of a candidate built over what the comment carries and
 rendered with every terminator escaped against `MAX_PINNED_BODY`, as the
 widest a write over it could be:
 
 - `resolves`: the attempt at its widest resolution -- exhausted beside a
   correction charged at the highest number a record holds, under a floor as
   high. Arming asks this (`correction_checkpoint`): an attempt armed with no
-  room to resolve could never be recorded as spent or retired.
-- `launches`: that, beside the ledger its one launch leaves behind it -- a
-  charge reserved under a fingerprint as wide as any and started at the count
-  the launch is owed at, both staged by the run ledger's own writers
-  (`run_ledger`), and the receipt the launch's accounting takes
-  (`usage_receipts`). Admission asks this before it grants the launch
+  room to resolve could not be recorded as spent or retired.
+- `launches`: that, beside the charge, start, and receipt its one launch leaves
+  behind it. Admission asks this before it grants the launch
   (`correction_standing`): the circuit's charge and start, and the checkpoint's
   receipt, land ahead of anything recording what the correction answered, so a
   launch they would leave no room for is a process whose answer nothing could
-  record. Where the one charge since the source already stands `reserved`
-  (`reserved_since`), that charge is the launch's own to start -- the circuit
-  starts it rather than charging again -- so only its start is staged: measured
-  as a second charge, a reservation taken right at the limit would read as no
-  room for its own start. A reservation one past the source that is another
-  launch's is charged over by the circuit, and the count that leaves no longer
-  rules the correction's start out (`correction_standing`), so no process is
-  started over that measurement either. The usage counters the accounting adds
+  record. A reservation one past the source that is another launch's is charged
+  over by the circuit, and the count that leaves cannot rule the correction's
+  start out (`correction_standing`), so no process is started over that
+  measurement either. The usage counters the accounting adds
   to are not measured: what they grow by is the run's to report, and an
   exhaustion they leave no room for still leaves the launch's start on the
   ledger, granting nothing.
 
-And the room a park's notice takes while it is held on the record ahead of its
-post (`notice_held`): the longest stretch of it the comment can carry beside
-everything else, a few writes' headroom spared, cut from its end -- saying so --
-so the line it opens on, naming the latest error, is the last of it cut.
+What a charge already standing `reserved` is measured by is in
+`docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -58,8 +50,8 @@ _CEILING = _pinned_values.MAX_RECORDED_NUMBER
 _WIDEST_FINGERPRINT = "f" * max(_formats.DIGEST_LENGTHS)
 
 # What a held notice leaves the comment for the writes behind it while it
-# stands -- the park's own fields, a stamp, a watermark -- so holding it never
-# moves the comment's limit onto one of them.
+# stands -- the park's own fields, a stamp, a watermark -- so holding it does
+# not move the comment's limit onto one of them.
 _NOTICE_HEADROOM = 4096
 
 # What a held notice cut to fit says of what it left out.
@@ -73,7 +65,7 @@ def resolves(state_data: dict, attempt: _records.CorrectionAttempt) -> bool:
 
 
 def launches(state_data: dict, attempt: _records.CorrectionAttempt) -> bool:
-    """Whether it has room for that resolution beside the charge, start, and receipt `attempt`'s launch leaves."""
+    """Whether a comment with `state_data` has room for `attempt`'s widest resolution beside what its launch leaves."""
     candidate = PinnedState(state_data=copy.deepcopy(state_data))
     if not reserved_since(candidate, attempt.owed_at):
         _run_ledger._reserve_run(candidate, _WIDEST_FINGERPRINT)
@@ -89,9 +81,9 @@ def notice_held(state_data: dict, field: str, held: dict, words: str) -> str:
     """The longest of `held[words]` a comment carrying `state_data` and `held` under `field` has room for.
 
     The notice whole where it fits; else the longest stretch of its start that
-    does, with a line saying how much was left out, so its opening line --
+    does, or none, with a line saying how much was left out, so its opening line --
     the latest error -- is the last of it cut, and cut only where nothing more
-    of it fits: a write refused for its size would hold nothing, and a post
+    of it fits. A write refused for its size would hold nothing, and a post
     that never lands would be said in what the attempt alone recalls.
     """
     message = held[words]
@@ -109,12 +101,7 @@ def notice_held(state_data: dict, field: str, held: dict, words: str) -> str:
 
 
 def reserved_since(reading: PinnedState, owed_at: int) -> bool:
-    """Whether the one charge taken since the source's, at `owed_at`, stands `reserved`, unstarted.
-
-    The charge the circuit honors across a crash for the launch it was taken
-    for, which it starts rather than paying again: no start of that launch, and
-    the one charge its room is measured by.
-    """
+    """Whether the one charge taken since the source's, at `owed_at`, stands `reserved`."""
     one_past = _run_ledger_values._runs_used_strictly(reading) == owed_at + 1
     return one_past and _run_ledger_values._reservation(reading) is _run_ledger_models.RunPhase.RESERVED
 

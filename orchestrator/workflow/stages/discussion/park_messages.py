@@ -2,21 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a park quotes back: the readings it was decided on, and the way out.
 
-Nothing here writes. Every function takes a reading somebody else already took
-and renders the part of a comment an operator acts on, which is why the three
-park owners can be split by what they mutate while the wording stays one thing:
-the same bounded path list, the same reading of a committed artifact, and the
-same reset command are quoted from all three, and two parks describing one
-checkout in two ways would leave an operator reconciling them.
-
-The reset target is the load-bearing one, because "reset the worktree" read as
-"reset to base" would throw away a pull request. The branch an issue arrives on
-can already be ahead of base -- a PR-backed issue relabeled here carries its
-dev's commits -- so what these quote is the anchor the round opened on, the one
-target that drops what the agent wrote and keeps everything under it. It is
-also what the implementing relabel guard measures the branch against once the
-operator has reset, so a park that quoted anything else would ask for a tree
-that stage then refuses.
+Nothing here writes. Shared wording is kept in one place because two parks
+describing one checkout in two ways would leave an operator reconciling them.
 """
 from __future__ import annotations
 
@@ -35,14 +22,11 @@ def _paths_markdown(paths: tuple[str, ...]) -> str:
 
 
 def _reset_target(run: _models._DiscussionRun) -> str:
-    """Name the SHA a commit park has to be reset back to, not just "reset".
+    """Name the SHA to reset the checkout to, where a round anchored one, not just "reset".
 
     The branch an issue arrives on can already be ahead of base -- a PR-backed
     issue relabeled here carries its dev's commits -- so "reset the worktree"
-    read as "reset to base" would throw away the PR. The anchor is the exact
-    tip the round opened on, which is the one target that drops what the agent
-    wrote and keeps everything under it, and it is also what the implementing
-    relabel guard checks the branch against afterwards.
+    read as "reset to base" would drop them.
     """
     anchor = run.state.get(_state._ROUND_SHA)
     if not anchor:
@@ -56,12 +40,11 @@ def _reset_target(run: _models._DiscussionRun) -> str:
 
 
 def _committed_reading(artifact: _models._PlanArtifact) -> str:
-    """Say what the commits changed, and whether the plan survived them.
+    """Say what the commits changed and, beside those paths, whether HEAD lacks the plan.
 
     A round with no recorded base is reported as having no reading at all
-    rather than as an empty diff: the paths below were measured from
-    somewhere, and an operator told "changes nothing" about a comparison that
-    never happened would reset a branch on the strength of it.
+    rather than as an empty diff: an operator told "changes nothing" about a
+    comparison that never happened would reset a branch on the strength of it.
     """
     if not artifact.base_sha:
         return (
@@ -89,21 +72,11 @@ def _committed_reading(artifact: _models._PlanArtifact) -> str:
 def _artifact_reading(artifact: _models._PlanArtifact) -> str:
     """Quote what the branch actually carries, in the halves it is judged by.
 
-    Every half is named even when only one of them is why the publication was
-    refused: an operator deciding what to reset needs to see the committed
-    diff and the loose edits together, and a plan that is absent -- never
-    written, or deleted by the commit that named its path -- is a fact the
-    listing has to state rather than imply by omission.
-
-    An unreadable worktree is reported as exactly that. It is not a clean tree
-    and not a dirty one; what it means is that nothing here could tell, which
-    an operator has to know before they go looking for edits that may not be
-    there.
-
-    A commit made off the branch is reported for the opposite reason: every
-    reading above it comes back exactly as it would for a plan written the way
-    it was asked for, so without saying which ref HEAD is on the operator
-    reads a refusal whose every stated fact looks right.
+    A half with something to report is named even when the other is why the
+    publication was refused: an operator deciding what to reset needs to see the
+    committed diff and the loose edits together. A commit made off the branch is
+    reported because every other reading can come back exactly as it would for a
+    plan written the way it was asked for.
     """
     committed = _committed_reading(artifact)
     if not artifact.head_attached:
@@ -129,7 +102,7 @@ def _artifact_reading(artifact: _models._PlanArtifact) -> str:
 def _unpublishable_plan_message(
     run: _models._DiscussionRun, artifact: _models._PlanArtifact, found: str,
 ) -> str:
-    """The refusal every unpublishable commit gets, framed by where it came from."""
+    """The refusal of an unpublishable artifact, framed by where its commit came from."""
     return (
         f"{config.HITL_MENTIONS} {found}, but the only thing this stage "
         f"publishes is `{artifact.plan_path}` committed on its own, with a "
@@ -140,7 +113,7 @@ def _unpublishable_plan_message(
 
 
 def _stale_publication_standing(published: bool) -> str:
-    """What the remote says is out there, which is not what the tree says."""
+    """Say whether the plan counts as published, which the tree cannot."""
     if published:
         return (
             "The commit is on the remote branch, so the plan is published "
@@ -156,7 +129,7 @@ def _stale_publication_standing(published: bool) -> str:
 def _stale_publication_remedy(
     run: _models._DiscussionRun, published: bool,
 ) -> str:
-    """The other way out, which a published commit does not have locally."""
+    """The way to drop the plan instead, which a published commit does not have locally."""
     if published:
         return (
             "to drop the plan instead, close its pull request and delete the "

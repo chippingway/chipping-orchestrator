@@ -261,8 +261,9 @@ which reaches the same two labels by projecting the comment the issue already ha
 
 ### User-content drift detection
 
-The drift-sensitive handlers hash the issue title, body, and every human-authored issue-thread comment, and react once
-to a change: `workflow:decomposing` re-spawns inline, `workflow:ready` / `workflow:umbrella` route back to
+The drift-sensitive handlers hash the issue title, body, and every human-authored issue-thread comment the filters
+below keep, and react to a change: `workflow:decomposing` re-spawns inline, `workflow:ready` /
+`workflow:umbrella` route back to
 `workflow:decomposing`, the dev stages resume the locked dev session, and `workflow:documenting` unwinds to
 `workflow:validating`. `workflow:blocked` is a dependency hold and reacts to none: its baseline, decomposition
 records, dependency graph, and tracked children stand until its release enters `workflow:ready`, which compares it
@@ -312,16 +313,18 @@ the decomposition reset, landed as one guarded write with a `ready_reroute` mark
 Unchanged ones get the pickup comment where none is anchored, the ratchet of `last_action_comment_id` past everything
 posted while the issue sat in `workflow:decomposing` / `workflow:blocked`, and any baseline the check staged, in one
 guarded write, and only behind a confirmed one the flip to `workflow:implementing` and that handler on the same tick.
-A `paused` or `backlog` applied while the tick runs — or a relabel back to `workflow:blocked`, a dependency hold
-`ready` neither hands on nor reroutes — stops it ahead of the next effect, and a refused or unconfirmed write stops
-everything behind it, the next tick reading what landed. Full flow: [`state-machine/delivery-stages.md`][ready].
+The issue is fetched again ahead of each effect, and a `paused` or `backlog` that fetch shows — or a relabel back to
+`workflow:blocked`, a dependency hold `ready` neither hands on nor reroutes — stops the tick there, and a refused or
+unconfirmed write stops everything behind it, the next tick reading what landed. Full flow:
+[`state-machine/delivery-stages.md`][ready].
 
 ### `_handle_blocked` (label `workflow:blocked`)
 
 The parent reads each child's current label: every child `done` flips the parent to `workflow:ready`, a `rejected` or
 manually-closed child parks it once the merge finalize finds no merge to explain the close, and the dep-graph walk
 relabels any `workflow:blocked` child whose recorded dependencies are all `done` to `workflow:ready`, once every child
-it would release passes its split's lineage check and its record, read under its claim, is one admission takes. A
+it would release passes its split's lineage check, where an ordinary split made it, and its record, read under its
+claim, is one admission takes. A
 child carrying `paused` or `backlog` is not released until that hold is lifted, however its dependencies stand, and
 the relabel moves only the workflow label (`move_workflow_label`), so a hold landing mid-walk is kept; a `paused` or
 `backlog` on a parent whose children are all done keeps it `blocked` the same way. A child with no children of its own
@@ -407,7 +410,8 @@ the comment, which can be another fresh attempt, charged to both budgets, before
 The single docs pass on the existing PR worktree, reached only via the final-docs handoff in `_handle_validating`'s
 approval branch, and the last automated delivery stage. It reuses the locked dev session — there is no
 `documenting_agent` and no separate retry budget — and advances straight to `in_review` from a run that succeeded,
-whether it pushed a docs commit or replied `DOCS: NO_CHANGE` over evidence proved current behind it. Neither launches a
+whether the pass pushed a docs commit or replied `DOCS: NO_CHANGE` over evidence proved current behind it.
+Neither launches a
 reviewer or a report refresh or spends a review round: the head the pass completed on is recorded apart, with its
 verification status, as the final-documentation completion (`docs_final_provenance`) — the approval's evidence
 `retained` for an unchanged head, a run of exactly the docs commit `executed` under a configured `VERIFY_COMMANDS`, and

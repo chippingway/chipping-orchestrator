@@ -2,18 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Prepare ordinary split plans, create their children, and publish the parent summary.
 
-The lineage the children inherit is decided before anything is written, and
-one that cannot be proved -- or a slice naming a snapshot ref its child would
-not be kept -- parks the split with no child created. The manifest's optional
-rationale is recorded on the parent with the split's other markers, ahead of
-the first child, or cleared there where it gave none. Each child carries a
-receipt (`split_receipts`), and reuse instructions where it is owed the
-parent's snapshot. Children without dependencies are released after the
-summary (`split_summary`) and parent label land, through the walk a later poll
-runs. A split that had to leave a child unseeded, because another poller on
-this host held it or its pinned record is one admission refuses, publishes none
-of the three: its recovery seeds the child, posts the summary, and finalizes
-the parent, and the parent's dependency walk releases.
+What each step writes, what parks it with no child created, and what a split
+that had to leave a child unseeded withholds for its recovery are in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 
@@ -67,16 +58,7 @@ def _prepare_split_plan(
 def _planned(
     issue_number: int, lineage: _replacement_lineage.ReplacementLineage, parsed: dict,
 ) -> _SplitPlan:
-    """The plan for this manifest, each child stamped with its receipt and told where any snapshot it is owed is.
-
-    Both after the declared slice. The receipt names this split's fresh
-    attempt and the lineage each child is seeded with; the instructions go
-    only to a child owed the snapshot, since its implementer reads the body
-    and its guard reads the pinned pointer -- one without the other is a
-    snapshot nobody uses, or instructions nothing protects. The manifest's
-    rationale rides along as the record will keep it, or as None where the
-    manifest gave none a reader can use, which never refuses the split.
-    """
+    """The plan for this manifest under a fresh attempt, each child `split_receipts.stamped`."""
     attempt = _split_receipts.mint_attempt()
     children = _split_receipts.stamped(parsed[_state._CHILDREN], issue_number, attempt, lineage)
     plan = _SplitPlan.start(children, bool(parsed.get(_state._UMBRELLA)), lineage)
@@ -86,11 +68,7 @@ def _planned(
 def _unsupported_reuse(lineage: _replacement_lineage.ReplacementLineage, parsed: dict) -> str | None:
     """The park notice for the first slice naming a snapshot its child would not be kept, or None.
 
-    Read as a recovery reads a recorded child's text. Kept is only the ref
-    the child is pointed at, by the names its instructions give it (this
-    repository's mirror included, another repository's not); a child owed no
-    pointer is kept none, and the ref a descendant was itself cut from is its
-    parent's to keep, not its children's.
+    The names a child is kept are `ReplacementLineage.told`.
     """
     for index, child in enumerate(parsed[_state._CHILDREN]):
         foreign = _late_child_content._named_snapshots(*map(child.get, _DECLARED)) - lineage.told
@@ -104,46 +82,17 @@ def _create_child_issues(
 ) -> _SplitPlan | None:
     """Crash-safe child issue creation loop for a `split` manifest.
 
-    Returns the populated split plan on success, or None when the lineage
-    could not be proved or a create/seed step failed and the parent was
-    parked, or when a child was left unseeded for the recovery to finish
-    (caller must return) -- a seed left uncompleted is never reported as one
-    that landed, so nothing publishes the split on it.
+    Returns the populated split plan on success, or None (caller must return):
+    when the lineage is refused, a slice names a snapshot its child would not
+    be kept, or a create/seed step fails, each of which parks the parent, or
+    when a child was left unseeded for the recovery to finish.
 
-    Crash-safe sequence:
-      0. Decide the late lineage the children inherit, off the record this
-         tick already holds. One that cannot be proved parks here, before
-         any marker is written -- so nothing is created, and the resume a
-         reply buys asks the decomposer again rather than recovering a
-         split that never started. A slice naming a snapshot its child
-         would not be kept parks the same way.
-      1. Persist `expected_children_count` (with the umbrella flag, the
-         split attempt, the rationale, and the whole dependency graph)
-         BEFORE creating any child. The half-finished recovery uses these to
-         tell a partial loop apart from a completed one, to find a child
-         created and never recorded by the receipt that names this attempt
-         and its slice, and to finalize to the right label after a mid-loop
-         SIGKILL; the rationale is written over any earlier split's, None
-         where this manifest gave none, so a split stopped short still holds
-         its own account and never an earlier one's.
-      2. For each child: create the GitHub issue, then IMMEDIATELY record
-         its number in parent state -- on the snapshot's consumer ledger
-         too, where the child is owed a pointer -- before any further
-         non-idempotent work. A SIGKILL between these two steps is
-         unavoidable; persisting first means the worst case is an orphan
-         child with nothing seeded and nothing pointing it at a snapshot,
-         which the recovery finds by its receipt -- not a duplicate child
-         created by a decomposer respawn.
-      3. Seed child pinned state: the parent link, and the lineage decided
-         in step 0. Failure here parks but parent state already records
-         the child, so no respawn happens. A child another poller on this
-         host holds is left unseeded and the loop creates the rest, since
-         the manifest is not kept for anything to create them from later;
-         the split then stops short of its finalize, which leaves the
-         parent `decomposing` with every child recorded -- the state the
-         recovery seeds that child from, under its claim, and finalizes.
-         A child whose record, read under its claim, admission refuses is
-         left unseeded the same way, with nothing written to it.
+    The markers are written BEFORE any child is created, and each child's number
+    right behind its create: a SIGKILL between a create and that write is
+    unavoidable, and its worst case is an orphan child the recovery looks for by
+    its receipt -- not a duplicate child created by a decomposer respawn. A
+    child left unseeded does not stop the loop, since the manifest is not kept
+    for anything to create the rest from later.
     """
     lineage = _replacement_lineage.read_replacement_lineage(state, issue, spec)
     refusal = lineage.refusal or _unsupported_reuse(lineage, parsed)
@@ -174,12 +123,8 @@ def _activate_initial_split_children(
 ) -> None:
     """Release the children with no dependency, through the walk the parent's polls run.
 
-    So the first release is held to exactly what a later one is, each child
-    read as it stands now. Best-effort: a failure leaves the children
-    `blocked` for the parent's next dependency poll -- save the writer's
-    refusal of a parent record admission refuses, which is no failure to
-    retry: it propagates, so the dispatcher abandons the handler before any
-    exit road of its own, the worktree's teardown among them.
+    Best-effort: a failure is logged and left to the parent's next dependency
+    poll, save a `RecordRefused`, which propagates.
     """
     children = [number for number, _ in plan.created]
     try:
@@ -198,17 +143,9 @@ def _finalize_split(
 ) -> None:
     """Post the split summary, flip the parent label, and activate children.
 
-    children/dep_graph/decomposed_at are already durable from the
-    writes in `_create_child_issues`. Flip the parent label to
-    `blocked` (or `umbrella` when the parent has no implementation work of
-    its own), then activate no-dep children. Activation only runs AFTER the
-    final parent-state write, so a crash here cannot leave a runnable
-    orphan child against a `decomposing`-labeled parent; and it is the
-    dependency walk's own, so a child is released here only as that walk
-    would release it. The summary carries this attempt's receipt, which is
-    what keeps a recovery of a crash behind it from posting it again, and
-    quotes the rationale off the record the plan wrote, as that recovery's
-    would.
+    Activation only runs AFTER the label flip and the parent-state write behind
+    it, so a crash here cannot leave a runnable orphan child against a
+    `decomposing`-labeled parent.
     """
     created = [(number, child["title"]) for number, child in plan.created]
     final_label = _split_summary.announced(gh, issue, state, created, plan.attempt)

@@ -2,24 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """What has to be settled before a docs agent may spawn.
 
-Three of these end the tick outright. A PR merged, one closed without a
-merge, or an issue closed out of band means the docs pass would run against
-work that has already landed or been turned down, so all three are read before
-anything spends tokens. The two pull-request endings come off ONE guarded
-reading -- `done` for the merge, `rejected` for the close -- because two
-fetches are two moments, and because a closed PR leaves the ISSUE open, so
-nothing else here would see it. A
-`documenting` label with no pinned `pr_number` has nothing to anchor on. And a
-content-free `/orchestrator continue` has to be classified here, ahead of the
-drift and resume paths, because documenting keeps no preserved feedback batch
-to replay: a bare continue either retries a session failure by rerunning the
-whole documentation prompt or it needs a human's actual words, and only the
-second one is refused.
-
-The fourth is the quiet one: an already-parked issue with no new trusted reply
-returns before the fetch and ahead/behind probe, so a transient park does not
-re-post its comment on every poll and an outsider's comment cannot wake a docs
-pass an allowlist was meant to keep them out of.
+What each guard here answers, and where each stands in the tick's order, is in
+`docs/state-machine.md#_handle_documenting-label-workflowdocumenting` ("`_handle_documenting`").
 """
 from __future__ import annotations
 
@@ -48,31 +32,16 @@ def _documenting_parked_no_input(
 ) -> bool:
     """Already-parked, no-new-input fast path.
 
-    When `awaiting_human` is set and no human comment has arrived since
-    the park (and drift did not clear the flag), there is nothing to act
-    on. Skip the fetch + ahead/behind check entirely so a transient
-    failure mode (fetch_failed / diverged_branch) does NOT re-post its
-    park comment every tick -- non-recoverable parks (agent_question /
-    dirty_worktree / agent_silent) likewise stay silent until a human
-    reply. Validating uses the same shape via its transient-park recovery
-    branch; documenting has no transient recovery yet, so the early
-    return alone is enough.
-
     Returns True when the issue is parked with nothing to act on (the
     caller must return), False to proceed with the normal docs flow.
     """
     if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    # The refresh-time `_AUTO_REBASE_PARK_REASONS` parks belong to the
-    # `_sync_pr_worktree_to_base` retry loop -- the operator's new comment
-    # is the "retry the rebase" signal, NOT a documenting-stage trigger.
-    # Stay silent so the refresh keeps ownership of the comment.
+    # A reply to one of these is the base refresh's to consume
+    # (`docs/state-machine.md#base-refresh`).
     if state.get(_pinned_keys.PARK_REASON) in _base_sync_state._AUTO_REBASE_PARK_REASONS:
         return True
     last_action_id = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
-    # Only a trusted reply wakes a parked docs pass: with `ALLOWED_ISSUE_AUTHORS`
-    # set an outsider comment must read as silence so the park survives instead
-    # of falling through to the docs resume in `_run_documenting_dev`.
     return not filter_trusted(gh.comments_after(issue, last_action_id))
 
 
@@ -82,28 +51,11 @@ def _refuse_parked_continue_command(
     """Refuse a content-free `/orchestrator continue` on a `documenting` park
     that needs real human guidance, BEFORE the drift / resume paths.
 
-    Documenting has no preserved feedback batch to replay, so a bare continue
-    resolves to just two shapes: a retryable session-failure park
-    (`agent_silent` / `agent_timeout` / `agent_execution_failed`) whose
-    awaiting-human resume reruns the FULL documentation prompt -- and a docs
-    commit its own verification run did not pass on, whose resumed pass is
-    what that park waits on -- and a park that needs a real answer. A bare
-    continue does not shift `user_content_hash`, so `_reconcile_documenting_drift`
-    stays silent and the retry falls through to `_run_documenting_dev`'s resume
-    -- only the refusal needs interception here.
-
-    The batch is cut from what the park ASKED (`parks._asked_since`), which on
-    a drift unwind is the notice it posted rather than the reply boundary
-    that road deliberately holds back. Cut from the boundary, the instruction
-    the unwind delivered to nobody would sit in the batch beside the command
-    and demote it to guidance -- and the reconcile behind this would run on an
-    operator's bare nudge, which is exactly what the refusal exists to stop.
-
-    Returns True when a content-free continue on a non-retryable park was
-    refused (command consumed, note posted, state written) and the caller must
-    return. Returns False to fall through: not parked, an auto-rebase park (the
-    refresh loop owns the nudge), no new comment, no bare continue, a retryable
-    park, or a command posted alongside genuine guidance.
+    Returns True when one was refused (command consumed, note posted) and the
+    caller must return; writes pinned state. Returns False to fall through: not
+    parked, an auto-rebase park (the refresh loop owns the nudge), no new
+    comment, no bare continue, a park a bare continue retries, or a command
+    posted alongside genuine guidance.
     """
     if not state.get(_pinned_keys.AWAITING_HUMAN):
         return False
@@ -122,10 +74,6 @@ def _refuse_parked_continue_command(
         return False
     boundary = state.get(_pinned_keys.LAST_ACTION_COMMENT_ID)
     _park_watermarks._refuse_parked_continue(gh, issue, state, new_comments)
-    # A refusal delivers nothing either, so on the unwind road it moves that
-    # road's own boundary and leaves the reply boundary where the park left
-    # it. In the write below rather than one of its own: the shared refusal
-    # mutates memory and this is the write that makes all of it durable.
     if state.get(_state._UNWIND_PENDING):
         _parks._holds_the_reply_boundary(state, boundary)
     gh.write_pinned_state(issue, state)
@@ -136,14 +84,7 @@ def _documenting_preconditions_handled(
     gh: GitHubClient, spec: _config_models.RepoSpec, issue: Issue, state: PinnedState,
     pr_number,
 ) -> bool:
-    """Run the pre-context guards; True when the tick is already resolved.
-
-    Covers PR-state terminals, a `documenting` label with no pinned
-    `pr_number`, and an operator `/orchestrator continue` refused on a park
-    that needs real guidance. A bare continue does not shift
-    `user_content_hash`, so the retryable resume later reruns the docs prompt
-    without a spurious drift notice. See `_refuse_parked_continue_command`.
-    """
+    """Run the pre-context guards; True when the tick is already resolved."""
     if _terminals._terminal_stops_the_tick(gh, spec, issue, state):
         return True
     if pr_number is None:

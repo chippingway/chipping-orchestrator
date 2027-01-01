@@ -2,64 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The late lineage an ordinary split seeds its children with, or the park when it cannot.
 
-An ordinary decomposition of an issue a late split made, or of one whose own
-late split a genuine edit is replacing, creates its children inside a lineage
-the bound already counts. Which lineage that is, is `late_split/provenance.py`'s
-decision; this owner turns it into what each child is seeded with, and it is
-asked before the first child is created, again before a recovered split is
-finalized -- the step that hands the children to the walk that starts them --
-and again in front of every walk that would release one.
-
-Each child is born one level below its parent under the same root, never as a
-fresh root at depth 0 and never past `MAX_LINEAGE_DEPTH`: a parent already at
-the bound has no room for children, so its split parks rather than creating
-any. The ancestry names the parent and an adjudication to correlate by -- the
-parent's own cycle where its record keeps one, the one its own ancestry names
-otherwise, and the cycle a retirement dropped where neither does. None of that
-is a claim about a snapshot.
-
-A pointer is. A child may be pointed only at the snapshot the parent's own
-split still holds, and only once the parent's consumer ledger records it, in
-the same write that records it in `children` -- so the reclamation that could
-take the ref counts the child as one more consumer that has to end first. Its
-body carries the same pointer as instructions, rendered the way a late
-split's own children are told, since the body is what its implementer reads --
-and they name that ref and this repository's mirror of it, the only two names
-a child's text may give a snapshot. A mirror under another repository's
-segment is that repository's copy of the same numbers, kept by no ledger here.
-A snapshot another issue holds is protected by a ledger only that issue writes,
-so a child is born without that pointer rather than with one nothing keeps; a
-child whose parent record never landed has no pointer to lose. A parent whose
-own split's record cannot say whether its snapshot is still there for a new
-consumer is not the same as one whose ref is settled gone, and it is refused
-rather than read as the second -- as is one holding it with no base recorded,
-since the instructions name what the candidate adds as the range from that
-base, and a range from nothing is read against whatever a checkout holds.
-
-What a seed never carries is anything of the parent's own size gate -- its
-measurement, its exemption, or an exact-commit authorization. Each is a claim
-about one commit on one issue, and a child is neither.
-
-A lineage the record cannot prove is a refusal, and it parks the parent before
-any child exists, or -- where a crash left children recorded -- before the
-split is finalized and anything could start them. That recovery holds every
-recorded child to the same answer, read off the parent's record rather than
-the child's text: while this split still holds its snapshot every recorded
-child is owed the pointer, so one the ledger lost is recorded on it again
-and one carrying no ancestry, or a pointer at anything else, is seeded with
-it; once the snapshot has passed to a reclamation the lineage alone is
-owed, and a pointer is dropped with its ordering stamp. One carrying exactly
-what it was owed is left alone. A child this split cannot recognize as its
-own -- a pinned comment that would not parse, a link to anything but this
-issue's number, text naming any snapshot ref it cannot keep, or any other
-ancestry: a partial group, a field its reader would drop, another lineage --
-refuses the finalize that would start it, with nothing written over what it
-carries. A child of an ordinary split is held to the same recognition: it is
-owed no lineage and no snapshot, so it is left as it stands only where its
-comment parses, its link names this issue or is not carried at all (a `null`
-link is refused), it carries none of the group, and its text names no
-snapshot ref -- and refused otherwise. A walk releasing a split's children
-holds each one to the same answer before the first is started.
+Which lineage that is, is `late_split/provenance.py`'s decision. What a child
+is owed, when it is pointed at a snapshot, and which records and children are
+refused are in `docs/workflow.md#the-size-gate-and-the-late-adjudication`
+("What an ordinary re-decomposition holds its children to").
 """
 from __future__ import annotations
 
@@ -88,9 +34,6 @@ from orchestrator.workflow.stages.decomposition import late_child_content as _la
 
 log = logging.getLogger("orchestrator.workflow")
 
-# The reason the `park_awaiting_human` audit record carries for a split whose
-# children's lineage -- or the snapshot it would point them at, or tell them to
-# reuse -- could not be proved.
 PARK_LINEAGE_UNPROVED = "replacement_lineage_unproved"
 
 _NO_ADJUDICATION = "its late record keeps no cycle a child's ancestry could be correlated by"
@@ -109,10 +52,8 @@ _FOREIGN_SEED = (
     "drop, or another lineage"
 )
 
-# What a park says, one sentence per thing that did not hold, because each
-# asks a human for something different: a lineage nobody can read, a bound
-# already reached, a snapshot nobody can promise, and a recorded child nobody
-# can vouch for.
+# What a park says, one notice per thing that did not hold, because each
+# asks a human for something different.
 _LINEAGE_NOTICE = (
     "this issue's children cannot be seeded with the late lineage they inherit: {reason}. A child seeded "
     "without it would read as a fresh lineage at depth 0 and buy the split a generation past the bound, so none "
@@ -152,9 +93,9 @@ _CHILD_NOTICE = (
 
 @dataclass(frozen=True)
 class SeedRepair:
-    """What recovery writes onto one recorded child's ancestry before it finalizes.
+    """What a recorded child's ancestry needs before it is finalized or released, or its refusal.
 
-    The defaults are a child that needs nothing: seeded as it was owed, or
+    The defaults are an ancestry that needs nothing: seeded as it was owed, or
     owed no lineage at all. An ancestry is the group to write, `protect` says
     the parent's consumer ledger has to record the child again before that
     group or any finalize lands, and a refusal is the notice saying why this
@@ -170,12 +111,12 @@ class SeedRepair:
 class ReplacementLineage:
     """What one ordinary split seeds its children with.
 
-    The defaults are the ordinary issue, whose children carry a parent link
-    and nothing more. An ancestry is the lineage every child is born into,
+    The defaults are the ordinary issue, whose children carry no late lineage.
+    An ancestry is the lineage every child is born into,
     with no pointer on it; a snapshot is the one this issue's own split holds
     and may protect, beside the reuse instructions appended to the body of a
     child pointed at it -- see `born_under`; and a refusal is the notice its
-    park posts saying why neither could be told -- never beside either.
+    park posts saying why no child may be seeded -- never beside either.
     """
 
     ancestry: LateAncestry | None = None
@@ -185,7 +126,7 @@ class ReplacementLineage:
 
     @classmethod
     def unproved(cls, reason: str | None) -> ReplacementLineage:
-        """The ordinary lineage where nothing is refused, else the refusal of an unreadable one."""
+        """The ordinary issue's lineage where `reason` is None, else a refusal quoting it."""
         if reason is None:
             return cls()
         return cls(refusal=_LINEAGE_NOTICE.format(reason=reason))
@@ -206,8 +147,7 @@ class ReplacementLineage:
         name a consumer ledger this issue never wrote a child onto. `base_sha`
         is what that split's candidate was cut against, and the instructions
         name the candidate's change as the range from it -- so a record
-        keeping none beside a held snapshot is refused rather than read as a
-        pointer with instructions nobody can follow, or as no pointer at all.
+        keeping none beside a snapshot it could point at is refused.
         """
         if held is None:
             return cls(ancestry=ancestry)
@@ -225,10 +165,7 @@ class ReplacementLineage:
 
         Read back through the reader a child's own text is held to, so the
         two can never disagree about a spelling: the ref on the remote and
-        this repository's mirror of it. Another repository sharing the clone
-        mirrors the same three numbers under its own segment, and that copy
-        may hold other work and is kept by no ledger this issue writes -- so
-        no other name is one, and a lineage pointing at nothing permits none.
+        this repository's mirror of it. A lineage pointing at nothing permits none.
         """
         return _late_child_content._named_snapshots(self.instructions)
 
@@ -244,12 +181,9 @@ class ReplacementLineage:
         )
 
     def protect(self, state: PinnedState, child_number: int) -> None:
-        """Record one child on the consumer ledger of the snapshot it is owed.
+        """Stage one child on the consumer ledger of the snapshot it is owed, where it is owed one.
 
-        On the caller's state, for the write that records the child in
-        `children`: the two are one fact to the reclamation, and a child the
-        parent tracks that the ledger does not is one whose ref could go while
-        it works. Only that ledger's key is written, so nothing else of the
+        Only that ledger's key is set, so nothing else of the
         late record is rewritten through a reader that would normalize it.
         """
         if self.snapshot is None:
@@ -261,10 +195,7 @@ class ReplacementLineage:
     def child_ancestry(self, state: PinnedState, child_number: int) -> LateAncestry | None:
         """The ancestry the ledger, as it stands, lets one child carry.
 
-        The pointer rides only on a child the consumer ledger names. A split
-        seeds each child with this right behind the write that protected it,
-        and a recovery compares what is owed against it to tell a child whose
-        slot the ledger lost -- see `repair`.
+        The pointer rides only on a child the consumer ledger names.
         """
         pointed = self.pointed()
         consumers = _late_state.read_late_generation(state).obligations.consumers
@@ -282,36 +213,13 @@ class ReplacementLineage:
     ) -> SeedRepair:
         """What a recovered split of `parent` does with one recorded child's ancestry.
 
-        A deferred release asks the same of each child it would start, and
-        starts only one that needs nothing: no refusal, and nothing to write.
-
-        What a child is owed is read off the parent's own record, never off
-        the child: while this issue's split still holds its snapshot, every
-        child it recorded was owed the pointer -- the split protected each
-        one in the write that recorded it -- and a ledger that no longer names
-        one has lost a slot rather than settled it. So that child is recorded
-        on the consumer ledger again, before its seed and before anything
-        could start it, and seeded with the pointer, whatever its text now
-        says. Once the snapshot has passed to a reclamation, the lineage is
-        all any child is owed, and a pointer one still carries is dropped --
-        with the ordering stamp, which is a claim about that ref; a stamp
+        A child this split cannot recognize as its own (`_unrecognized`) is
+        refused; `instructed`, every snapshot ref its title and body name, can
+        only refuse. `protect` asks a child owed the pointer back onto a ledger
+        that lost it. Owed no pointer, one still carried is dropped with the
+        ordering stamp, which is a claim about that ref; a stamp
         standing alone, what the child's own guard leaves when it drops a
         pointer, names no ref and is left as it is.
-
-        `instructed` is every snapshot ref the child's title and body name,
-        read as a slice is read before it is created, and it can only refuse:
-        the text is what its implementer reads, so a child naming any ref but
-        the one this split still holds -- by the names in `told` -- names a
-        snapshot nothing keeps for it. That includes every child of an
-        ordinary split that names one at all.
-
-        Every child has to be one this split can recognize as its own -- see
-        `_unrecognized` -- before anything is written to it or it is
-        finalized, a child of an ordinary split included: that one is owed
-        no lineage, so it is left as it stands once recognized. Any other
-        one carrying none of the group is then seeded with what it was owed,
-        and one carrying the group carries exactly the lineage it was owed
-        and has its pointer written to be the one it is owed.
         """
         pointed = self.pointed()
         owed = self.ancestry if pointed is None else pointed
@@ -339,15 +247,8 @@ class ReplacementLineage:
 def read_replacement_lineage(state: PinnedState, issue: Issue, spec: config.RepoSpec) -> ReplacementLineage:
     """Decide what this issue's children are seeded with, or why they may not be.
 
-    Read off the record the tick already holds, so it costs no request. An
-    issue no late split charged answers the ordinary lineage, and a refused
-    provenance answers its own refusal, since reading either as the other is
-    how a lineage starts over at 0. The bound is asked before anything is
-    named, because a child it forbids has no ancestry to be given. A split of
-    this issue's own whose snapshot cannot be told held or released is a
-    refusal too, though the lineage beside it is proved: seeding its children
-    without a pointer would read a record nobody can read as one that settled
-    the ref gone. Each refusal is the notice its park posts.
+    Read off the record the tick already holds, so it costs no request. Each
+    refusal is the notice its park posts.
     """
     provenance = _provenance.read_provenance(state, issue.number, issue.body)
     if not provenance.is_inherited:
@@ -375,11 +276,7 @@ def read_replacement_lineage(state: PinnedState, issue: Issue, spec: config.Repo
 
 
 def park_unproved(gh: GitHubClient, issue: Issue, state: PinnedState, notice: str) -> None:
-    """Hand the issue to a human, with the notice its refusal carries.
-
-    The issue is a split whose children's lineage cannot be proved, or a
-    child whose own seed never landed; either runs nothing until it is.
-    """
+    """Hand the issue to a human over `notice`."""
     log.warning(
         "issue=#%s runs nothing until its lineage is proved: %s", issue.number, notice,
     )
@@ -392,12 +289,9 @@ def park_unproved(gh: GitHubClient, issue: Issue, state: PinnedState, notice: st
 def _adjudication_of(state: PinnedState) -> tuple[int, int] | None:
     """The cycle and generation a child's ancestry is correlated by, or None.
 
-    The parent's own cycle wherever its record keeps one: that is the split
-    whose children an edit is replacing, and the only one whose ledger a
-    pointer can be protected on. An issue with no cycle of its own was cut by
-    the adjudication its ancestry names, and a record a retirement took the
-    identity off still says which cycle that was. A pair taken anywhere but
-    the parent's own record names no ref this issue minted, and it is never
+    The parent's own cycle wherever its record keeps one, then the one its own
+    ancestry names, then the one a retirement dropped, at generation 0. Only
+    the first names a ref this issue minted, so neither of the others is
     written beside a pointer -- see `ReplacementLineage.born_under`.
     """
     generation = _late_state.read_late_generation(state)
@@ -415,22 +309,17 @@ def _unrecognized(
 ) -> str | None:
     """Why a recorded child of `parent` is not one this split can say it seeded, or None.
 
-    A pinned comment that would not parse reads back empty, exactly as a
-    child nobody seeded does, and writing a seed over it would take whatever
-    it carried with it -- so it is refused before anything is read off it. A
-    child whose text names a snapshot this split cannot keep for it is not
-    `promised`. A link proves parentage only as this issue's number: one
-    naming another is a child another tree claims, and a float, a bool, a
-    `null`, or any other value a hand edit leaves is no issue number, whatever
-    it compares equal to. Only a link the comment does not carry at all is
+    A pinned comment that would not parse is refused before anything is read off
+    it. A child whose text names a snapshot this split cannot keep for it is not
+    `promised`. Only a link the comment does not carry at all is
     the one a crash deferred. And an ancestry has to be the whole group,
     written back exactly as the comment carries it -- a field its reader would
     drop, a `null`, or a key it answers with its empty value comes back
     different -- naming the lineage it was `owed`, its pointer aside; a child
-    of an ordinary split is owed the empty ancestry, which no group names, so
-    any of the group on it is one this split never wrote. A child carrying
-    none of the group is recognized: it is the seed a crash deferred, or all
-    an ordinary split ever seeds.
+    of a split outside any lineage is owed the empty ancestry, which no group
+    names, so any of the group on it is one this split never wrote. A child
+    carrying none of the group is recognized: it reads as the seed a crash
+    deferred, or as all such a split ever seeds.
     """
     if not child_state.parsed:
         return _UNREADABLE_CHILD.format(child=child_number)

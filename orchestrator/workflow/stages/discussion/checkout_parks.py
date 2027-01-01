@@ -2,23 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The endings that report on the per-issue checkout rather than on a plan.
 
-What every park here has in common is that the tree is the subject: it holds
-work nothing may run over, or it would not answer at all. None of them touches
-the round anchor, because a commit is precisely when that number has to
-survive -- it is the only recorded point that separates what an agent wrote
-from what the branch already carried, so it is both the reset target these
-parks quote and what the implementing relabel guard measures the branch
-against once the operator has reset.
-
-The two dirty parks are distinct on purpose even though both quote the same
-bounded path list. One is the agent leaving work loose where the only thing it
-may write is a committed plan; the other is a checkout that arrived already
-holding work, which no agent of this tick touched -- and the operator's next
-move differs, so the reason has to say which happened rather than leaving them
-to guess from the tree. A checkout `git status` could not report on at all is a
-third answer to the same question and carries its own reason for the same
-reason: an empty path list is what a clean tree gives, so an operator reading
-the dirty one would go looking for changes that were never named.
+`_park_dirty_discussion` and `_park_stranded_worktree` are distinct on purpose:
+one is this tick's agent leaving work loose, the other a checkout no agent of
+this tick touched, which the operator is asked to inspect first. When each is
+taken is in `docs/state-machine.md#_handle_discussion-label-discussion`
+("`_handle_discussion`").
 """
 from __future__ import annotations
 
@@ -49,22 +37,7 @@ def _park_dirty_discussion(
 def _park_stranded_worktree(
     run: _models._DiscussionRun, stranded: _worktree_status._WorktreeStatus,
 ) -> None:
-    """Park on a checkout no round may open over, instead of recreating it.
-
-    Preparing the checkout would force-remove a dirty tree that carries no
-    commits, so this park runs INSTEAD of the round: the changes an earlier
-    round died holding are the only record of what it was doing, and an
-    operator has to see them before anything overwrites them.
-
-    A checkout that could not be read lands here for the sharper version of
-    the same reason, under its own reason code -- either probe failing is that
-    answer, since a `git status` that could not run and a `HEAD` that would not
-    resolve leave the same nothing behind. The destructive step behind this
-    question does not wait to be told twice, so recreating on a probe that
-    never answered would delete the very tree an operator needs to look at to
-    find out why it failed. There is no path list to quote and no tip to reset
-    to, which is exactly what the message has to say instead.
-    """
+    """Park on a checkout no round may open over, instead of recreating it."""
     if not stranded.readable:
         _parks._park_discussion(
             run,
@@ -91,21 +64,7 @@ def _park_stranded_worktree(
 
 
 def _park_unreadable_round(run: _models._DiscussionRun) -> None:
-    """Report a finished round whose checkout will not say what it did.
-
-    `HEAD` is one end of every comparison this stage classifies a round by, and
-    a read that failed makes all of them unanswerable at once: whether the
-    agent committed, whether what it committed is the plan, and whether the
-    tree beside it is clean. The one thing that must not follow is a
-    publication, because empty compares unequal to the SHA the round opened on
-    -- so the "yes, it committed" answer is exactly the one a failed read
-    produces, and the commit the branch already carried would go out under this
-    round's session.
-
-    Nothing is reset and nothing is recreated: what the round did is still in
-    the tree, and the tree is what an operator has to look at to find out why
-    git could not be asked about it.
-    """
+    """Report a finished round whose checkout will not say what it did."""
     _parks._park_discussion(
         run,
         f"{config.HITL_MENTIONS} the discussion round finished, but `HEAD` "
@@ -120,21 +79,10 @@ def _park_unreadable_round(run: _models._DiscussionRun) -> None:
 
 
 def _park_foreign_commit(run: _models._DiscussionRun) -> None:
-    """Report a commit on the branch that no round of this stage made.
+    """Report a checkout that moved off the round's anchor with no round in flight.
 
-    The counterpart to the recovered-commit park `publication_parks` owns, and
-    the difference is who wrote what is there. That one names a plan a round of
-    this stage left unreported; this one is for a tip that moved while no round
-    was in flight -- another stage's agent under its own park, or a hand-made
-    commit on the branch -- so nothing here can say what it is, and it is
-    certainly not a design this conversation agreed to. That is why it reports
-    the tree rather than reading the artifact: there is no publication to
-    refuse, only a checkout nobody may open a round on.
-
-    It runs INSTEAD of a round for the same reason every commit park does: the
-    checkout would be recreated over it. And it says so on the thread, because
-    an issue whose stage has quietly stopped opening rounds looks exactly like
-    one waiting for an answer.
+    The artifact is not read for it: there is no publication to refuse, only a
+    checkout nobody may open a round on.
     """
     _parks._park_discussion(
         run,
@@ -152,28 +100,8 @@ def _park_blocked_resume(
 ) -> None:
     """Report a reply that cannot be answered until the checkout is restored.
 
-    A park this stage wrote earlier said "reset the worktree"; this one is for
-    the case where none did -- the last round ended cleanly, and the tree was
-    dirtied or committed to afterwards. Without it a human who answers the
-    frontier gets silence, since the guard that refuses to open a round on such
-    a tree has nothing on the thread to point them at.
-
-    The reason it lands under is one of the three the operator's next move
-    differs between, chosen by which probe found the violation, so the pinned
-    record still says whether there are commits to reset off, edits to clean,
-    or a checkout that could not be read at all. That last one comes with no
-    reset target on purpose: the read that would have named one is the thing
-    that failed, and quoting the anchor would tell an operator to run a command
-    over a tree nobody has established anything about. All of them are why this
-    park is written once: the reason it leaves IS a repair request, so the tick
-    after it holds quietly rather than repeating itself. The reply is left
-    unconsumed either way, so answering it again is not something the human has
-    to think to do.
-
-    A commit that IS the agreed plan never reaches here: the reply publishes it
-    instead, which is what keeps a tick that died between opening the plan PR
-    and recording it from telling an operator to reset away the commit that PR
-    is open against.
+    A clean `stranded` says what blocks the round is a moved tip rather than
+    anything in the tree. The reply is left unconsumed either way.
     """
     if not stranded.readable:
         _parks._park_discussion(

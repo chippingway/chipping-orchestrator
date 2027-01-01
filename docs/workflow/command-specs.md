@@ -95,10 +95,11 @@ How it works per role:
   session via the same path, so the locked spec applies to every dev-side resume for the lifetime of the issue.
   `_handle_in_review` resumes it on exactly one road, the requirements-drift resume its own drift owner runs; fresh PR
   feedback is routed to `workflow:fixing` instead of being resumed there.
-- **Decomposer (`DECOMPOSE_AGENT`).** Same mechanic in `_handle_decomposing`: the spec is persisted to
-  `decomposer_agent` before the spawn and re-parsed via `_read_decomposer_session` on every resume. The one manifest
-  correction a refused initial manifest earns re-parses that same pin rather than the setting
-  (`correction_source.resumable`), and a pin that does not parse earns no correction instead of stopping the process.
+- **Decomposer (`DECOMPOSE_AGENT`).** Same mechanic in `_handle_decomposing`: the spec is staged on `decomposer_agent`
+  before the spawn, written with the run's disposition, and re-parsed via `_read_decomposer_session` on every resume a
+  human's reply earns. The one manifest correction a refused initial manifest earns re-parses that same pin rather than
+  the setting (`correction_source.resumable`), and a pin that does not parse earns no correction instead of stopping
+  the process.
   The same backend
   (not the same session) also drives the question stage — `_handle_question` reads `DECOMPOSE_AGENT_SPEC` as the
   *fallback* on the first-ever question spawn, then pins what it ran under to `question_agent` (a separate key, parsed

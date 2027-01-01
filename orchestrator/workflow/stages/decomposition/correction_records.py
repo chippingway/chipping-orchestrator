@@ -3,49 +3,11 @@
 """The one manifest correction an initial decomposition may be allowed, as its pinned record spells it.
 
 One pinned field, `decomposer_correction` (`state._DECOMPOSER_CORRECTION`),
-holds at most one attempt: the allowance a rejected decomposer answer earns to
-be asked, once, for a complete corrected manifest. It is tied to what that
-allowance is about and to nothing else -- the process invocation whose answer
-was rejected (`source`, the six members `engine/invocations.minted` gave it),
-the requirements revision that run was handed (`requirements`, one digest),
-the saved decomposer command and session a correction resumes (`command`,
-`session`), and the validation error the answer was rejected with
-(`diagnostic`, the one line the correction prompt quotes) -- so no request
-fingerprint, session id alone, log, analytics row, or in-memory counter is what
-a later tick recovers it by, and a launch a restart, a refused start, or a
-granted run limit left owed is still asked with the exact error.
-
-Three stages, every member spelled on every record of its stage:
-
-- `pending`: the allowance stands. Whether its one launch has started is not
-  spelled here. That launch is owed exactly once, at the rejected run's
-  charge (`run_charge_state.OwedLaunch`), and the run circuit records its start
-  in the very write that starts its charge, so the ledgers' own records of that
-  start -- the owed start, the run count and its reservation's phase, the usage
-  receipts -- are what tell an eligible attempt from one that may have run
-  (`correction_standing`), with no window in which a process ran and nothing
-  says so.
-- `exhausted`: spent -- by the correction's own answer, by a start nobody can
-  account for, or given up before any launch. `correction` names the
-  correction's own invocation where one returned, `null` where none did.
-- `retired`: ended because a reading proved the context it was armed under
-  moved.
-
-A resolved record adds `floor`, the lifetime run count the issue had reached
-when it resolved, held to the widest number a record holds. A charge's ordinal
-orders an issue's invocations and is never reused, so no invocation charged at
-or below the floor -- the source, the correction, a correction that may still
-have been running -- is ever the source of a fresh allowance: a correction's
-own rejected answer stays part of the attempt it was bought by, however often
-it is offered.
-
-Read strictly and whole: an object with a key its stage does not spell, or
-lacking one, or with any member out of its bound -- a repository slug, a
-recorded number, a nonce of the minted shape, a digest, one bounded line each
-for the command and the session, a correction not charged after its source on
-the same record and cycle, a floor below what it covers, a diagnostic past its
-one bounded line -- is no record at all,
+holds at most one attempt, read only whole: a claim that does not read is
 answered None, which `carries` tells apart from an absent field.
+
+What an attempt is tied to, what its three stages mean, and why a resolved one
+keeps a floor is in `docs/state-machine.md#pinned-state` ("Pinned state").
 """
 from __future__ import annotations
 
@@ -77,9 +39,10 @@ _SOURCE = "source"
 _CORRECTION = "correction"
 _FLOOR = "floor"
 
-# The longest validation error an attempt keeps for its correction prompt:
-# every error the manifest parser spells is one short line, and one past this
-# is no error a record holds, so its answer parks as any other.
+# The longest validation error an attempt keeps for its correction prompt.
+# The manifest parser's are short lines, save one quoting a dependency the answer
+# spelled; one past this is no error a record holds, so its answer parks as any
+# other.
 MAX_DIAGNOSTIC = 1024
 
 # What every stage spells beside its stage and its source, each by its own reader.
@@ -138,13 +101,10 @@ class CorrectionSource:
     def stands_on(self, reading: PinnedState) -> bool | None:
         """Whether the context this source was armed under stands on `reading`; None where nothing proves either.
 
-        False only on evidence that it moved. A requirements baseline is
-        evidence only as a digest naming other requirements, and a decomposer
-        pin only as a value the record's own reader of that member takes,
-        naming another command or session -- or as one absent or `null`: a pin
-        retired is a conversation nothing may resume. A pin that reader refuses
-        proves nothing either way, and neither does a baseline that is no
-        digest.
+        False only on evidence that it moved: a baseline digest naming other
+        requirements, a decomposer pin the record's own reader of that member
+        takes naming another command or session, or a pin absent or `null`,
+        since a pin retired is a conversation nothing may resume.
         """
         pins = [self._pin_moved(reading, pin) for pin in _PINS]
         recorded = reading.get(_pinned_keys.USER_CONTENT_HASH)
@@ -206,8 +166,8 @@ class CorrectionAttempt:
     def resolution(self, raw: dict) -> CorrectionAttempt | None:
         """This pending attempt at the resolved stage `raw` spells, or None where its tail is none this build writes.
 
-        A correction is the attempt's own only where it ran on the source's
-        record and cycle under a later charge, and a floor covers both.
+        A correction it names has to pass `CorrectionSource.charged_after`, and the
+        floor has to cover the source's charge and that correction's.
         """
         floor = _pinned_values.as_recorded_number(raw[_FLOOR])
         spelled = raw.get(_CORRECTION)
@@ -219,14 +179,10 @@ class CorrectionAttempt:
         return resolved if resolved.floor == floor else None
 
     def floor_on(self, reading: PinnedState) -> int | None:
-        """The floor this attempt resolves under over `reading`: its strict run count, where that covers every charge.
+        """The floor this attempt resolves under over `reading`: its strict run count, or None.
 
-        None where the count does not read (`run_ledger_values._runs_used_strictly`),
-        where it reads below a charge the ledgers still record -- one an owed
-        start says a launch was charged past, or one a usage receipt covers --
-        or where either record does not read. A floor below a charge taken
-        would let that charge's invocation, a correction's own rejected answer
-        among them, arm again once the count read as it should.
+        None where that count, the owed start, or the usage receipts do not
+        read, or where either of the last two records a charge above the count.
         """
         used = _run_ledger_values._runs_used_strictly(reading)
         receipts = _usage_receipts.read(reading)
@@ -238,7 +194,7 @@ class CorrectionAttempt:
         return used
 
     def covers(self, ordinal: int) -> bool:
-        """Whether an invocation charged at `ordinal` belongs to this attempt, so it can never arm another."""
+        """Whether a charge at `ordinal` is one this attempt covers, so the run under it may arm no other."""
         covered = self.owed_at if self.floor is None else self.floor
         return ordinal <= covered
 
@@ -258,7 +214,7 @@ class CorrectionAttempt:
         return spelling
 
     def recordable(self) -> bool:
-        """Whether this attempt reads back as itself once written: every member within its bound."""
+        """Whether this attempt reads back as itself once written."""
         return read(PinnedState(state_data={_state._DECOMPOSER_CORRECTION: self.spelled()})) == self
 
 

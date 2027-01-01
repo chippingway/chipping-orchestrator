@@ -2,31 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The label move the in_review stage owes `workflow:validating`, and what says so.
 
-`in_review_handoff_pending` records whether this issue owes
-`workflow:validating` a label move it has not made yet. It is written into the
-pinned JSON comment live issues already carry, so renaming it is a migration of
-every open PR rather than a refactor. A requirements edit leaves the approval
-this label stands on stale, so the round is reset and the label moved -- two
-operations a process can die between. The marker goes down with the reset and
-comes off once the label has moved, so a relabel nobody made is found and
-remade rather than leaving an issue here to be pinged as ready on an approval
-that is over. An issue without it owes no move.
-
-`owes_validating_a_move` reads it back beside the other things that say the
-same: a developer report still owed, and an approval recorded against a report
-other than the one the issue now records as current, against requirements
-other than the ones its drift baseline holds, or beside no evidence claim
-(`approval_claims_evidence`). It is asked here
-because the marker is what it chiefly reads, and every road that stages the
-move is answered by it.
-
-`stages_the_handoff` is the one write spelled here rather than at the owner
-that makes it. Every field the hand-back puts down goes down together -- the
-marker above, the fresh review round, and the record that the publication this
-move is for already has its budget -- and a report recorded on the drift road
-has to be measured against the comment they leave. `report_record_room`
-reserves that write by calling this, so a field added here moves the
-reservation with it instead of quietly eating a margin nobody rechecks.
+`in_review_handoff_pending` marks that move until a write behind the relabel takes
+it off. Why it goes down with the fresh round, ahead of the relabel, and comes off
+behind it is in `docs/state-machine.md#pinned-state` ("Pinned state", under the
+label move `in_review` owes).
 """
 from __future__ import annotations
 
@@ -45,9 +24,9 @@ _HANDOFF_PENDING = "in_review_handoff_pending"
 
 
 def owes_validating_a_move(state: PinnedState) -> bool:
-    """Whether the approval this label stands on no longer covers the work.
+    """Whether the approval this label stands on no longer covers the work, by the pinned records.
 
-    A report still owed, a move staged and not made, or an approval of some
+    A report still owed, the marker of an owed move, or an approval of some
     other report than the current one, of other requirements than the drift
     baseline holds the issue to, or beside no evidence claim -- each answered
     by the same move.
@@ -67,15 +46,8 @@ def owes_validating_a_move(state: PinnedState) -> bool:
 def approval_claims_evidence(state: PinnedState) -> bool:
     """Whether the recorded approval names, read whole, the evidence it was proved over.
 
-    Every approval records that claim beside its subject, since none reaches
-    the approval arc unproved (`stages/validating/unverified_approvals.py`),
-    so one beside no claim -- absent, `null`, or in a shape its reader
-    refuses -- rests on no evidence, and the issue owes `validating` a fresh
-    review rather than standing here on an approval nothing proved. Whether
-    the evidence a whole claim names still proves is the readiness proof's,
-    which holds the ping rather than handing the issue back: a base refresh
-    that re-verifies the head moves that evidence without making the review
-    stale.
+    A claim absent, `null`, or not read whole rests on no evidence. Whether the
+    evidence a whole claim names still proves is not asked here.
     """
     recorded = state.get(_approved_evidence.APPROVED_EVIDENCE)
     return _verdicts.EvidenceClaim.read(recorded) is not None
@@ -84,14 +56,9 @@ def approval_claims_evidence(state: PinnedState) -> bool:
 def approval_covers_requirements(state: PinnedState) -> bool:
     """Whether the recorded approval was given the requirements the baseline holds.
 
-    The approval was given the thread at one revision, and a drift baseline
-    moved past it is requirements somebody was handed since -- a developer
-    resumed on an edit, a reply spent on a park -- that no reviewer was.
-    Asked here, where the approval is about to be advertised as ready to
-    merge; the roads that finish a squash already under way do not ask it. An
-    approval with no record read whole names no requirements, and covers none.
-    An edit landing after the baseline was measured is `review_coverage`'s to
-    find, over the issue read afresh at the ping.
+    An approval with no record read whole names no requirements, and covers none.
+    Only the pinned records are compared: an edit the baseline has not taken is not
+    seen here.
     """
     approved = _review_subjects.ReviewSubject.requirements_recorded_in(
         state.get(_review_subjects.APPROVED_SUBJECT),
@@ -106,9 +73,7 @@ def stages_the_handoff(
 
     `owed_publication` is whether a publication this move is for is still to
     come -- a report not settled, or an edit its resume never answered at all
-    -- which is what earns the record that its round is already reset. The
-    reservation asks for it, since the hand-back that writes fewer fields
-    cannot be the one a measurement has to survive.
+    -- which is what earns the record that its round is already reset.
     """
     if owed_publication:
         state.set(_report_delivery.OWED_ROUND_RESET, True)

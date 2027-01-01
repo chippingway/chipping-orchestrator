@@ -581,7 +581,8 @@ leaves the cost total as it stands and the cost evidence an `incomplete` subtota
 
 What the checkpoint landed is laid back onto the caller's state as the comment's, so the stage's own write behind it
 neither counts the run again nor puts the totals back as the handler read them, and no other field the handler staged
-is persisted by it. A held return writes that accounting and nothing else of the run. A checkpoint that neither landed
+is persisted by it. What a held return may write beside it is
+[C-10](../contracts.md#c-10-pauses-and-parks)'s to say. A checkpoint that neither landed
 nor read back covered — refused, or sent and never confirmed — leaves the result `unaccounted` and the caller's state
 withheld from every whole-state write, and holds the run's disposition and any further invocation its wrapper would
 make, as a live pause does; the next tick reads the comment afresh, and a lost response is settled there by its

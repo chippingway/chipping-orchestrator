@@ -2,35 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Getting the branch ready, and the three shapes one docs pass arrives in.
 
-The remote-tracking ref is refreshed before the ahead/behind check because the
-eventual push is `--force-with-lease` against the LOCAL view of the remote: a
-stale ref reads "in sync" and the lease then clobbers a PR head somebody else
-moved. Being behind is refused outright for the same reason.
-
-Which shape runs is decided in priority order. An awaiting-human park belongs
-to the human's reply, and it reruns the FULL documentation prompt rather than a
-followup built from the new comments alone -- a `fetch_failed` or `agent_timeout`
-resume may be the first time this session sees the docs contract at all, and a
-session that only remembers `DOCS: NO_CHANGE` from an earlier spawn would
-advance the issue without ever checking the diff. A worktree already ahead of
-the remote is a push an earlier tick was interrupted before finishing, so it
-synthesizes a result and spawns nothing. Ahead of that shape and the fresh
-one, a launch whose outcome nothing recorded takes the park it earned, so
-nothing it left is published or rerun without a human's continue, and both
-spawning shapes land that launch's record before they launch (`failed_pass`).
-Everything else is a fresh pass.
-
-Both spawning shapes persist `docs_checked_sha` BEFORE the run, because a
-no-change verdict afterwards is only trustworthy against the head the agent was
-actually handed, and both go through the shared dev resume rather than a bare
+Both spawning shapes go through the shared dev resume rather than a bare
 agent call so the docs pass participates in session rotation and overflow
 recovery instead of replaying the whole transcript untracked.
 
-Whichever shape runs, the verdict an EARLIER pass left is dropped as this one
-begins. That re-anchored `docs_checked_sha` is what makes it necessary: paired
-with a stale verdict it says a pass has FINISHED for the head this one is only
-now starting on, and the in_review merge gate reads that pair as a head this
-orchestrator has documented and pings it as ready for a human to merge.
+The divergence guard, and what each shape anchors and drops as it begins, are in
+`docs/state-machine.md#_handle_documenting-label-workflowdocumenting` ("`_handle_documenting`").
 """
 from __future__ import annotations
 
@@ -70,17 +47,11 @@ def _prepare_documenting_worktree(ctx: _models._DocumentingContext, wt):
 
     Refresh the remote-tracking ref BEFORE the ahead/behind check. A
     stale local remote-tracking ref would mis-classify a "remote moved
-    out from under us" situation as in-sync, and the eventual
-    `_push_branch` (which uses `--force-with-lease` against the local
-    view of the remote) would clobber the real PR head. Mirrors the
-    fetch-then-check pattern in `_handle_resolving_conflict`.
+    out from under us" situation as in-sync.
 
     Returns the worktree's ahead count vs. `<remote>/<branch>` and the head
-    that count was taken against, or None when a fetch failure or diverged
-    worktree parked the issue (the caller must return). Both come from the one
-    fetch because they are one fact read two ways: the count says whether a
-    recovered docs commit is waiting, and the head is what the push that ships
-    it replaces.
+    that count was taken against, or None when a fetch failure, an unreadable
+    divergence, or a diverged worktree parked the issue (the caller must return).
     """
     spec = ctx.spec
     branch = ctx.branch
@@ -104,11 +75,6 @@ def _prepare_documenting_worktree(ctx: _models._DocumentingContext, wt):
 
     divergence = _publication_probes._branch_divergence(spec, wt, branch)
     if not divergence.readable:
-        # A reading that did not happen, which is NOT an in-sync branch. Taken
-        # for one, a stale checkout is spawned over and force-pushed on
-        # evidence nobody took -- and the head this push is pinned to would be
-        # empty, which has the gate adopt whatever the pull request has moved
-        # to and lease against that.
         log.error(
             "issue=#%d documenting could not read how far its worktree "
             "stands from %s/%s; refusing to run or push over a branch "
@@ -127,10 +93,6 @@ def _prepare_documenting_worktree(ctx: _models._DocumentingContext, wt):
         )
         return None
     if divergence.behind > 0:
-        # Stale or diverged worktree. The reviewer's PR head has commits
-        # we never saw, so pushing local state (even a clean recovery
-        # push) would overwrite them. Refuse to act -- the same shape
-        # `_handle_resolving_conflict`'s diverged-branch guard uses.
         _parks._park_documenting(
             ctx,
             f"{config.HITL_MENTIONS} worktree on `{branch}` is "
@@ -166,15 +128,8 @@ def _answered_reply(ctx: _models._DocumentingContext) -> _delivery_records.Issue
     bounded. The boundary goes over every new trusted reply -- the park is
     answered, and its next wait is for a reply above them -- while what the
     prompt delivered is the record of this read, which the resume settles
-    once a process was launched with it (`thread_delivery.records_delivery`):
-    a long reply can push earlier guidance out of the excerpt, and what the
-    excerpt cut stays unread feedback for the review stages to deliver.
+    once a process was launched with it (`thread_delivery.records_delivery`).
     """
-    # Drop untrusted authors before the resume signal / watermark advance:
-    # with `ALLOWED_ISSUE_AUTHORS` set an outsider reply must not resume the
-    # docs pass NOR advance the consumed watermark. Only trusted comments are
-    # consumed, so an outsider reply trailing a trusted one is left unconsumed;
-    # an all-untrusted batch reads as "no new reply".
     new_comments = filter_trusted(
         ctx.gh.comments_after(
             ctx.issue, ctx.state.get(_pinned_keys.LAST_ACTION_COMMENT_ID),
@@ -189,30 +144,7 @@ def _answered_reply(ctx: _models._DocumentingContext) -> _delivery_records.Issue
 def _resume_documenting_dev(
     ctx: _models._DocumentingContext, wt, ahead: int, remote_head: str,
 ):
-    """Awaiting-human resume: rerun the FULL documentation prompt.
-
-    The generic `_resume_developer_on_human_reply` helper builds the followup
-    from ONLY the new human comments, which is the right shape for
-    implementing/validating (the dev has an in-context docs spec already) but
-    wrong for documenting: a `fetch_failed` / `agent_timeout` / `agent_silent`
-    resume may be the FIRST time this session sees the docs-stage instructions
-    (the DOCS: NO_CHANGE marker, what files to inspect, what to commit).
-    Without those, the dev could emit a stray `DOCS: NO_CHANGE` it learned
-    from an earlier spawn and the issue would advance to validating without
-    ever running a real docs pass. `_build_documentation_prompt` quotes the
-    issue body AND the conversation, bounded to its newest 4,000 characters,
-    so the human's latest reply is naturally included -- and delivery is
-    recorded off that prompt's own read, once a process was launched with it
-    (`_answered_reply`).
-
-    This is also the continue a failed pass's park is answered by, and which
-    conversation it runs in is the shared resume's to decide: one an
-    Antigravity quota retired is never resumed, so the full prompt goes to a
-    fresh conversation over this same worktree, under the pinned `dev_agent`
-    command whatever `DEV_AGENT` says by then, charged to the issue's one
-    lifetime run ledger. The commit the failed pass left is still ahead of
-    the remote, so a `DOCS: NO_CHANGE` here publishes it rather than
-    advancing past it.
+    """Awaiting-human resume: rerun the FULL documentation prompt, not the new comments alone.
 
     Returns a `_DocumentingRun`, or None when there is no new trusted comment,
     or the record an Antigravity launch lands first did not land, and the tick
@@ -221,11 +153,8 @@ def _resume_documenting_dev(
     delivered = _answered_reply(ctx)
     if delivered is None:
         return None
-    # Anchor `before_sha` from the just-fetched PR worktree BEFORE the resume
-    # so the post-spawn check sees a real difference if (and only if) the
-    # resumed dev produced a new commit. Persist `docs_checked_sha` BEFORE the
-    # spawn for the same reason the fresh-spawn shape does: a no-change verdict
-    # on this resume relies on this watermark to identify the confirmed commit.
+    # Read BEFORE the resume: read after it, HEAD would already be a commit the
+    # run made, and the disposition would see no difference.
     before_sha = _verification_probes._head_sha(wt)
     ctx.state.set(_state._CHECKED_DOCS_SHA, before_sha or "")
     if not _failed_pass._armed(ctx, before_sha or ""):
@@ -242,16 +171,11 @@ def _resume_documenting_dev(
 def _recovered_documenting_run(
     ctx: _models._DocumentingContext, wt, ahead: int, remote_head: str,
 ):
-    """Recovered worktree: a previous tick committed docs but crashed before
-    the push. Synthesize a non-interrupted result and skip the agent spawn so
-    the unified commit/dirty/push disposition ships it.
+    """Recovered worktree: synthesize a non-interrupted result for commits standing
+    ahead of the remote, and skip the agent spawn.
 
-    An uncommitted file left alongside the recovered commit still parks via
-    `_on_dirty_worktree` instead of being silently dropped by the push (which
-    only ships staged work). A drift event this tick would have routed back to
-    `validating` before reaching this shape, so the recovered commit is always
-    against the still-valid approved body. Empty `before_sha` makes the
-    post-spawn check treat the recovered HEAD as a fresh commit.
+    Empty `before_sha` makes the post-spawn check treat the recovered HEAD, where
+    it can be read, as a fresh commit.
     """
     log.info(
         "issue=#%d documenting: %d recovered docs commit(s); "
@@ -278,18 +202,8 @@ def _recovered_documenting_run(
 def _fresh_documenting_run(
     ctx: _models._DocumentingContext, wt, ahead: int, remote_head: str,
 ):
-    """Fresh docs pass: snapshot `before_sha`, persist the pre-spawn
-    watermarks, and resume the dev session with the docs prompt.
-
-    Resume the dev session through the shared helper (rather than a bare
-    `_run_agent_tracked`) so the initial docs pass participates in dev-session
-    rotation (`DEV_SESSION_MAX_RESUMES`) and immediate Claude context-overflow
-    recovery, exactly like the awaiting-human shape. A direct resume replays
-    the whole transcript every tick without charging the resume budget, so a
-    long-lived session could overflow on the final docs pass without ever
-    rotating. Persist the spec so a backend hiccup that yields no session id
-    still leaves a durable role-identity record; matches
-    `_handle_implementing`'s fresh-spawn branch.
+    """Fresh docs pass: snapshot `before_sha`, stage it as `docs_checked_sha`
+    beside the developer command, and resume the dev session with the docs prompt.
 
     Returns None, launching nothing, where the record an Antigravity launch
     lands first did not land (`failed_pass._armed`).
@@ -314,32 +228,15 @@ def _run_documenting_dev(
 ):
     """Run the docs pass and return its `_DocumentingRun` for disposition.
 
-    The entry shapes, in priority order:
-      * awaiting-human resume -> rerun the FULL documentation prompt.
-      * a launch whose outcome nothing recorded -- its record still standing
-        (`failed_pass._unfinished_pass_owed`) -> take the park it earned, for
-        the continue that reruns the pass.
-      * recovered worktree (`ahead > 0`) -> synthesize a non-interrupted
-        result for previously-committed docs and skip the agent spawn.
-      * fresh spawn -> resume the dev session with the docs prompt.
+    A parked issue's reply comes first, then the park a launch with no recorded
+    outcome earned (`failed_pass._unfinished_pass_owed`), then commits standing
+    ahead of the remote (`ahead > 0`), then a fresh pass.
 
-    Returns a `_DocumentingRun`, or None when an awaiting-human resume finds
-    no new comments, an unfinished pass parked, or a launch was held for
-    want of its record, and the tick should end without disposition.
-
-    Whichever shape runs, the verdict an EARLIER pass left is dropped first,
-    because from here on a `docs_verdict` on the record means "this pass
-    finished" to the one thing that reads it. The in_review merge gate pings a
-    head it finds a verdict beside, and every shape below re-anchors
-    `docs_checked_sha` to the head it is about -- the resumed dev that adds
-    nothing to a commit already waiting anchors on that very head -- so a
-    stale verdict left alongside would advertise a head no pass has documented
-    as ready for a human to merge, from the moment this pass spawns until it
-    finishes.
-
-    Asked before it is dropped, so an issue that has never carried one is not
-    given the key to carry a null under.
+    Returns None where the park was taken, no trusted reply had arrived, or the
+    launch's own record did not land, and the tick should end without
+    disposition. A launch refused past that comes back as a run never invoked.
     """
+    # Only where one stands, so an issue that never carried a verdict is given no key.
     if ctx.state.get(_pinned_keys.DOCS_VERDICT) is not None:
         ctx.state.set(_pinned_keys.DOCS_VERDICT, None)
     if ctx.state.get(_pinned_keys.AWAITING_HUMAN):

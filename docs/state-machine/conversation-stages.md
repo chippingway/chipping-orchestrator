@@ -47,11 +47,11 @@ What each prompt grants and forbids, and how a session is continued across round
      on that branch where it has gone. A tree
      that is not the issue's own refuses the resume with nothing written and every file in place.
   3. **Fresh spawn.** Ensure the per-issue worktree, resolve the question spec via `_read_question_session` (falls back
-     to the decomposer's spec on the first-ever spawn), persist `question_agent` BEFORE invoking `run_agent`, build the
-     read-only `_build_question_prompt` from one read of the thread and ratchet `last_action_comment_id` past the
-     newest trusted comment that read held -- one quoting the pinned-state marker included, since with no pinned
+     to the decomposer's spec on the first-ever spawn), stage `question_agent` for the park behind the run to write,
+     build the read-only `_build_question_prompt` from one read of the thread and ratchet `last_action_comment_id` past
+     the newest trusted comment that read held -- one quoting the pinned-state marker included, since with no pinned
      comment yet that read cannot tell it from one, while every later read knows the pinned comment by its id --
-     spawn, and persist `question_session_id`. A
+     spawn, and stage the `question_session_id` the run hands back, if any, for that same park to write. A
      resume whose locked session id is missing, or whose batch is one reply too long to quote, gets this same full
      prompt, but its replies -- the consumed batch and any written since, as the prompt's own read holds them -- are
      delivered oldest first, as many as both the excerpt's
@@ -68,11 +68,11 @@ What each prompt grants and forbids, and how a session is continued across round
      full prompt would outgrow one argument, its conversation gives way from the head, so the replies a round
      answers, last in it, are the last to go; on a recovery, a body leaving those replies too little room gives way
      from its tail before they do. The run's
-     usage is accounted as it returns, at the tracked spawn, whatever follows. A
+     usage goes to its accounting checkpoint as it returns, at the tracked spawn, whatever follows. A
      mid-run `paused` / `backlog` re-check (`_paused_during_agent_run`) right after the run returns -- or an
      accounting left unresolved (`AgentResult.unaccounted`) -- short-circuits the resume and fresh spawn alike BEFORE
-     the park or pinned-state write, so the next tick re-runs from durable state, the accounting alone landed (the
-     `_question_run_cleanup` context manager still disposes the worktree per `keep_worktree`).
+     the park or pinned-state write, so the next tick re-runs from durable state, nothing past that checkpoint written
+     (the `_question_run_cleanup` context manager still disposes the worktree per `keep_worktree`).
   4. Branch on result:
      - a launch that never became a process (`invoked=False` — the agent-run circuit refused it) → return WITHOUT
        writing, ahead of the pause re-check and every reading below it. Nothing in the worktree is that launch's
@@ -80,6 +80,11 @@ What each prompt grants and forbids, and how a session is continued across round
      - `timed_out` → `_park_question` with `question_timeout`. **Keep** the worktree for operator inspection.
      - new commits → `_park_question` with `question_commits`. **Keep** the worktree: this stage is read-only.
      - dirty tree → `_park_question` with `question_dirty`. **Keep** the worktree.
+     - an interruption `_ignore_if_interrupted` takes, where the two checks above found no change → its disposition is
+       withheld: no park, no reply, and no pinned write behind the run's own accounting. Which results it takes is
+       `is_shutdown_sweep_interrupted`'s to say. It is asked behind those two, so an interrupted run whose changes they
+       find still leaves them for inspection. Finding none proves no clean checkout: a commit count or a status that
+       would not read reads as no change.
      - empty `last_message` → `_park_question` with `question_silent` (worktree torn down).
      - clean answer → post the agent's quoted message to the issue (pinging `HITL_MENTIONS`), park with
        `question_answer`, tear the worktree down.
@@ -125,8 +130,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   routes into it, there is no pickup route to it, and it is deliberately NOT in `_FAMILY_AWARE_LABELS`, so fan-out
   concurrency is preserved.
 - **Input**: pinned `awaiting_human` + `park_reason`, the consumed `last_action_comment_id` watermark, the
-  `orchestrator_comment_ids` list the stage's own comments are recognized by, and the trust-filtered issue thread —
-  quoted whole by the full prompt, and from the watermark forward by a resume.
+  `orchestrator_comment_ids` list the stage's own comments are recognized by, and the trust-filtered issue thread — the
+  replies past the watermark quoted by a follow-up on a recorded session, and its last 4000 characters by the full
+  prompt every other round is given, one answering a reply with no `discussion_session_id` to resume included.
 - **Plan-PR terminal**: a recorded `discussion_plan_path` **and** `pr_number` end the tick before anything else — no
   round, no agent — and what that pull request has become is polled first, ahead of every local reading. Both halves
   are read because either alone means something else: an issue relabeled here from a PR stage arrives carrying its
@@ -149,10 +155,10 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   pull request nobody could read; the tick after this one asks again.
 - **Pre-PR close**: a closed issue with no recorded plan PR is finalized to `rejected` — the
   `closed_without_merge_at` stamp, the label, the receipt, one write — ahead of the publication recovery and every
-  turn-taking gate below it, since a human stop signal outranks whatever the stage was about to do. No event, because
-  there is no pull request for one to name, and no teardown: the branch may be carrying an unpublished plan commit,
-  or belong to a PR the issue merely arrived here holding, and neither is something a closed issue alone justifies
-  deleting. The `rejected` flip is what takes the issue back out of the closed-issue sweep.
+  turn-taking gate below it, since a human stop signal outranks whatever the stage was about to do. No pull request
+  event, because there is no pull request for one to name, and no teardown: the branch may be carrying an unpublished
+  plan commit, or belong to a PR the issue merely arrived here holding, and neither is something a closed issue alone
+  justifies deleting. The `rejected` flip is what takes the issue back out of the closed-issue sweep.
   **A standing `discussion_publishing_sha` is read first, though, and it is what makes "no recorded plan PR"
   different from "no plan PR".** The publication opens its pull request before it writes the number down, so a tick
   that died in that window leaves a real one with nothing pinned pointing at it — and the humans can decide the issue,
@@ -166,7 +172,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   the resolver refuses up front stops here with nothing written; with no marker standing, the close is finalized as the
   pre-PR ending without resolving the branch at all. An OPEN one holds the tick exactly as a recorded
   open one does, label and checkout intact; and a lookup GitHub declined decides nothing and is asked again next tick.
-  Only "no pull request carries that commit" — a push that never landed, or a tick that died before it — reaches the
+  Only "no pull request carries that commit" — a push that never landed, or a tick that died before opening one, say —
+  reaches the
   pre-PR ending above. Taken for a discussion that never published, an open one would be flipped out of the sweep with
   its branch and worktree left for nothing to reap, while its plan sat on a pull request nobody would come back to.
 - **Interrupted-publication resume**: a `discussion_publishing_sha` naming the tip the checkout is on now, on any park
@@ -177,8 +184,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   exception, since retrying it every tick would push at a remote already refusing us and comment each time; its
   retry is the reply to its park. A retry already under way is not that state: the write that begins one replaces the
   reason with `discussion_publishing`, in the same write that spends the reply, so a crash inside the retry resumes
-  here like any other unfinished publication instead of waiting for a human to say the same thing twice. Every ending
-  of the attempt writes its own reason over that one, so it is durable only inside that window.
+  here like any other unfinished publication instead of waiting for a human to say the same thing twice. An ending that
+  parks writes its own reason over that one; a pull-request lookup GitHub would not answer and a checkout refused on the
+  way leave it standing for this same resume.
   The checkout the commit is read from is proven the issue's own before that reading, again last before the push
   (`discussion/publication._publish_plan`), and once more behind the plan pull request's own lookup, before its body
   is edited, and immediately before one is opened, behind its title's read of the branch's history
@@ -189,25 +197,30 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   branch
   in any of those windows refuses (`naming.BranchRefused`) with nothing pushed, opened, edited, or recorded past it,
   and the marker stays for the resume that finds the checkout restored.
-  While the marker stands it answers for the branch outright: a tip that is neither
-  the commit it names nor the round's own anchor parks `discussion_stale_publication` — written once, since its own
-  reason is what the repeat reads — rather than falling through to a reading that would publish a second plan-shaped
-  commit nobody checked. A tip back AT the anchor is the operator taking the remedy — but only once the REMOTE agrees
-  nothing went out: the push sends the SHA it validated rather than `HEAD`, so a plan committed on a detached head
-  reaches the remote while the local ref never moves, and a checkout restored later comes back on that ref instead of
-  the head just fetched. So the branch is asked for, and the marker is spent only when the remote has no such branch
-  or the branch it has does not carry the commit the marker names (asked by containment, since a human amending their
-  own plan on its PR moves that tip past it — and asked of an object, so the branch is fetched unless that tip is
-  already here, because git refuses an id this clone has never seen and the refusal reads exactly like a branch that
-  dropped the commit). A remote that could not be read, or a tip nothing could bring here, establishes nothing and
-  keeps the record. Otherwise the pull request carrying the commit is asked for once more — a merge or an amended-open
-  head is already settled above, so what is left to find is one the humans CLOSED, which the reset above could also
-  have explained and which this reading has now ruled out. Finding it records the number and lets `plan_terminal` finish
-  the issue `rejected` on the next tick; finding none writes the same `discussion_stale_publication` park, saying
-  that the plan is out
-  there and that dropping it means closing its pull request rather than resetting a branch here. A new round retires
-  the marker for the same reason the reset does, since a round only opens on a tree the publication's commit has
-  already been reset off.
+  While the marker stands it answers for the branch outright. A tip that is neither the commit it names nor the round's
+  own anchor, or that commit in a checkout that cannot publish it (a dirty tree), has the pull request that settled the
+  commit looked for first: one merged, closed, or open with newer work on top is handed to the adoption
+  (`discussion/records._record_landed_plan`) whatever this checkout could publish, and a lookup GitHub would not answer
+  holds the tick. With none of those it parks `discussion_stale_publication` — written once, since its own reason is
+  what the repeat reads — rather than falling through to a reading that would publish a second plan-shaped commit nobody
+  checked. A tip back AT the anchor is taken for the operator's remedy only where the REMOTE is not found carrying the
+  commit: a push that landed before its tick died leaves the commit published whatever the local branch was reset to
+  since. So the branch is asked for, and the marker is spent only when the remote has no such branch or the ancestry
+  walk does not find the commit the marker names behind the tip it has, a walk git failed included (asked by
+  containment, since a human amending their own plan on its PR moves that tip past it — and asked of an object, so the
+  branch is fetched unless that tip is already here, because git refuses an id this clone has never seen and the
+  refusal reads exactly like a branch that dropped the commit). That is a lookup that found nothing, not proof that
+  nothing went out. A remote that could not be read, or a tip nothing could
+  bring here, establishes no reset and spends no marker. Wherever no reset was established, on such a reading too, the
+  answer the lookup above gave decides — a merge or an amended-open head was handed to the adoption ahead of this
+  reading, so what is left of it is one the humans CLOSED, whose adoption waited for it because the reset could also
+  have explained the close. A closed one has its number recorded and lets `plan_terminal` finish the issue `rejected`
+  on the next tick; where the lookup found none, the same `discussion_stale_publication` park is written, its remedy
+  following what the branch was taken for (`recovery._publication_on_the_branch`): where it is taken as still carrying
+  the commit, dropping the plan means closing its pull request and deleting the remote branch, which no reset here
+  does; where it is not — a moved local tip over a remote with no such branch, say — it means resetting the checkout
+  here, to the round's anchor where one is recorded. A new round retires the marker for the same reason the reset does,
+  since a round only opens on a tree the publication's commit has already been reset off.
 - **Gate**: `awaiting_human` short-circuits the tick's *opening* round **only when `park_reason` carries the
   `discussion_` prefix**. That park is the round already on the thread, which the humans are answering, so nothing new
   is opened over the top of it; what the tick looks for instead is their answer. Issue comments past
@@ -228,15 +241,16 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   the local ref, every local probe then reads as though nothing ever happened: no tree, no branch, and an anchor
   nothing has moved off. Gated on the moved tip, such an issue opens another round instead, and the round's own
   pre-spawn write retires the marker with it — leaving the plan pushed with no PR, no record, and nothing left that
-  knows to look for it. What the marker answers is the branch itself: finished when it names the tip the checkout is
-  on now (restored when the directory is gone), spent when the branch is back at the round's
-  anchor AND the remote no longer carries the commit it names, and parked `discussion_stale_publication` for any other
-  tip rather than that tip being read as the round's own work. Before that refusal, the same pair of questions the
-  live publication asks is asked of the COMMIT THE MARKER NAMES rather than of the tip on disk — merged anywhere, or
-  open on a head that descends from it — because a checkout rebuilt from the remote after the host lost it comes back
-  on the reviewer's own head, which is neither the marker's commit nor the anchor. Asked of that tip instead, the
-  ancestry question becomes whether their head descends from itself, and a plan the humans are reading on an open pull
-  request is refused for good with no `pr_number` and no plan path ever written.
+  knows to look for it. What the marker answers is the branch itself: finished when it names the tip the checkout is on
+  now (restored when the directory is gone) and that checkout can publish it, spent when the branch is back at the
+  round's anchor AND the remote is not found carrying the commit it names, and parked `discussion_stale_publication`
+  otherwise rather than the tip being read as the round's own work. Before that refusal, the same pair of questions the
+  live publication asks is asked of the COMMIT THE MARKER NAMES rather than of the tip on disk — merged or closed, or
+  open on a head that descends from it, and a pull request found is handed to the adoption, a closed one only where the
+  marker was not spent — because a checkout rebuilt from the remote after the host lost it comes back on the reviewer's
+  own head, which is neither the marker's commit nor the anchor. Asked of that tip instead, the ancestry question
+  becomes whether their head descends from itself, and a plan the humans are reading on an open pull request is refused
+  for good with no `pr_number` and no plan path ever written.
   A moved tip with no marker standing is the question after it, and
   `discussion_round_open` is what says a round of this stage was still in flight when that commit appeared —
   the resumed-round case. It is read on EVERY moved tip, not only under this stage's own parks: "no discussion park"
@@ -244,17 +258,17 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   stage's park, still carrying this stage's anchor and session id from a conversation that finished. Read as a round
   of this stage that never reported, a commit the question agent made on the plan path would go onto a plan PR under
   a session that never saw it, so a tip that moved with no round in flight parks `discussion_commits` naming the
-  anchor to reset to. The reply that drove a retry is
-  consumed by the push it asks for, or a failed one would be asked
-  for again by the same comment on every poll. The marker is also how a
+  anchor to reset to. The reply that drove a retry is staged as consumed ahead of the publication it asks for, or a
+  failed push would be asked for again by the same comment on every poll. The marker is also how a
   tick that died between `open_pr` and the pinned write stops telling the operator to reset away the commit its PR is
   already open against. A tip neither record accounts for is not published however plan-shaped it looks — the park
   means this stage's round is over, so what appeared on the branch afterwards was put there by something else, and a
   human's next reply (a rejection, even) must not turn it into a published design. Otherwise, whether the hold is
   *reported*
   depends on what the standing park already said: a `discussion_commits` / `discussion_dirty` / `discussion_stranded`
-  / `discussion_unreadable_worktree` / `discussion_plan_invalid` / `discussion_push_failed`
-  park (`_repair_already_requested`) has already named the paths and quoted the reset command, so the reply is held
+  / `discussion_unreadable_worktree` / `discussion_plan_invalid` / `discussion_plan_unattributed` /
+  `discussion_push_failed` / `discussion_stale_publication` park (`_repair_already_requested`) has already said how to
+  repair the checkout, so the reply is held
   silently rather than earning a second copy of those instructions. Any other park — a round that ended cleanly and
   had its tree dirtied or committed to afterwards — earns one `_park_blocked_resume` comment carrying the paths and
   the reset target, recorded under `discussion_dirty` or `discussion_commits` by which probe fired. A `git status`
@@ -264,18 +278,23 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   itself a repair request, so the report is written once and every reply after it is held silently. No path here
   consumes the reply, so once the operator resets, the answer they already wrote is picked up on the next tick with
   no further action from them.
-- **Preflight** (two halves, both WITHOUT spawning). First, a `discussion_round_sha` on an unparked issue means a
-  round opened and never reached a disposition; if the checkout's HEAD has moved off it — or, when the directory is
+- **Preflight** (two halves, both WITHOUT spawning), on an issue none of this stage's parks stands on, with no
+  `discussion_publishing_sha` left standing by the resume above. First, whether
+  the checkout's HEAD has moved off `discussion_round_sha` — or, when the directory is
   gone, the tip of the recorded `discussion_round_branch` has, which is asked instead of whether the branch is ahead
-  of base so an issue relabeled here from a PR stage is not convicted of its dev's commits — that round committed, and
+  of base so an issue relabeled here from a PR stage is not convicted of its dev's commits. A moved tip does not say
+  who moved it: with no `discussion_round_open` standing it parks `discussion_commits` and publishes nothing, and with
+  one the commit is taken for that round's, and
   the tick settles that commit now rather than letting the next round adopt it as its own baseline. Settling it means
-  the same publication check the disposition runs: a valid plan is published exactly as the ended round would have
-  published it (restoring the checkout first when only the directory is gone), and anything else parks
-  `discussion_plan_invalid` naming what the branch carries. A
-  matching HEAD just means the withheld round left nothing, and the tick replays it as the pause promised. Second,
-  uncommitted changes already in the `issue-N` checkout park `discussion_stranded`: every park this stage writes
-  suppresses the next tick, so a dirty tree at the top of a tick
-  came either from a round that died before it could park on what it wrote or from the stage the issue was relabeled
+  the same publication check the disposition runs: a valid plan goes to the publication the ended round would have
+  reached (restoring the checkout first when only the directory is gone), its refusal of a plan with no recorded
+  session included, and anything else parks `discussion_plan_invalid` naming what the branch carries. A tip not found
+  moved stops nothing here, so a withheld round that left nothing is replayed as the pause promised. So is one that
+  did commit over an anchor recorded empty, `HEAD` having been unreadable as the round opened: no tip is found moved off
+  that. Second,
+  uncommitted changes already in the `issue-N` checkout park `discussion_stranded`: no park of this stage stands to
+  have reported them — a round that died before it could park on what it wrote may have left them, or the stage the
+  issue was relabeled
   out of — and `_ensure_worktree` force-removes a dirty checkout that carries no commits, which would destroy it. The
   park names the paths and leaves the tree untouched for the operator to inspect and reset. That read is the STATUS
   form (`_worktree_status`), not the path list: the list form maps its own failure to "no paths", which is exactly
@@ -284,8 +303,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   `discussion_unreadable_worktree` on the same terms, and the post-round write checks are entitled to their
   assumption that this preflight proved the tree empty. It is asked FIRST of the two halves, and a `HEAD` that will
   not resolve is the same answer: `rev-parse` reports failure as the empty string, empty compares unequal to every
-  anchor, so the commit question asked on it answers "a round of ours committed here" — and what follows that answer
-  is a publication of whatever the branch arrived carrying, under a session that wrote nothing. The anchor is
+  anchor, so the commit question asked on it answers "the tip has moved" — and what follows that answer with a round
+  in flight is a publication of whatever the branch arrived carrying, under a session that wrote nothing. The anchor is
   therefore compared only on a checkout that could be read, and a read that failed parks rather than being read
   either way.
 - **Action**: spawn one agent per tick (`agent_role="decomposer"`, `stage="discussion"`) — the configured
@@ -305,8 +324,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   that window leaves a pushed branch and an open PR that nothing pinned names. Lose the worktree and the local ref
   too — a restart, an operator's cleanup, a fresh clone — and a base rebuild would refuse the publication for a tip
   it cannot find and open another round over the top of the PR. So that window asks the remote: a branch that is
-  there is restored from, and "no such branch" (the push never landed) falls back to base, spends the marker, and
-  lets the conversation carry on.
+  there is restored from, and "no such branch" falls back to base. That settles only what the checkout is rebuilt from;
+  what the marker then comes to is the interrupted-publication resume's above.
 - **Prompt**: the opening round — and any later one with no `discussion_session_id` to resume — is given
   `_build_discussion_prompt` over the issue body, title, and trust-filtered thread; a round WITH a session id to
   resume is given `_build_discussion_followup_prompt` and passed `resume_session_id`, which quotes only the trusted
@@ -329,15 +348,21 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   checkout, so without that anchor a commit the ended round made becomes the new round's own baseline and reads as
   work the branch arrived carrying. `discussion_agent` and `discussion_session_id` are re-read from pinned state on
   every round after the first rather than re-resolved, so a `DECOMPOSE_AGENT` flip between two rounds can retarget
-  neither a replayed one nor a resumed one. `discussion_session_id` is staged after the spawn and rides the park's
-  write, so it never outlives the analysis it points at — and a round that was NOT resumed writes it either way,
-  absence included, since whatever it opened is a new conversation and an issue relabeled out of this stage and back
-  arrives unparked still carrying the previous one's id. The consumed watermark is staged after the pre-spawn write
-  for the same reason as the session id and lands with that same park: a round that never reaches a disposition is
-  replayed, and it has to be replayed against the same replies rather than against an answer already recorded as
-  read. Both round shapes stage one, over what their own prompt read — a resume consumes the batch it quotes, an
-  opening round the whole trusted thread the full prompt rebuilt, which it has to or the comments it just answered
-  would read as unanswered replies on the next tick. No developer or reviewer is ever spawned.
+  neither a replayed one nor a resumed one. `discussion_session_id` is staged after the spawn and rides the first write
+  the round's disposition makes, the park's or a publication's ahead of it, so a round that reached no disposition
+  leaves no id of its own — and a round that was NOT resumed writes it either way, absence included, since whatever it
+  opened is a new conversation and an issue relabeled out of this stage and back arrives unparked still carrying the
+  previous one's id. The consumed watermark is staged after the pre-spawn write for the same reason as the session id
+  and lands with that same write: a round that never reached a disposition leaves its replies unread, so a tick that
+  opens the round again, once the checkout and the marker above let one open, has the same replies to answer rather
+  than an answer already recorded as read. What it covers
+  follows the prompt the round was given: a follow-up on a recorded session consumes the batch it quotes, and a round
+  given the full prompt — an opening one, or one answering a reply with no `discussion_session_id` to resume — every
+  reply `session._new_trusted_replies` takes off the thread that prompt was built from, one its bound cut from the head
+  included (not a comment that reads as the orchestrator's own, as a trusted human's quoting the hidden marker does),
+  or the comments it just answered would read as unanswered replies on the next tick. A round whose prompt held no such
+  reply — an opening round's may hold none — leaves the watermark where it stood. No developer or reviewer is ever
+  spawned.
   `discussion_round_open` rides the pre-spawn write beside the anchor and says the round it describes has not
   reported yet; every park clears it, as does the one ending that writes records without parking -- the adoption of a
   pull request the humans have already decided.
@@ -356,10 +381,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   one direction
   knowable before it does: a resumed round keeps the id it is resuming, and a round resuming nothing drops whatever
   was pinned, since the conversation it opens has no id yet and the previous one's would otherwise be what a recovered
-  publication named. An opening round needs no such flag — it leaves the issue unparked, and an
-  anchor on an unparked issue already means a round opened and never reported — but a RESUMED round runs with the
-  previous park still durable, where that reading is unavailable. Without it, a resumed round that committed the
-  confirmed plan and was then paused or cut short would come back to the humans as a violation to reset away.
+  publication named. Without `discussion_round_open`, a round that committed the
+  confirmed plan and was then paused or cut short would come back to the humans as a violation to reset away, since a
+  moved tip does not say who moved it (**Preflight** above).
   A publication writes twice. `discussion_publishing_sha` goes first, on its own, naming the tip it is about to push:
   everything after that write can leave the world changed, so it is what makes a half-finished publication both
   recoverable and attributable, and it carries whatever the round staged beside it since those records describe the
@@ -368,28 +392,29 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   recovery adopts one they have already decided, since a "review the plan there" message would then be answering a
   verdict with instructions (`plan_terminal` reads those records on the next tick and finishes the issue instead).
   The records are `discussion_plan_path`
-  and `pr_number` (the pair the
-  hold at the top reads, and the pair that also tells the implementing stage its recorded PR is still a design however
-  that PR's head has moved since), `discussion_plan_sha` (the commit that PR carries — read against the PR's head once
-  the implementing handoff has retired the path record, so its merged-PR terminal does not take a plan being agreed to
-  for work having landed, and asking GitHub is what makes that answer right even for a tick that pushed onto the same PR
-  and died before recording it),
+  and `pr_number` (the pair the hold at the top reads, and the pair that also tells the implementing stage its recorded
+  PR is still a design however that PR's head has moved since), `discussion_plan_sha` (the checkout's tip as the
+  artifact was read, ahead of the publication and not read again before the records go down: the commit pushed, where
+  this stage pushed it, or, where a recovery adopted a pull request found by the marker's commit, whatever the checkout
+  stood on at that reading — read against the PR's head once the implementing handoff has retired the path
+  record, so its merged-PR terminal does not take a plan being agreed to for work having landed, and asking GitHub is
+  what makes that answer right even for a tick that pushed onto the same PR and died before recording it),
   `branch` (so a later checkout is restored from the ref the PR is open against: a recorded number with no branch
-  beside it is a record the live resolver refuses), and the round anchor moved onto the published tip — the branch's
-  new position is exactly what this stage now vouches for, and an anchor left behind would have the implementing
-  relabel guard convict the branch
-  of the commit this stage just published.
+  beside it is a record the live resolver refuses), and the round anchor moved onto that same tip — the position this
+  stage now vouches for, and an anchor left behind would have the implementing relabel guard convict the branch of the
+  commit this stage just published.
 - **Disposition** (in order): a launch that never became a process (`invoked=False` — the agent-run circuit refused
   it) is declined first of all, ahead of the pause and every reading under it: no head, tree, or reply below is
   about a process that did not exist, and a park in its name would overwrite the durable `agent_run_limit` one the
-  refusal took. Then a `paused` / `backlog` label applied mid-run, or an accounting left unresolved, suppresses every
-  disposition below and returns without writing anything of the round — its usage was accounted as it returned, at the
-  tracked spawn, an interrupted round's included, and buys the round no replay; the anchor above is what keeps that
-  safe for a round that committed. Otherwise `last_discussion_at` is stamped, then whether the commit question can
-  be answered at all — both ends of it are `HEAD` reads, and either failing parks `discussion_unreadable_worktree`
-  with nothing published, since the empty string a failed `rev-parse` returns compares unequal to the SHA the round
-  opened on and would publish the branch's existing commit as this round's — then the commit (a run that
-  wrote outranks how it ended, so it is judged before the timeout and before the response), then
+  refusal took. Then a `paused` / `backlog` label the issue read again carries, or an accounting left unresolved,
+  suppresses every disposition below and returns without writing anything of the round — its usage went to the
+  accounting checkpoint as it returned, at the tracked spawn, an interrupted round's included, and buys the round no
+  replay; the anchor above, where `HEAD` was read for it, is
+  what keeps that safe for a round that committed. Otherwise `last_discussion_at` is stamped, then whether the commit
+  question can be answered at all — both ends of it are `HEAD` reads, and either failing parks
+  `discussion_unreadable_worktree` with nothing published, since the empty string a failed `rev-parse` returns compares
+  unequal to the SHA the round opened on and would publish the branch's existing commit as this round's — then the
+  commit (a run that wrote outranks how it ended, so it is judged before the timeout and before the response), then
   `discussion_timeout`, then `discussion_dirty` — checked before the
   interruption guard and before the response, so a round that wrote outside the one path it may commit parks on what
   it wrote rather than
@@ -461,8 +486,9 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   either answers `PR_LOOKUP_UNREADABLE` rather than "no pull request carries this", because the
   amended-and-squash-merged PR this lookup exists to find has a moved head and a deleted branch, so
   the commit list is the only place it is still visible, and a walk that never reached it says only that nobody asked.
-  On that answer the publication stops where it stands — nothing pushed, nothing opened, nothing said on
-  the thread — after writing the marker, which is both what the next tick retries from and what persists the round's
+  On that answer the publication stops where it stands — nothing pushed and nothing opened, and nothing said on the
+  thread unless the issue has no session id, which parks `discussion_plan_unattributed` with no marker — after writing
+  the marker, which is both what the next tick retries from and what persists the round's
   own staged records (a session id a fresh round holds only in memory would otherwise be lost, and the retry would
   refuse the plan as unattributable). The retry is the next poll; a marker already standing on this tip under
   `discussion_publishing` is not rewritten, so a GitHub outage costs one read a tick and no pinned-comment edits.
@@ -484,16 +510,16 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   MOVED off the marker's commit takes the same three answers but holds the close back, because there the caller's
   other answer is an operator's reset — the remedy the stale-publication park asks for — and answering that park can
   mean closing the stray pull request as well as resetting the branch, so a close read as a verdict on the spot would
-  finish the issue on debris somebody was tidying. It is taken up once the reset has been ruled out (the branch is not
-  back at the anchor, or the remote still carries the commit), and then it IS the verdict: without that, a reviewer
-  who amends the plan and then closes it leaves an issue parked `discussion_stale_publication` for good — no
-  `pr_number`, no terminal label, no event, and no branch anything will reap. Neither DECIDED ending is parked with
-  the "review the plan there" message an open one earns: the humans have already decided, and the records go down on
-  their own for the terminal to speak from. An adopted PR is made to name the publishing session before it is
-  recorded, through the same check the
-  reuse below runs: the lookup proves branch, base and commit and nothing about who opened it, so a hand-opened pull
-  request on the plan's branch that a human merged or wrote on top of would otherwise be recorded as the artifact and
-  described by a body about something else. And nothing is adopted at all without a session to name — the same
+  finish the issue on debris somebody was tidying. It is taken up wherever no reset was established (the branch is
+  not back at the anchor, or the remote still carries the commit or could not be read), and then it IS the verdict:
+  without that, a reviewer who amends the plan and then closes it leaves an issue parked `discussion_stale_publication`
+  for good — no `pr_number`, no terminal label, no event, and no branch anything will reap. Neither DECIDED ending is
+  parked with the "review the plan there" message an open one earns: the humans have already decided, and the records
+  go down on their own for the terminal to speak from. An adopted PR is made to name the publishing session before it
+  is recorded, through the same check the reuse below runs: the lookup proves branch, base and commit and nothing
+  about who opened it, so a hand-opened pull request on the plan's branch that a human merged or wrote on top of would
+  otherwise be recorded as the artifact and described by a body about something else. And nothing is adopted at all
+  without a session to name — the same
   `discussion_plan_unattributed` refusal the push earns, asked here too because this path reaches a pull request
   BEFORE the push does: a round cut short before recording the conversation it opened would otherwise have its plan
   recorded as published and the PR body rewritten to say `session None`. That refusal is written once, since the
@@ -503,15 +529,19 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   rather than 422-ing. What that lookup returns is only known to be open on the branch, though — an issue can arrive
   here carrying a PR, an operator can open one by hand — so a reused PR whose body does not already name the
   publishing session has that body rewritten to the plan's; one that names it is left as it stands, annotations and
-  all. Its body names the `discussion_agent` backend and `discussion_session_id` that wrote the plan
-  and carries no closing keyword — what a merge meant is this stage's own terminal to record, and the keyword outlives
-  the label, so on a PR handed to a developer by a relabel it would let a merge of the plan alone close the issue as
-  finished work. The body says what deciding it does instead: merging finishes the issue `done`, closing it unmerged
-  finishes it `rejected`, and having the plan built is a relabel made before either. Its title comes from the plan
-  commit's own subject, less the tracked issue's own trailing reference — a plan commit ending in the discussed
-  issue's number does not put that number on the title, since the body beside it is already what says which issue
-  the plan is for — and `pr_opened` is emitted with `stage="discussion"` only on the branch that really opened
-  one. The label is untouched throughout: no `validating`, no `documenting`, no `in_review`.
+  all, a closing keyword a human wrote into it included. The body this stage writes, for a PR it opens or one already
+  there that it rewrites, names the `discussion_agent` backend and `discussion_session_id` that wrote the plan and
+  carries no closing keyword — what a merge meant is this stage's own terminal to record, and the keyword outlives the
+  label, so on a PR handed to a developer by a relabel it would let a merge of the plan alone close the issue as
+  finished work. That body says what deciding it does instead: merging finishes the issue `done`, closing it unmerged
+  finishes it `rejected`, and having the plan built is a relabel made before either. A reused PR keeps its own title;
+  the title of one opened here is the subject of the branch's oldest commit where that reads `<prefix>: <subject>`, and
+  the issue's title otherwise, prefixed where it does not read so. Each is weighed with the discussed issue's own
+  reference already taken out of the run of ` (#N)` references it ends in (`titles._pr_title_from_commit_or_issue`), so
+  a plan commit ending in that reference does not put it on the title — the body beside it is already what says which
+  issue the plan is for — and `feat: (#N)`, with nothing left after its colon, falls back to the issue's title.
+  `pr_opened` is emitted with `stage="discussion"` only on the
+  branch that really opened one. The label is untouched throughout: no `validating`, no `documenting`, no `in_review`.
   When the stage records an open plan PR, new or recovered, it parks the issue under `discussion_plan_published`
   (`stages/discussion/publication_parks.py`). The notice names the file and PR, confirms that the branch changes
   only that file, and asks humans to review the plan there and relabel the issue to `workflow:implementing` when
@@ -526,7 +556,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   as consumed would mean it is answered never. That funnel is also where the emitted `park_awaiting_human` record
   and its analytics row pick up their bounded correlation: the road the tick came off (`discussion_round` for a tick
   opening the conversation's round, `discussion_resume` for one answering a reply into this stage's own park),
-  `agent_role="decomposer"`, the `pr_number` of the plan's own PR — read off the plan path and the number together,
+  `agent_role="decomposer"`, the pinned `discussion_session_id`, the `pr_number` of the plan's own PR — read off the
+  plan path and the number together,
   exactly as the round gate reads it, so a developer's PR the issue merely arrived carrying is not reported as this
   conversation's — and the `sha` of the commit the artifact stands on, `discussion_publishing_sha` while a
   publication is in flight and `discussion_plan_sha` otherwise, so a failed push or a stale publication names the
@@ -558,8 +589,8 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   graph edge, so it arrives as an operator relabel and is screened by the read-only guard in
   `workflow/stages/implementing/read_only_relabel.py` — over the readings `relabel_hazard.py` takes, against the tips
   `relabel_evidence.py` can vouch for, and refused through `relabel_refusal.py`: a `discussion_*` park whose worktree
-  is dirty, whose recorded branch no longer sits at the SHA the round anchored on, or whose CHECKOUT is on a commit no
-  record vouches for, re-parks as `discussion_unsafe_relabel` rather than
+  is dirty, or whose recorded branch or CHECKOUT is on a commit no record vouches for, re-parks as
+  `discussion_unsafe_relabel` rather than
   letting the recovered-worktree shortcut take that work for a dev implementation; a clean one clears the park and the
   dev spawns fresh. The checkout is read for its own `HEAD` as well as the branch, and one detached or on another branch
   is refused ahead of that read. An unreadable `HEAD` counts against it for
@@ -584,12 +615,12 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
   merged, it would close the issue as `done`, delete the branch the plan is sitting on, and leave the marker standing
   on an issue nothing comes back for. A round that died before committing anything is handed over like any clean
   park, and its records are retired with it, after which the terminals run against a state that no longer claims an
-  unfinished conversation. A published plan passes that screen because publication moved the anchor
-  onto the tip it pushed, so the branch carrying the plan commit is exactly what the record certifies — and when that
-  plan PR has MERGED the handoff anchors the checkout on the base instead of leaving it there, since the design landed
-  along with everything else that has since, and the baseline the handoff records would otherwise freeze the branch
-  behind the one it is being built for. The anchor is
-  checked whatever the branch's relation to base now is — a reset all the way to base
+  unfinished conversation. A published plan passes that screen because publication moved the anchor onto the tip its
+  artifact was read at, so a branch still at that tip is exactly what the record certifies — and when that plan PR has
+  MERGED the handoff anchors the checkout on the base instead of leaving it there, since the design landed along with
+  everything else that has since, and the baseline the handoff records would otherwise freeze the branch behind the one
+  it is being built for. The anchor is checked whatever the branch's relation to base now is — a reset all the way to
+  base
   is not ahead of base, but on a PR-backed issue it discarded the very commits the round was certified against — while
   a recorded ref that no longer exists is not a violation, since nothing local is left to attribute and the checkout is
   rebuilt from the PR head. A plan PR that has MERGED takes the older ahead-of-base question back, and has to: its own
@@ -659,7 +690,7 @@ the per-issue checkout only has to survive a tick when an unsafe park keeps it f
 
 The two stages share their shape and part on what a round may leave behind: an operator-applied bare label nothing
 routes into, the decomposer's backend under a pin of the conversation's own (`question_agent` / `discussion_agent`
-and their session ids, each an independent pair), a park that suppresses the next tick until a trusted reply arrives,
+and their session ids, each an independent pair), a park no agent runs under until a trusted reply arrives,
 the read-only base-sync gate, no developer and no reviewer at any point, and the same guard screening a relabel to
 `workflow:implementing` — around a question that never writes and a discussion that writes once. What each prompt
 grants and forbids, and why the plan the relabel hands over is an artifact nothing downstream parses, are in

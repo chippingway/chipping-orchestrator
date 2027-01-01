@@ -2,54 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The documenting stage's own verification of the head a final docs pass completed on, staged as its completion.
 
-The approval that moved the label here was of one review subject, and the
-evidence it rests on answers for the head it was given over -- or the head
-its squash published, through that squash's carry. A pass that publishes a
-docs commit leaves the pull request on a head none of it is about, and the
-review of the approval is not asked again for it. So what that head needs is
-verification of its own, taken here, by the stage that moved it, and recorded
-apart from the approval (`verifies_final_head`): the completion record
-(`final_docs_records`) naming the approved subject, the head the pass was
-entered on, the head it completed on, and how that head is verified -- the
-approved subject, the settled report and its source commit, and the evidence
-the approval rests on left exactly as they are.
-
-How depends on the head and the configuration, read once:
-
-- The entry head unchanged -- a pass that published nothing -- is RETAINED:
-  the current evidence, which the approval rests on, is named as it stands,
-  with its own provenance, a squash's carry still naming the approved commit
-  as the one tested. Nothing runs and nothing is minted; whether that evidence
-  still proves is the proof's (`final_docs_proof`).
-- A changed head under an empty `VERIFY_COMMANDS` is UNCONFIGURED: nothing is
-  configured, so nothing is required, nothing runs, and nothing is recorded as
-  having passed -- the record names no evidence, and proves only while the
-  configuration stays empty.
-- A changed head under a configuration is EXECUTED: the configured commands
-  run on this issue's checkout through the verify runner
-  (`git/verification/runner.py`), and only a run of exactly the final head,
-  under exactly the configuration read for it, says anything about it -- a
-  baseline that is another commit or context is MOVED, whatever it passed or
-  failed. A run `verification_local_runs` binds is minted as an
-  orchestrator-executed transaction answering for the final head over the
-  approved review -- the tested commit the final head itself -- and recorded
-  beside the completion naming it, so the dispatcher's existing
-  reconciliation proves, publishes, and settles it like any other
-  (`verification_transaction`): a lost post response is found again by its
-  receipt, and a refused or unconfirmed settlement leaves it owed for the next
-  tick. Any other run is FAILED -- the configured commands did not pass on the
-  final head, or could not be shown to -- and records nothing, the run kept
-  whole so its failing command and output stay actionable; a run that passed
-  and still binds nothing records nothing either.
-
-Nothing here writes. What is staged on the state in hand -- the completion,
-and for EXECUTED the transaction, with whatever the transaction abandons into
-history and the revision floor it raises (`OWNED`) -- is measured against the
-comment first, the transaction's own settlement and later invalidation
-included (`verification_record_state`), and the pass's completion lands it
+Nothing here writes. What is staged on the state in hand is measured for room
+on the comment first, and the pass's completion lands it
 (`final_completion`), owning those fields and decided on every record the
-evidence is bound through (`VERIFIED`). Staged nowhere, nothing authorizes a
-completion: a missing or malformed record proves nothing.
+evidence is bound through (`VERIFIED`).
+
+What each verification records, and what a run of the final head binds as, are
+in `docs/state-machine.md#pinned-state` ("Pinned state", under its
+final-documentation completion).
 """
 from __future__ import annotations
 
@@ -86,10 +46,8 @@ OWNED = (
     _records.REVISION_FLOOR,
 )
 
-# The guarded commit landing what was staged, alone or within a completion
-# that owns and is decided on more: owning `OWNED`, and decided on every
-# record the evidence is bound through (`verification_durable`), which the
-# approval, the settled report, and the evidence the decision read are among.
+# What a commit landing what was staged has to own and be decided on at least:
+# the completion it lands in takes both in beside its own.
 VERIFIED = ReportWrite(owned=frozenset(OWNED), decided_on=frozenset(_durable._BOUND_RECORDS))
 
 
@@ -97,12 +55,14 @@ class FinalRoute(StrEnum):
     """What verifying a final head came to.
 
     RECORDED staged the completion, and for an executed run its transaction.
-    FAILED ran the configured commands on the final head without passing.
-    MOVED ran them on something other than the final head under the
-    configuration read for it. UNBOUND found nothing a completion could
+    FAILED is a run that took the final head as its baseline and did not pass,
+    one refused over an unclean tree before any command included. MOVED is a
+    run of any other baseline or configuration, an unreadable baseline
+    included. UNBOUND found nothing a completion could
     follow or rest on: no approval or settled report to bind, no current
-    evidence to retain, or a passing run that binds nothing. UNRECORDED found
-    no room on the comment, or nobody could say which revisions were spent.
+    evidence to retain, a passing run that binds nothing, or a completion that
+    would not read back whole. UNRECORDED found no room on the comment, or a
+    transaction its owner would not mint or record.
     Only RECORDED stages anything.
     """
 
@@ -130,11 +90,11 @@ class FinalOutcome:
 
 
 def verifies_final_head(ctx: _models._DocumentingContext, entry_head: str, final_head: str) -> FinalOutcome:
-    """Verify the head a pass entered on `entry_head` completed on, `final_head`, and stage how; nothing is written.
+    """Stage how `final_head`, which a pass entered on `entry_head` completed on, is verified; nothing is written.
 
     The approval the completion follows is the one `ctx.state` records now.
-    Staged on `ctx.state` only where RECORDED; the caller lands it through
-    `VERIFIED`, or a completion owning and decided on as much.
+    Staged on `ctx.state` only where RECORDED; the caller lands it through a
+    write owning and decided on at least what `VERIFIED` is.
     """
     approved = ctx.state.get(APPROVED_SUBJECT)
     if not isinstance(approved, dict):
@@ -149,7 +109,7 @@ def verifies_final_head(ctx: _models._DocumentingContext, entry_head: str, final
 
 
 def _retained(state: PinnedState, final: _final_docs.FinalDocs) -> FinalOutcome:
-    """Stage `final` naming the current evidence as it stands; UNBOUND where there is none."""
+    """Stage `final` naming the current evidence as it stands; UNBOUND where none reads."""
     current = _settlement.read_current_evidence(state)
     if current is None:
         return FinalOutcome(FinalRoute.UNBOUND)
@@ -164,8 +124,7 @@ def _executed(
 
     The run answers for the approved review at the final head
     (`FinalDocs.final_target`), and has to have tested exactly the final head
-    under exactly `configured` (`FinalRoute.of_run`). A passing run that
-    binds nothing is UNBOUND.
+    under exactly `configured` (`FinalRoute.of_run`).
     """
     target = final.final_target(ctx.state)
     if target is None:

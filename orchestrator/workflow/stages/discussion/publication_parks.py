@@ -1,24 +1,13 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The endings a reading of the committed plan earns, refused or published.
+"""The endings a round's commit earns, published or not.
 
-Every park here has an artifact to report on, so every one of them quotes the
-same reading of it. Only the published plan touches the round anchor, and it
-moves it forward onto the commit it just put on a PR -- the one case where the
-branch's new tip IS what this stage vouches for. Every refusal leaves the
-anchor exactly where the round opened it, because a commit is precisely when
-that number has to survive: it is the only recorded point that separates what
-the agent wrote from what the branch already carried, so it is both the reset
-target these parks quote and what the implementing relabel guard measures the
-branch against once the operator has reset. Clearing it on the way out would
-leave a PR-backed issue with commits ahead of base and nothing left to certify
-them, refused forever with no non-destructive way back.
-
-The two refusals of a committed artifact are distinct and share one reason
-code. Both mean the branch is not the plan file alone, and both quote the same
-reading of it, but one is a round reporting on itself and the other is a commit
-found by a tick that opened no round at all -- so the operator is told which,
-and told why nothing ran this time.
+`_park_unpublishable_plan` and `_park_recovered_commit` are distinct and share
+one reason code: one is a round reporting on itself and the other is a commit
+found by a tick that opened no round at all, so the operator is told which, and
+told why nothing ran this time. When each ending is taken is in
+`docs/state-machine.md#_handle_discussion-label-discussion`
+("`_handle_discussion`").
 """
 from __future__ import annotations
 
@@ -51,13 +40,7 @@ def _park_unpublishable_plan(
 def _park_recovered_commit(
     run: _models._DiscussionRun, artifact: _models._PlanArtifact,
 ) -> None:
-    """Park on a commit a round left without ever reaching a disposition.
-
-    The round that made it was withheld or cut short before it could say so,
-    so this park is the first time the commit is named. It runs INSTEAD of a
-    new round, which is what stops the next one from opening on the commit and
-    reporting it as work the branch arrived carrying.
-    """
+    """Park on a commit a round left without ever reaching a disposition."""
     _parks._park_discussion(
         run,
         _park_messages._unpublishable_plan_message(
@@ -77,11 +60,8 @@ def _park_published_plan(
 ) -> None:
     """Hand back an issue whose agreed design is now on a PR to review.
 
-    Still a park, and still under this stage's own prefix: the label does not
-    move, and what happens next is a human's -- reviewing the plan, then
-    relabeling the issue to have it built. The comment says both, because an
-    issue that keeps its `discussion` label while its stage has stopped
-    opening rounds is otherwise indistinguishable from one waiting on an
+    The comment says no further round opens, because an issue that keeps its
+    `discussion` label is otherwise indistinguishable from one waiting on an
     answer.
     """
     _parks._park_discussion(
@@ -100,19 +80,7 @@ def _park_published_plan(
 def _park_unattributed_plan(
     run: _models._DiscussionRun, artifact: _models._PlanArtifact,
 ) -> None:
-    """Report a valid plan with no conversation to publish it under.
-
-    The artifact passed every check the branch can answer; what it has no
-    answer for is which discussion produced it, and that is what the PR body
-    exists to say. It happens when a backend hands back no session id, and
-    when a round that opened a new conversation is cut short before it can
-    record the one it opened.
-
-    The remedy is a re-run, so the message asks for the reset that makes one
-    possible: the commit has to come off the branch before a round may open on
-    it, and the round that follows writes the same plan under a session a
-    reviewer can follow back.
-    """
+    """Report a committed plan with no conversation to publish it under."""
     _parks._park_discussion(
         run,
         f"{config.HITL_MENTIONS} the agreed plan is committed in "
@@ -135,21 +103,10 @@ def _park_stale_publication(
     in_flight: str,
     published: bool,
 ) -> None:
-    """Report a publication whose commit the branch has moved off.
+    """Report a publication the checkout cannot finish as it stands.
 
-    Named rather than described, both SHAs: the one that was checked and
-    pushed for, and the one the branch is on instead. Restoring the first is
-    what lets the publication finish on its own next tick, which is why it is
-    the remedy offered before the one that ends the conversation's artifact.
-
-    What the remote holds decides the rest of it, because it decides whether
-    the other remedy is even available. With nothing of ours on that branch, a
-    local reset ends the plan and the message can offer it. With the commit
-    still out there -- pushed from a checkout whose ref never moved, or left by
-    a tick that died after opening the pull request -- the plan is published
-    whatever this tree says, so telling an operator to reset would tell them to
-    lose track of a PR that stays open either way. That one is dropped where it
-    really lives, and this stage will not spend the record until it is.
+    Only where `published` is False is a local reset offered to drop the plan.
+    What it says of the remote is `recovery._publication_on_the_branch`'s.
     """
     branch_tip = artifact.head_sha or _UNREADABLE_TIP
     _parks._park_discussion(
@@ -172,16 +129,14 @@ def _park_diverged_plan_branch(
 ) -> None:
     """Report a remote branch this publication is not allowed to overwrite.
 
-    Shares the failed-push reason because the operator's way out is the same
-    one: the plan is still committed, nothing was published, and a reply
-    retries the publication once the remote and the branch agree again. What
-    differs is why, so the message names the tip that is there -- or says the
-    remote could not be read at all, which is not the same as a remote that
-    moved and must not be reported as one.
+    `remote_tip` is None for a remote that could not be read at all, which is not
+    the same as a remote that moved and must not be reported as one.
 
-    Written every time rather than once, unlike the repair parks: each tick
-    that reaches here has taken a fresh reading of a remote somebody else is
-    moving, and the answer an operator needs is the current one.
+    Written every time rather than once: each tick that reaches here has taken a
+    fresh reading of the remote, and the answer an operator needs is the current
+    one. That is why it takes the failed push's reason, which waits for a reply:
+    under any other, `recovery._finish_interrupted_publication` would bring every
+    tick back here to say it again.
     """
     if remote_tip is None:
         found = (
@@ -211,13 +166,9 @@ def _park_diverged_plan_branch(
 def _park_failed_plan_push(
     run: _models._DiscussionRun, artifact: _models._PlanArtifact,
 ) -> None:
-    """Report a valid plan that could not be pushed, and what to do with it.
+    """Report a valid plan whose push failed, and what to do with it.
 
-    The commit is left exactly where it is: it is the agreed design, and the
-    remedies are ordered so the destructive one is last. A reply on this park
-    retries the publication -- the branch still carries the same publishable
-    artifact -- so an operator who fixes the token, the network, or the remote
-    can say so on the thread instead of resetting the plan away.
+    The remedies are ordered so the destructive one is last.
     """
     _parks._park_discussion(
         run,

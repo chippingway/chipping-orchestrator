@@ -96,7 +96,7 @@ per-stage behavior is in
   (`workflow/stages/implementing/completion_roads.py`), whatever the session it named. An operator's `paused` or
   `backlog` landing during the run then withholds everything else that run would have written, and once the control
   is removed the dispatcher's recovery pins the command it ran, settles the session as that run's tick would have --
-  a retired id never restored -- consumes exactly what it was handed, and publishes its commit under the captured
+  a retired id never restored -- consumes exactly what it was handed, and carries its commit on under the captured
   report, with no second developer run
   ([recovery](../state-machine/delivery-stages.md#the-captured-completion-recovery-every-dispatch)). So do the two
   resumes a reviewer's `CHANGES_REQUESTED` hands its fix through: the one its handoff launches
@@ -272,9 +272,8 @@ per-stage behavior is in
   the capture and nothing else of the run -- no guidance consumed, reply repaid, generation advanced, park cleared,
   authorization withdrawn, notice posted, label moved, child created, or publication made -- until the dispatcher's
   recovery finishes it with no developer run (`workflow/stages/decomposition/captured_revision.py`). An `ACK:`, a
-  question, and a run that failed or did not finish capture nothing and keep their accounting alone. What the road
-  freezes and how a held one is finished is under
-  [what the humans can still change](#what-the-humans-can-still-change-while-a-candidate-is-frozen).
+  question, and a run that failed or did not finish capture nothing. What the road freezes and how a held one is
+  finished is under [what the humans can still change](#what-the-humans-can-still-change-while-a-candidate-is-frozen).
 
 Which session each role's next run is locked to -- the command pinned under `dev_agent`, `decomposer_agent`,
 `question_agent`, `discussion_agent`, or `late_agent`, and the session id beside it -- is read by one owner,
@@ -2014,9 +2013,8 @@ issue this orchestrator opened counts — a body is a field anyone can paste int
 split or its parent's recovery seeds it, adding to that record and clearing `awaiting_human` in the same write, or a
 human writes that seed and clears the park by hand. A restart an operator authorizes on the child's own cancelled cycle
 keeps the seed — the parent link and the ancestry, pointer included, and nothing of the cycle's candidate — so the
-restarted child is not held for a seed its split did write. A child whose pinned comment will not parse is held too,
-with nothing written over that comment and nothing said but the log on every tick, since the park's own write would
-replace whatever it carries.
+restarted child is not held for a seed its split did write. A child whose pinned comment will not parse never reaches
+this question: the dispatch stops at its admission, with nothing written over that comment and nothing said but the log.
 
 ### What a close mid-cycle ends, and what it still settles
 
@@ -2368,22 +2366,21 @@ capture and uses strict edits while the capture is pending. It records the park 
 the guidance it consumed in a guarded commit based on the frozen handoff. Advancing the generation prevents both
 that commit and the handoff. Recovery checks the close latch and admission again after locating the pinned comment.
 A new control, close, edit or move during either read blocks the write. A close seen by any issue fetch during
-recovery, including initial admission, or recorded by the latch cancels the cycle on that dispatch. Reopening the
-issue cannot revive the capture. If the comment cannot be read or the cancellation write fails, the process keeps
-the close latched for this cycle so later checks still end it.
+recovery, including initial admission, or recorded by the latch asks for the cycle's cancellation on that dispatch. Once
+that lands, reopening the issue cannot revive the capture. If the comment cannot be read or the cancellation write
+raises, the process keeps the close latched for this cycle so later checks still end it.
 The handoff is frozen over the split's children and ledgers at the launch, so one recorded since retires the
 capture, and a head read again as anything but the commit the capture froze reconciles nothing. Behind a settled
 capture, every whole-state write the recovery's owner read makes lands as a guarded commit decided on what the
 handoff froze and asked the issue's controls again, and the read asks of the issue it fetches: an obligation recorded
-since, a control, or a relabel writes and says nothing more, while a close outranks any hold and ends the cycle, the
-read left owed for the tick after the control comes off; each notice its settlement says -- the unreadable owner's park
-included -- goes out only behind that settlement's own write, over the issue read once more as open and unheld, and
-otherwise stays owed. Guidance written since, a generation moved, a reply an operator
-made owed
+since, a control, or a relabel writes and says nothing more, while a close outranks any hold and asks for the cycle's
+cancellation, the read left owed for the tick after the control comes off; each notice its settlement says -- the
+unreadable owner's park included -- goes out only behind that settlement's own write, over the issue read once more as
+open and unheld, and otherwise stays owed. Guidance written since, a generation moved, a reply an operator made owed
 that the run was never quoted, a handoff the pair now owes, or a checkout moved off the commit reported on retires the
-capture instead, the new obligation left standing; a close cancels the cycle with nothing of it finished, and a
-restart's projection drops it. Nothing of the capture approves the candidate, creates a child, or licenses publication,
-and every later launch still meets the budgets it always did.
+capture instead, the new obligation left standing; a close asks for the cycle's cancellation with nothing of it
+finished, and a restart's projection drops it. Nothing of the capture approves the candidate, creates a child, or
+licenses publication, and every later launch still meets the budgets it always did.
 
 A reconciliation that could not
 be completed parks (`late_revision_dirty` / `late_revision_unmeasured`) with the generation exactly as it was, and a

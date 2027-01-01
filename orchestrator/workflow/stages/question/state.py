@@ -1,26 +1,12 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The park reasons, pinned-state keys, and run identity the question owners share.
+"""The park reasons, pinned-state keys, notice wording, and run identity the question owners share.
 
-The reasons and keys go into the pinned JSON comment live issues already carry,
-so renaming one is a migration rather than a refactor -- and two of them are
-read from outside this package as well: `workflow/stages/implementing/` refuses
-a `question` -> `implementing` relabel by matching the `question_` prefix, and
-the `question_agent` / `question_session_id` pair is what keeps a multi-turn
-Q&A locked to the backend that answered its first round.
-
-`_UNSAFE_QUESTION_PARKS` is the set that decides a tick's cleanup policy before
-it runs anything: those three are the outcomes where the agent left something on
-disk, so the worktree has to survive for an operator to inspect.
-
-`_QUESTION_STAGE` is not pinned state at all: it is what an audit event and an
-analytics row attribute a run to, and the role the stage's own agent answers
-under. The two route names beside it are the same kind of value -- the road a
-tick reached its park from, which a park's record carries because nothing
-downstream can re-derive it. The stage on that record says which handler wrote
-the park, never whether the conversation was being opened or answered, and the
-flag that told those apart is cleared by the resume itself on its way to the
-disposition.
+The reasons and keys are a current format
+(`docs/contracts.md#c-03-persisted-and-externally-consumed-formats`). The `question_` prefix is
+matched from outside this package as well, by the guard `workflow/stages/implementing/` puts on
+a relabel from this stage to its own. `_UNSAFE_QUESTION_PARKS` are the parks whose worktree is
+kept to inspect.
 """
 from __future__ import annotations
 
@@ -36,10 +22,8 @@ _QUESTION_SESSION_KEY = "question_session_id"
 
 # What every park notice of this stage opens on, after the HITL mentions, and
 # the fixed wording each of the five carries around its free parts: the two
-# that carry a count are spelled on both sides of it. The reply reader takes a
-# notice the ledger has evicted as ours only where the whole comment is one of
-# them, under whatever mentions it went out with, so the notices and that
-# reader spell them once.
+# that carry a count are spelled on both sides of it. The reply reader matches
+# a whole notice by the same wording (`session._NOTICE`).
 _NOTICE_OPENING = "question agent "
 
 _NOTICE_LEFT = f"{_NOTICE_OPENING}left "
@@ -67,8 +51,8 @@ _NOTICE_COMMITTED = (
     "refusing to push. Reset the worktree before resuming."
 )
 
-# The label the silent notice's stderr block goes out under, which that reader
-# matches the block's label and exit-code lines by.
+# The label the silent notice's stderr block goes out under, which
+# `session._NOTICE` matches the block's label and exit-code lines by.
 _DIAGNOSTICS_LABEL = "Question agent"
 
 _QUESTION_ANSWER = "question_answer"

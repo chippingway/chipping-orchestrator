@@ -2,51 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finish a captured requirements-drift resume on `in_review` the recovery admitted, with no developer run.
 
-A body edit on an approved pull request resumes the developer on its own road
-(`drift`), launched on the drift road (`implementing/drift_road`), and a
-return a live hold, a lost write, or a restart kept from its disposition is
-handed here. It is finished by that very disposition (`drift._dispose_drift_result`)
-once what its tick settled around the run is staged from the capture
-(`implementing/captured_drift.settled_resume`), beside the move to
-`validating` the edit owes -- the marker its tick stages with the refreshed
-requirements before the run, so no write may make the baseline durable
-without it. The report then goes through the existing drift outcome, the
-delivery, the size gate, and the exact-revision publication; a pushed fix,
-an `ACK:`, and a report with no commit hand the issue back to `validating`
-with `review_round` reset, the round accounting this stage keeps, and a park
-leaves that move owed for `validating`'s reply road.
-
-The disposition needs the pull request it reads, and the carry of the shared
-IssueComment cursor ahead of the report re-reads both surfaces, each a request
-of its own behind the admission's readings. So this owner fetches the pull
-request and runs the disposition inside `captured_rereads.rereads`: every
-reading a handoff's effect stands on is taken again immediately before the
-report is handed on, behind all of those requests, and a control applied, a
-label moved, a close, an edit, a checkout moved, or a push meanwhile holds the
-capture with nothing written, for the next dispatch to decide afresh. A pull
-request that would not read holds it too.
-
-What the run's prompt delivered is settled as the capture froze it -- the
-issue thread's half of the reading, as this road settles it, its bound
-holding the reply boundary below what the excerpt cut -- and the carry of the
-shared IssueComment cursor behind it crosses this orchestrator's own posts,
-the delivered stretch, and the comments that prompt quoted on either surface:
-the capture froze the stretch of each it read (`delivered`), and the comments
-inside them are read back into the record the carry alone is handed
-(`_DriftResume.carried`), as its own tick's carry is handed the prompt's
-record. A comment written after the prompt was read is numbered past those
-stretches, so it stays above the cursor for the next scan; a surface that
-would not read -- the read-back here, or the carry's own read of both
-surfaces ahead of the report -- holds the capture with nothing written,
-since a report handed on past a carry that never ran would leave the feedback
-its prompt quoted to buy a fix round.
-
-The head the run left is the capture's own source, which the admission read
-the checkout as, rather than a second reading of the checkout
-(`validating/drift_reports._proved_ahead_of_the_handoff`): a head that will
-not read again behind the admission would recast a commit as a report with
-no code. A checkout that really moved is refused by the gate, which proves it
-again, and by the admission read again before the handoff.
+It is finished by the live tick's own disposition (`drift._dispose_drift_result`),
+run inside `captured_rereads.rereads`: the pull request fetched here and the
+carry's reads of both surfaces are requests behind the admission's readings. What
+is staged from the capture, what the carry crosses, and what holds the capture are
+in `docs/state-machine.md#pinned-state` ("The captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -70,7 +30,10 @@ _ONE_STRETCH = 2
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:
-    """Finish the admitted capture through the stage's drift disposition; True, since this tick is its."""
+    """Finish the admitted capture through the stage's drift disposition, or hold it.
+
+    Always True: the tick is the capture's.
+    """
     context = _context(admitted)
     carried = None if context is None else _carried(context, admitted)
     if carried is None:
@@ -107,15 +70,11 @@ def _context(admitted: _recovery_models.AdmittedCompletion) -> _models._InReview
 def _carried(
     context: _models._InReviewContext, admitted: _recovery_models.AdmittedCompletion,
 ) -> _delivery_records.PromptDeliverySnapshot | None:
-    """The record the cursor carry is handed: what the run's prompt quoted on either surface, read back; None unread.
+    """The record the cursor carry is handed: the comments inside the captured stretches, read back; None unread.
 
-    Read back over the stretches the capture froze
-    (`implementing/drift_road.DriftReading.over_both_surfaces`): the issue
-    thread's, above what its excerpt left out and through the newest comment
-    it read, and the pull request conversation's, through the newest comment
-    it quoted there. Every comment still inside them was quoted, or is
-    nobody's input, and one written since the prompt was read is numbered
-    past them, so it stays out of this record.
+    Whose those comments may be is `drift_delivery._quoted_back`'s to say. A
+    capture with no frozen stretch hands the frozen reading, which names no
+    comment.
     """
     stretches = admitted.capture.handoff.delivered
     if not stretches:
@@ -132,7 +91,9 @@ def _carried(
 
 
 def _read_back(context: _models._InReviewContext, stretches: tuple) -> tuple[list, list]:
-    """The comments inside `stretches` on the issue thread and, where they name one, the pull request conversation."""
+    """The comments inside `stretches` on the issue thread and, where they name one, among the
+    unread conversation `drift._drift_unread_pr_conv` reads of the pull request.
+    """
     pinned = context.state.comment_id
     read = context.gh.comments_after(context.issue, stretches[0], state_comment_id=pinned)
     thread = _inside(read, stretches)

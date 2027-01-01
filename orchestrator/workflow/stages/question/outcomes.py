@@ -1,35 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What a finished question run left behind, in the order that matters.
+"""What a finished question run left behind, and the park it earns.
 
-The live pause comes first and writes nothing, because every mutation below it
--- the timestamp, the session id already retained, the reply consumed -- has
-to replay identically on the next active tick. The run's usage is no part of
-that: it was accounted as the run returned, at the tracked boundary
-(`usage._run_agent_tracked`), a killed or timed-out run's included, and an
-answer held here buys no replay by it. A run whose accounting stayed
-unresolved is held beside the pause, since its disposition writes the state
-that accounting is laid on. Then the timeout, which keeps its worktree: a
-killed run may have been mid-edit.
-
-Everything after that is the read-only contract. New commits and a dirty tree
-are inspected BEFORE interruption and before the answer, so a run that wrote
-despite the prompt parks on what it wrote rather than on what it said -- an
-operator needs the tree to look at, and the implementing stage's relabel guard
-needs the `question_*` reason to refuse shipping those changes as dev work. Only
-a clean tree gets to be an answer, and an empty message on a clean tree is a
-backend failure wearing an answer's clothes, which is why that park is the one
-carrying stderr diagnostics.
-
-A launch that never became a process is the exception to that ordering, and it
-comes before even the pause. There is no tree reading it can be blamed for: a
-checkout dirty from some earlier run is not its doing, and a `question_dirty`
-park in its name would overwrite the durable park the refusal itself took.
-
-Assessment and routing are split because the park has to be selected before any
-of it is published: the cleanup policy the outcome carries is applied by the
-caller first, so an exception while posting the park comment still leaves the
-right tree on disk.
+Assessing a run publishes nothing, so the caller can apply the outcome's cleanup
+policy before the park is asked for. Which outcome earns which park is in
+`docs/state-machine.md#_handle_question-label-question` ("`_handle_question`").
 """
 from __future__ import annotations
 
@@ -53,11 +28,14 @@ log = logging.getLogger("orchestrator.workflow")
 def _assess_question_outcome(
     run: _models._QuestionRun, question_result: AgentResult,
 ) -> _models._QuestionOutcome:
-    """Inspect a completed agent run in the stage's required order."""
-    # A launch that never reached a process is declined ahead of everything,
-    # because everything below reads a worktree or a message for what THIS run
-    # left -- and it left nothing. The refusal has already been recorded
-    # wherever it was decided.
+    """Inspect a completed agent run in the stage's required order.
+
+    An outcome with no park is a run whose disposition stays unwritten: one never
+    invoked, one held by a pause or an unsettled accounting, or one the
+    interruption guard takes where the worktree checks ahead of it found no change.
+    """
+    # A launch that never reached a process is declined ahead of everything: it
+    # left nothing in the worktree or the message for what follows to read.
     if _guards._ignore_if_never_invoked(run.issue, question_result):
         return _models._QuestionOutcome(None, run.keep_worktree)
 
@@ -81,8 +59,10 @@ def _assess_question_worktree(
     """Classify a completed, non-timeout run from its worktree and answer.
 
     Read-only violations (new commits / dirty tree) take precedence over
-    interruption so a killed run that changed the tree still leaves an
-    inspection target for the operator.
+    interruption so a killed run whose changes they find still leaves an
+    inspection target for the operator. Neither proves the checkout unchanged: a
+    commit count or a status that would not read finds nothing. An empty message
+    past both is taken for a backend failure.
     """
     worktree = _worktree_paths._worktree_path(run.spec, run.issue.number)
     if _worktree_creation._has_new_commits(run.spec, worktree):
@@ -110,9 +90,8 @@ def _assess_question_worktree(
 def _park_dirty_question(
     run: _models._QuestionRun, dirty_files: tuple[str, ...],
 ) -> None:
-    # One line an item, and no backtick in it but an escaped one, a path git
-    # hands back with either in it included, so the list keeps the shape the
-    # reply reader knows the notice by.
+    # One line an item, a newline or a backtick in its path written escaped, so
+    # the list keeps the shape the reply reader knows the notice by.
     escaped = [file_path.replace("\n", r"\n").replace("`", r"\`") for file_path in dirty_files]
     files_markdown = _messages._capped_paths(
         escaped, cap=10, joiner="\n", closing="- ... ({} more)", bullet="- ",
@@ -159,7 +138,7 @@ def _route_question_outcome(
     question_result: AgentResult,
     outcome: _models._QuestionOutcome,
 ) -> None:
-    """Persist the park selected by `_assess_question_outcome`."""
+    """Take the park selected by `_assess_question_outcome`."""
     if outcome.park_reason == _state._QUESTION_TIMEOUT:
         _run._park_question(
             run,

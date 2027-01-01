@@ -4,42 +4,15 @@
 
 The comment says whether the attempt still stands (`correction_standing`);
 this says whether the issue still does, read afresh off GitHub rather than off
-the dispatch's snapshot, which is as old as the tick: no `paused` or `backlog`
-hold, still open, still the initial decomposition's on `workflow:decomposing`,
-and its requirements -- title, body, and the human thread, fingerprinted as
-the drift check fingerprints them -- still the revision the rejected run was
-handed. That revision is met either by the whole thread or by the thread
-through the reply boundary the run's own settlement recorded: a reply written
-while a resumed run was out is past that boundary, the next resume's to
-deliver, and no more an edit here than on the parked tick that froze its read
-(`replies.py`), while a changed title, body, or comment the run had read
-moves both. It is asked ahead of the launch's charge, behind the pinned
-comment (`answers`), and again right behind that charge (the circuit's
-`OwedLaunch.resolves`), so a hold, a close, a relabel, or an edit landing
-while the attempt was armed and charged invokes nothing; and again before
-anything is made of the answer the correction returns
-(`correction_settlement`), so none of them is answered with a child, a split
-marker, a label, or a park. Each of those asks ends on the issue fetched once
-more behind the thread's read (`controls`), whose controls and title and body
-are the ones judged, and the circuit's judge of the pinned reading its start
-is written over asks the whole of it again behind that reading
-(`uncontrolled`), so a hold or an edit landing while an earlier request of the
-check was out is met rather than read past.
+the snapshot the dispatch began on.
 
-The pinned comment is asked of the context the attempt was armed under ahead
-of the issue itself, and read once more behind the issue's requests
-(`answers`): a session, command, or baseline written there since is no
-conversation the launch, or its answer, belongs to.
+STANDS licenses the step. HELD is a `paused` or `backlog` hold. MOVED is proof the
+requirements or the saved context changed, and DISOWNED that the issue was closed
+or is off `workflow:decomposing`. UNREAD is a reading GitHub would not answer, or a
+comment the attempt is not proved to stand on, which licenses nothing.
 
-Five answers, since each is acted on differently. STANDS licenses the step.
-HELD is a control a human applied: nothing moved, nothing is made, and the
-attempt is left as it stands. MOVED is proof the requirements or the saved
-context changed, so the attempt is no longer the tick's to launch, its answer
-is spent, and the change is the drift road's to route through a fresh
-decomposition. DISOWNED is proof the issue was closed or handed to another
-label, so the answer is spent and the tick ends there: no road of this label's
-has anything left to do on it. UNREAD is a reading GitHub would not answer,
-which proves nothing and licenses nothing.
+Which steps ask, and what each answer does to the attempt, is in
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing`.
 """
 from __future__ import annotations
 
@@ -83,11 +56,7 @@ class Live(StrEnum):
 
 
 def controls(gh: GitHubClient, issue: Issue) -> tuple[Live, Issue | None]:
-    """What `issue`, fetched now, says of its controls and its owner, beside the issue fetched where it stands.
-
-    HELD for a `paused` or `backlog` hold, DISOWNED for a close or a label
-    other than `workflow:decomposing`, UNREAD where GitHub would not answer.
-    """
+    """What `issue`, fetched now, says of its controls and its owner, beside the issue fetched where it stands."""
     try:
         fresh = gh.get_issue(issue.number)
     except Exception:
@@ -105,10 +74,7 @@ def reads(gh: GitHubClient, issue: Issue, state: PinnedState, source: _records.C
 
     `state` is the caller's record, whose ledger of our own posts is what keeps
     them out of the fingerprint, as the drift check keeps them out. The issue
-    is fetched again behind the thread's read, last, and both its controls and
-    the title and body the requirements are measured by are that fetch's, so a
-    hold or an edit landing while the thread was read is met rather than read
-    past.
+    is fetched again behind the thread's read, and judged by that last fetch.
     """
     first = controls(gh, issue)[0]
     if first is not Live.STANDS:
@@ -127,10 +93,7 @@ def reads(gh: GitHubClient, issue: Issue, state: PinnedState, source: _records.C
 def _revisions(fresh: Issue, state: PinnedState, thread: list) -> frozenset[str]:
     """The requirements `fresh` reads as over its whole `thread`, and over the stretch through `state`'s boundary.
 
-    The stretch only where a boundary stands: a thread with none names no
-    stretch a run settled, so every comment on it is one the requirements are
-    measured by, and a reply written while a run was out is an edit for the
-    drift road rather than a comment past a boundary nobody recorded.
+    The stretch only where a boundary stands; with none, the whole thread alone.
     """
     ours = _comments._orchestrator_ids(state)
     whole = _content_hash._compute_user_content_hash(fresh, ours, comments=thread)
@@ -145,21 +108,13 @@ def answers(gh: GitHubClient, issue: Issue, state: PinnedState, source: _records
     """What the pinned comment and then the issue, read afresh, say of making anything of `source`'s correction.
 
     The comment first, read as the tick's own (`CorrectionCommit.fresh`): one
-    another road or a human wrote since the tick last synced with it -- a
-    cycle moved, a pin changed -- withholds the tick's state, so no
-    whole-state write puts back what it replaced, and is UNREAD, holding the
-    tick; so is one that no longer carries `source`'s attempt bound to its
-    record and cycle, and one nobody could read. Then its requirements
-    baseline and both decomposer pins as the source saved them
-    (`correction_standing.moved`) -- a session or command pinned in their
-    place, or a baseline moved, is MOVED, a conversation the answer no longer
-    belongs to, and a reading proving neither is UNREAD. Then the issue
-    (`reads`), its controls and requirements read last; and then the comment
-    once more behind those requests (`record_admission.stands`), by its id as
-    well as its record, so a session pinned, a cycle moved, or a record
-    refused while the issue and its thread were being read withholds the
-    tick's state and is UNREAD rather than read past -- no notice is posted,
-    and no park written, over a conversation the record no longer names.
+    another road or a human wrote since the tick last synced with it, or nobody
+    could read, withholds the tick's state and is UNREAD. UNREAD too is one that no
+    longer carries `source`'s attempt bound to its record and cycle, or that proves
+    its saved context neither standing nor moved (`correction_standing.moved`); one
+    that proves it moved is MOVED. Then the issue (`reads`); and then, where that
+    stands, the comment once more behind those requests (`record_admission.stands`),
+    a move met there being UNREAD.
     """
     reading = _commits.CorrectionCommit(gh, issue, state).fresh()
     if isinstance(reading, _commits.CorrectionOutcome) or state.withheld:
@@ -186,27 +141,12 @@ _Question = Callable[[], bool]
 
 
 def uncontrolled(judged: _Judge, still: _Question, reading: PinnedState) -> bool:
-    """Whether `judged` grants the launch on `reading` and the issue, read afresh behind it, `still` stands.
-
-    The circuit's judge of each pinned reading it charges or starts the
-    launch from (`OwedLaunch.stands`), asking the issue once more -- its
-    controls, thread, and requirements, the issue fetched last (`resolves`) --
-    behind the reading the start is written over, so a hold or an edit
-    landing behind `resolves` while that reading was taken invokes nothing
-    either. A comment written while these requests are out is past
-    `reading`, so the launch is strict (`OwedLaunch.strict`): its charge and
-    start land only over `reading` as it was read.
-    """
+    """Whether `judged` grants the launch on `reading` and the issue, read afresh behind it, `still` stands."""
     return judged(reading) and still()
 
 
 def resolves(gh: GitHubClient, issue: Issue, state: PinnedState, source: _records.CorrectionSource) -> bool:
-    """Whether the issue still stands for the correction's next write (`reads`).
-
-    The circuit's question behind the launch's charge, and the question the
-    strict edit recording a park over the attempt asks right before it leaves
-    (`correction_notices.recorded`).
-    """
+    """Whether the issue still stands for the correction's next write (`reads`), said where not."""
     live = reads(gh, issue, state, source)
     if live is Live.STANDS:
         return True

@@ -2,35 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a captured late revision's recovery asks before each write behind its reads, and how it lands them.
 
-The recovery's reconciliation lands the capture's transfer, a park, and its
-withdrawal through guarded commits of its own (`late_revision_landing`). What
-follows them is the late coordinator's owner read (`late_owner._guarded_owner`):
-the claim it writes where the commit did not already carry it, the settlement
-of that claim, and the persists behind the notices it releases. Each of those
+Each write of the late coordinator's owner read (`late_owner._guarded_owner`)
 is a whole-state write of the tick's state, and written whole it would put
-back over the comment everything another road or a human recorded since the
-recovery last read it -- a split child the issue now owes among them -- while
+the recovery's last reading back over everything another road or a human
+recorded since -- a split child the issue now owes among them -- while
 asking no question of its own, so a control applied as it walks to the
 comment would not stop it either.
 
 So the recovery hands the late coordinator a client whose whole-state writes
 of this issue's comment land through the guarded commit instead
-(`report_commits.ReportCommit`): owning what the tick moved, and decided on
-every record the capture's handoff was frozen over as the tick last read
-them. Another writer's move of one refuses the write and withholds the state,
-so nothing the tick holds is written over it -- an owner read still claimed
-stays owed, for a later tick to take over the comment as it then reads -- and
-the strict edit the commit lands through asks the recovery's question behind
-its own walk (`implementing/captured_rereads`). A state already withheld is
-written nowhere, as the whole-state writer writes none, and every other
-request passes through.
-
-Beside that client the recovery hands the late coordinator a question of its
-own: the owner read asks of the issue it fetches whether a control or a
-relabel holds it (`holds`), so nothing the read decides is written or said
-over one. Whether the issue was closed for the revision's cycle is the other
-question every strict edit asks, last, and its own owner's
-(`captured_revision_closes`).
+(`committing`), and a question to ask of the issue it fetches (`holds`). What a
+refusal of either leaves owed is in `docs/state-machine.md#pinned-state` ("The
+captured-completion recovery").
 """
 from __future__ import annotations
 
@@ -52,7 +35,10 @@ class _CommitsItsWrites:
         return getattr(self._gh, name)
 
     def write_pinned_state(self, issue, state: PinnedState) -> PinnedState:
-        """Land `state` through a guarded commit; a withheld state, or another issue's comment, as the client would."""
+        """Ask a guarded commit to land `state`, which is handed back whatever that commit answers.
+
+        A withheld state, or another issue's comment, goes to the client's own writer.
+        """
         if issue.number != self._issue_number or state.withheld:
             return self._gh.write_pinned_state(issue, state)
         commit = _commits.ReportCommit(self._gh, issue, state)

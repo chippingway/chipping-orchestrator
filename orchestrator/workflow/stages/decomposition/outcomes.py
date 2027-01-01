@@ -2,59 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run settlement and manifest outcomes for a finished decomposer reply.
 
-The pause and timeout settlement runs before the caller's worktree check.
-It leaves a live pause intact, and a run whose accounting is unresolved with
-it. The run's usage is not settled here: every exit, an interrupted or
-timed-out one included, was accounted as it returned, at the tracked boundary
-(`usage._run_agent_tracked`), and a decomposition held here buys no replay by
-it. After the caller proves the read-only checkout, the reply reaches the
-manifest dispositions below.
-
-A reply either carries a usable manifest or it does not, and both halves of
-that split are dispositions the issue leaves this tick on. `single` posts the
-sizing rationale and the context the decomposer already gathered, then hands
-the issue to `ready` -- the comment rather than a body edit, because rewriting
-the body would move the user-content hash and re-decompose the issue on the
-next tick -- clearing any rationale an earlier split recorded, since the
-decision supersedes that split. `split` creates the children and leaves the
-parent waiting on them.
-
-A `split` is usable only once every child states its `depends_on` list, since
-a child read as having no prerequisites is released at once. One that leaves
-the list missing or null is a malformed manifest naming the child and the
-field, rejected before the split writes a marker or creates a child.
-
-A malformed manifest -- the parser's concrete error over a completed,
-accounted, read-only run -- first earns one correction
-(`correction_road.requests`): the same session resumed under its pinned
-command with the exact error and the whole output contract, its run disposed
-of exactly as this one is, on the same plan, so its answer passes every hold,
-park, and check here and its usable manifest reaches the ordinary `single` or
-`split` handling once its attempt is spent over an issue that still stands
-(`correction_settlement.clears`). It earns no correction of its own.
-
-Everything else parks awaiting a human, and the park distinguishes two cases
-the parse cannot: a malformed manifest is the agent getting the contract wrong
--- one that earned no correction, or a correction's own, whose park quotes the
-latest error and rejected answer -- while no manifest at all is the agent
-asking a question -- or saying nothing, which is a backend failure wearing a
-question's clothes. Only the silent case carries stderr diagnostics, because
-an operator answering a real question does not need to read subprocess noise
-to do it. All failed-run parks (timeout, dirty checkout, silent, question, and
-invalid manifest) enrich the shared park funnel with typed correlation fields
-(`agent_role`, `session_id`, `retry_count`), and one taken over a correction
-attempt ends on its receipt (`correction_notices`) and exhausts the attempt
-only once it has landed.
-
-A run handed a tick's frozen read -- the resume of the parked session, or the
-fresh decomposition an edit to it or a continuation buys -- settles what it was
-handed past the holds and ahead of any of those parks, and a held run consumes
-none.
-Every park behind it is bounded by the scope its caller opens
-(`run._process_decomposer_run`): it walks the reply boundary from what that
-settlement recorded through our own notice and no further, since the notice
-lands above anything a human wrote while the decomposer was out, which is the
-next resume's to deliver.
+A finished run is settled, then its manifest acted on, corrected, or parked over, on either side
+of the caller's check that the checkout is unchanged: steps 5 to 7 of
+`docs/state-machine.md#_handle_decomposing-label-workflowdecomposing` ("`_handle_decomposing`").
 """
 from __future__ import annotations
 
@@ -102,7 +52,7 @@ _CORRECTED = " after its one automatic correction"
 _QUOTED_ERROR = _correction_records.MAX_DIAGNOSTIC
 _ELIDED = "..."
 
-# The role every park here is attributed to, and the budget count it correlates with.
+# The role every park here is attributed to.
 _ROLE = "decomposer"
 
 
@@ -116,23 +66,9 @@ def _park_unparsed_manifest(
     """Park awaiting human when the decomposer produced no usable manifest.
 
     Either a malformed manifest (the parser names an error) OR no manifest at
-    all (question / silence). Both park; the resume on the next comment runs
-    through the awaiting_human branch of `_handle_decomposing`. Forwards typed
-    correlation fields (`agent_role`, `session_id`, `retry_count`) through the
-    shared park funnel.
-
-    A malformed manifest reaches here only where it earned no correction --
-    none was armed or launched for it -- or is itself a correction's answer,
-    whose park is taken only over an issue that still stands, read afresh
-    (`correction_settlement.parks`). A park over an attempt -- the
-    correction's own, or one armed with no launch granted (`given_up`) -- ends
-    on that attempt's receipt (`correction_notices`), its notice held on the
-    record before it is posted so a post that never lands is said in its own
-    words on the next tick -- and posted only where the issue, read afresh
-    behind that write, still stands, the notice otherwise left owed -- and the
-    attempt is exhausted only once the park has landed
-    (`correction_settlement`), so a lost exhaustion leaves a park standing
-    over a pending attempt rather than an attempt spent beside no park.
+    all (question / silence). `given_up` is an attempt armed with no launch granted. A park over it,
+    or over the correction whose answer this is, may be withheld (`correction_settlement`,
+    `correction_notices`), and what becomes of the attempt is `correction_settlement`'s to say.
     """
     if not _correction_settlement.parks(gh, issue, state, run_plan):
         return
@@ -158,10 +94,8 @@ def _unparsed_notice(issue: Issue, run_plan: _DecomposerRunPlan, error: str | No
 
     A malformed manifest quotes the parser's `error` -- its first
     `_QUOTED_ERROR` characters, marked where it runs on -- and the rejected
-    answer; a correction's own says it was that answer, so the human reads the
-    latest error and the latest rejected manifest, the session it ran in left
-    pinned for their reply to resume. No manifest at all is the decomposer's
-    question, or its silence, and only the silent case carries stderr
+    answer; a correction's own says it followed the one correction. No manifest at all is the
+    decomposer's question, or its silence, and only the silent case carries stderr
     diagnostics, because an operator answering a real question does not need
     to read subprocess noise to do it.
     """
@@ -186,7 +120,10 @@ def _unparsed_notice(issue: Issue, run_plan: _DecomposerRunPlan, error: str | No
 
 
 def _silent_notice(issue: Issue, decomposer_result: AgentResult) -> str:
-    """What the park over a decomposer that said nothing says: its stderr tail and exit code, logged as well."""
+    """What the park over a decomposer that said nothing says: its stderr tail and exit code.
+
+    A run that wrote no stderr is quoted neither; the log line carries both.
+    """
     log.warning(
         "issue=#%s decomposer produced no final message; "
         "exit_code=%d timed_out=%s stderr_tail=%r",
@@ -203,10 +140,7 @@ def _silent_notice(issue: Issue, decomposer_result: AgentResult) -> str:
 def _park_dirty_worktree(gh: GitHubClient, issue: Issue, state: PinnedState, run_plan: _DecomposerRunPlan) -> None:
     """Park a run that left commits or edits in its read-only checkout, the checkout kept by the caller.
 
-    The caller decides the cleanup policy before calling, since the park's
-    own writes can raise. A correction's park is taken only over an issue that
-    still stands (`correction_settlement.parks`), and its attempt is exhausted
-    behind it.
+    A correction's may be withheld (`correction_settlement`, `correction_notices`).
     """
     if not _correction_settlement.parks(gh, issue, state, run_plan):
         return
@@ -234,20 +168,9 @@ def _finalize_single_decision(
 ) -> None:
     """Finalize a `single` manifest: post the rationale and flip to `ready`.
 
-    Surface the decomposer's rationale AND the context it already gathered
-    (affected files, implementation notes) so the develop agent that picks
-    this up in `implementing` starts from that groundwork instead of
-    re-deriving it. The builder tolerates missing / malformed optional
-    fields -- the single decision is already valid, so no cosmetic field
-    should park it.
-
-    The decision supersedes any split this issue recorded before it, so the
-    rationale that split kept is cleared: the implementation `ready` leads
-    to would otherwise read back residual scope no split owes it. Cleared in
-    a write of its own while the issue still wears `decomposing`, because
-    the flip sets the label before it writes and a pass that died between
-    the two would leave that account standing on a `ready` issue. An issue
-    recording none costs no write here.
+    The write clearing a rationale an earlier split recorded goes out while the issue still wears
+    `decomposing`, because the flip sets the label before it writes and a pass that died between the
+    two would leave that account standing on a `ready` issue.
     """
     _comments._post_issue_comment(
         gh, issue, state,
@@ -270,18 +193,14 @@ def _dispatch_decomposer_manifest(
 ) -> bool:
     """Parse the decomposer's final message and route on the outcome; whether a correction's run now needs disposing.
 
-    Parks awaiting human on an invalid / silent / question manifest,
-    finalizes a `single` decision to `ready`, or creates the `split`
-    children and finalizes the parent to `blocked` / `umbrella`.
+    Makes nothing of a usable manifest `correction_settlement.clears` refuses. Otherwise
+    finalizes a `single` decision to `ready`, or hands a `split` to its
+    transaction (`split`).
 
-    A manifest the parser refuses with a concrete error first asks for the
-    one correction it may earn (`correction_road.requests`): where that
-    launches, its run is laid onto `run_plan` and True asks the caller to
-    dispose of it as it disposed of this one, so its answer passes through
-    every check this one did. A tick the request holds ends here, and only a
-    request that earned nothing parks. A correction's own usable manifest is
-    acted on only once its attempt is spent over an issue that still stands
-    (`correction_settlement.clears`).
+    A refused manifest first asks for the one correction it may earn (`correction_road.requests`):
+    where that launches, its run is laid onto `run_plan` and True asks the caller to dispose of it
+    too. A tick the request holds ends here. `_park_unparsed_manifest` is called over a refused
+    manifest the request neither held nor launched for, and over an answer with no manifest at all.
     """
     parsed, error = _manifest._parse_manifest(run_plan.agent_result.last_message or "")
 
@@ -303,7 +222,6 @@ def _dispatch_decomposer_manifest(
         _finalize_single_decision(gh, issue, state, parsed)
         return False
 
-    # decision == "split".
     split_plan = _split._create_child_issues(gh, spec, issue, state, parsed)
     if split_plan is not None:
         _split._finalize_split(gh, spec, issue, state, split_plan)
@@ -316,40 +234,18 @@ def _settle_decomposer_run(
     state: PinnedState,
     run_plan: _DecomposerRunPlan,
 ) -> bool:
-    """Stamp this run and park on a timeout; hold on a live pause or unresolved accounting.
+    """Stamp this run and ask for a park on a timeout; hold on a live pause or unresolved accounting.
 
+    A correction's park may be withheld (`correction_settlement`, `correction_notices`).
     Returns True when the caller must return (held or timed out), False
-    to continue to the dirty-worktree check and manifest dispatch. None of
-    these paths preserve the decompose worktree: the caller's `finally`
-    tears it down on return. The read-only dirty/commits park (which DOES
-    preserve the worktree, `_park_dirty_worktree`) is taken by the caller
-    once it has set `keep_worktree`, so the policy is decided BEFORE the
-    park's side effects run. Timeout parks forward typed correlation fields
-    (`agent_role`, `session_id`, `retry_count`) through the shared park
-    funnel. A held correction leaves its attempt pending with its start on
-    the ledgers, for the next tick to give up behind a human park
-    (`correction_reconcile`); a timed-out one is spent behind its park.
+    to continue to the dirty-worktree check and manifest dispatch.
 
-    What a run was handed off a tick's frozen read is settled here,
-    past the holds and ahead of every park the run can earn
-    (`DecomposerReplies.settle`): a held run consumes none of it, while a
-    timeout, a question, a dirty worktree, an invalid manifest, and a split's
-    own park all answer a prompt the decomposer read. Settled first, the reply
-    boundary stands at the newest reply delivered, so the bounded park behind
-    it walks from there through its own notice and stops at a comment written
-    while the run was out.
+    What a run was handed off a tick's frozen read is settled here, past the
+    holds, where `DecomposerReplies.settle` takes the run as having read it; the
+    bounded park behind it starts its walk at the boundary that leaves. A
+    correction's run settles none.
     """
     decomposer_result = run_plan.agent_result
-    # Live pause: an operator applied `paused` / `backlog` while the
-    # decomposer ran (fresh spawn or awaiting-human resume). Dispatch only
-    # saw the pre-run labels, so re-check a freshly fetched issue and return
-    # WITHOUT parking on timeout, creating child issues, relabeling, or
-    # writing pinned state -- durable GitHub state stays exactly as the prior
-    # tick left it, save the accounting the tracked boundary already landed,
-    # and the next tick re-runs the decomposer once the label is removed. A
-    # run whose accounting is unresolved is held the same way. The read-only
-    # decompose worktree is torn down by the caller's `finally` as on any
-    # normal exit and recreated on the re-run.
     if decomposer_result.unaccounted or _guards._paused_during_agent_run(gh, issue):
         return True
 

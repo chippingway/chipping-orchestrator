@@ -2,26 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """One `question` tick, in the order its questions have to be asked.
 
-The closed-issue finalize is read first and outranks everything below it: a
-human closing the thread is the answer, so there is nothing left for an agent to
-say and the tick reaches that conclusion without spending a run.
-
-Everything else runs inside the teardown context, and that context is why both
-worktree teardowns live on this owner. The question stage never pushes, so the
-per-issue checkout is scratch space that has to disappear on every safe exit --
-including the ones that raise, which is what wrapping the run in a context
-manager buys -- save the one that meets a pinned record admission refuses
-(`pinned_refusal.RecordRefused`, which a human's edit since the dispatch read
-the record can leave): that issue's checkout and branch are kept for the human
-who disposes of the record, as everything else it holds is -- and both
-teardowns read the record again before they run, so a refusal no raise
-carried, or a read that fails, keeps them too. Setting `keep_worktree` from
-the assessment BEFORE the park is published is the other half: an unsafe
-outcome's tree survives even when posting its comment fails.
-The order is load-bearing in both directions -- tearing down too eagerly
-destroys the evidence an operator was parked to inspect, and tearing down too
-late leaves a stale checkout that a later `question` -> `implementing` relabel
-would restore.
+A closed issue whose record is admitted is finalized first, without spending a run.
+The rest runs inside `_question_run_cleanup`, so an exit that raises meets the
+scratch checkout's teardown as well. What each outcome keeps, and when a teardown is
+withheld, is in `docs/state-machine.md#_handle_question-label-question`
+("`_handle_question`").
 """
 from __future__ import annotations
 
@@ -44,18 +29,10 @@ from orchestrator.workflow.state import WorkflowLabel
 
 
 def _teardown_question_worktree(run: _models._QuestionRun) -> None:
-    """Remove the scratch checkout and the branch it sits on, unless the record reads refused, or unreadable, now.
+    """Ask for the scratch checkout and its branch to go, where the record read now is admitted.
 
-    The record is asked at the teardown itself
-    (`record_admission.teardown_admitted`) on both roads here -- the closed
-    finalize and the run's exit: a human's edit can land behind the last write
-    either road made, and a guarded commit refused over one mid-run answers
-    rather than raises, so how the road ended proves nothing about the record.
-
-    The branch is the one the record names rather than the live resolver's
-    reading of it, and the teardown deletes it only where it is the issue's
-    current-layout name; any other pinned name is left for manual disposition,
-    and no derived name is deleted in its place.
+    The branch goes as well because `creation._ensure_worktree` checks an existing
+    one out where it stands, not at the current base.
     """
     if not _record_admission.teardown_admitted(run.gh, run.issue):
         return
@@ -69,7 +46,7 @@ def _teardown_question_worktree(run: _models._QuestionRun) -> None:
 
 
 def _finalize_closed_question(run: _models._QuestionRun) -> bool:
-    """Finalize a manually closed Q&A thread without spawning an agent."""
+    """Finalize a manually closed Q&A thread without spawning an agent; False on an open issue."""
     if getattr(run.issue, "state", "open") != "closed":
         return False
     run.state.set("question_closed_at", _usage._now_iso())
@@ -83,13 +60,9 @@ def _finalize_closed_question(run: _models._QuestionRun) -> bool:
 
 
 def _process_question_run(run: _models._QuestionRun) -> None:
-    """Run the agent and park on what it left.
+    """Take this tick's run and the park its outcome earns, if any.
 
-    Every park here follows that run, so all of them are bounded
-    (`park_watermarks.bounded_parks`): the thread is recorded read through the
-    notice only where nothing but our own comments stands between it and the
-    mark. A reply written while the agent was out sits below the notice, and
-    a park that recorded the notice's id would have every later read skip it.
+    The park is bounded (`park_watermarks.bounded_parks`).
     """
     question_result = _run._select_question_run(run)
     if question_result is None:
