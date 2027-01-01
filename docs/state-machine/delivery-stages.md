@@ -3984,6 +3984,7 @@ and handed off -- and this is what it guarantees and what stops it.
      - `behind > 0` → park with `diverged_branch` to protect changes on the PR that the docs checkout lacks.
      - `ahead > 0` recovered commits, with no park standing (a parked issue's reply is resumed first, step 10) →
        synthesize an `AgentResult` and skip the agent; the unified branch below pushes the recovered docs commit,
+       where the checkout's `HEAD` reads and its tree shows no edit,
        pinned to the tip this count was taken against rather than to whatever the pull request is standing on by then.
        Not, whatever the counts, where `docs_launched_sha` still stands: an Antigravity launch (steps 10–11) whose
        outcome nothing recorded — a live pause or the shutdown sweep stopped it, a quota retirement the comment would
@@ -4278,7 +4279,7 @@ and handed off -- and this is what it guarantees and what stops it.
           they were. What the tick staged — the run's session, the dropped `docs_launched_sha` — lands
           alone through the same checkpoint, and the next tick answers a terminal first and otherwise runs the pass
           again rather than parking a launch whose outcome nothing recorded.
-      - no commit + unknown verdict → `_on_question`: park.
+      - no commit, or a `HEAD` that will not read, + unknown verdict → `_on_question`: park.
 - **Output**: label moved to `in_review` (a published docs commit verified and completed, or a pass that published
   nothing over evidence still proved current, or a completion whose relabel an earlier tick lost), OR
   `workflow:validating` (the drift unwind, or evidence a no-change pass found no longer answering for its head), OR
@@ -6407,9 +6408,10 @@ no such debt.
   6. **Manual-merge HITL path** (only reached with no owed report, no fresh PR feedback, AND no drift):
      - `pr_is_mergeable` is `None` → try next tick.
      - `False` → park with `unmergeable`; HITL ping mentioning every `HITL_HANDLE`, then carry the issue-side
-       watermark over the park comment — unless the pinned comment, read again first, no longer carries the report,
-       verification evidence, or approval records (the review subjects and `review_approved_evidence`) or the
-       `docs_final_provenance` completion in hand or points the issue elsewhere (`review_comment._records_in_hand`),
+       watermark over the park comment — unless the pinned comment, read again first, will not read or parse, no longer
+       carries the report, verification evidence, or approval records (the review subjects and
+       `review_approved_evidence`) or the `docs_final_provenance` completion in hand or points the issue elsewhere
+       (`review_comment._records_in_hand`),
        since the request is time for a report to settle, a revision to be recorded, a pointer to move, or a maintainer
        to edit a completion the next readiness proof would trust; nothing is posted or written then, and the next tick
        decides on the records it reads. Its notice and the carry are
