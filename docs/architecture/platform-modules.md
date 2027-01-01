@@ -420,8 +420,9 @@ orchestrator/
                         is owned through
     streaming.py        the hardened form for an answer this process may not hold whole: the request handed in on stdin,
                         stdout passed to a consumer a chunk at a time, and stderr captured to a file
-    base_sync/          the auto-rebase of every worktree the workflow's per-tick refresh walks: the selection, the
-                        pre-PR rebase, and a pushed branch's gates, candidate, push, and recovery readings and parks
+    base_sync/          the git half of the base sync the workflow's per-tick refresh drives: the selection, the pre-PR
+                        rebase, and a pushed branch's gates, rebase command, candidate, push, and recovery readings and
+                        parks; starting an attempt and refusing its publication are `workflow/auto_rebase/`'s
       refresh_selection.py
                         which discovered directories name an issue, whether that issue reads at all, and the order the
                         refusals that end a sync before any rewrite are asked in
