@@ -288,8 +288,8 @@ class PoetryWorkflowTest(unittest.TestCase):
 
         The first job installs at the pin and in order, so a check that read
         only a file's first install, or each step's first appearance in the
-        file, would pass every broken workflow below. Two jobs installing at
-        the one pin, each in order, are what `ci.yml` declares.
+        file, would pass every broken workflow below. Several jobs installing
+        at the one pin, each in order, are what `ci.yml` declares.
         """
         steps = _INSTALL_ORDERS[0][1]
         self.assertEqual(_workflow_version(f"{_FIRST_JOB}{_IN_ORDER}"), Version("2.5.1"))

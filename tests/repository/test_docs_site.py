@@ -12,7 +12,7 @@ a source the site is built from, the template directory among them.
 A run builds the full site once. The check step names that output in
 `DOCS_SITE_DIR`, so `test_docs_output.py` validates the pages the upload step
 publishes, and does so before they are uploaded. Source links in the Markdown
-are the CI matrix's to check, through `test_doc_links.py`.
+are the CI workflow's `repository` job's to check, through `test_doc_links.py`.
 
 Pages serves one site, so main runs share a group: GitHub replaces a pending
 run with the newest one while an active deployment finishes. Pull requests
