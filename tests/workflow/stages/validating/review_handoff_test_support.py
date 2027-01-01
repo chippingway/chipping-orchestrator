@@ -20,11 +20,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from orchestrator.workflow.engine import run_ledger as _run_ledger
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records, run_ledger as _run_ledger
 from orchestrator.workflow.stages.validating import (
     models as _models,
     review_handoffs as _handoffs,
-    review_verdicts as _verdicts,
 )
 from tests.workflow.fixtures import _agent, _reported
 from tests.workflow.repo_values import _TEST_SPEC
@@ -161,12 +160,12 @@ class HandoffWorld(_world.ReviewVerdictWorld):
         as the round's run circuit charges it.
         """
         settled = _read.settles_evidence(self) if evidence else None
-        run = _read.seeds_a_verdict(self, settled, _verdicts.CHANGES_REQUESTED)
+        run = _read.seeds_a_verdict(self, settled, _verdict_records.CHANGES_REQUESTED)
         state = self.github.read_pinned_state(self.issue)
         charged = state.get(_world.AGENT_RUNS_USED) or 0
         state.set(_world.AGENT_RUNS_USED, charged + 1)
         self.github.write_pinned_state(self.issue, state)
-        return _models._ReviewerDecision(run, _verdicts.CHANGES_REQUESTED, _world.REQUESTED)
+        return _models._ReviewerDecision(run, _verdict_records.CHANGES_REQUESTED, _world.REQUESTED)
 
     def hands_over(self, decision: _models._ReviewerDecision | None = None, **run_options):
         """One tick handing the waiting request over, over the pinned comment as it reads; the developer runs it made.

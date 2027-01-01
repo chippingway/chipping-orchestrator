@@ -33,7 +33,7 @@ from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from orchestrator.workflow.engine import report_delivery as _report_delivery
+from orchestrator.workflow.engine import report_delivery as _report_delivery, review_verdict_records as _verdict_records
 from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 from tests.support.fakes import LazyPullRequest
 from tests.workflow import published_reports as _published_reports
@@ -177,9 +177,9 @@ class SquashHandoffTest(
         # where it is, for the road that finishes the verdict.
         github, issue, _pr = self._setup()
         self._records_a_collapse(github)
-        later = _verdicts.ReturnedVerdict(
+        later = _verdict_records.ReturnedVerdict(
             1,
-            _verdicts.CHANGES_REQUESTED,
+            _verdict_records.CHANGES_REQUESTED,
             github.read_pinned_state(issue).get(APPROVED_SUBJECT),
             "A later round's feedback.",
         )

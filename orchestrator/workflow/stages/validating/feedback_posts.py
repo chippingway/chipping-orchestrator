@@ -24,8 +24,8 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     review_findings_fences as _fences,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
 )
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
 
 # The receipt a post closes on above the orchestrator's marker: the digest of
 # the verdict it was posted for (`receipt_digest`).
@@ -56,7 +56,7 @@ def posted(round_n: int, feedback: str) -> str:
     )
 
 
-def receipt_digest(held: _verdicts.ReturnedVerdict) -> str:
+def receipt_digest(held: _verdict_records.ReturnedVerdict) -> str:
     """The digest naming `held`, a verdict as persisted: its round, subject, evidence claim, verdict, and feedback.
     """
     claim = None if held.evidence is None else held.evidence.recorded()
@@ -71,7 +71,7 @@ def receipt_digest(held: _verdicts.ReturnedVerdict) -> str:
 
 
 def delivered(
-    held: _verdicts.ReturnedVerdict, read: findings.FindingsRead | None = None,
+    held: _verdict_records.ReturnedVerdict, read: findings.FindingsRead | None = None,
 ) -> DeliveredFindings | None:
     """What a prompt quoting `held`'s feedback delivers: its digest, its items, and the head and report it reviewed.
 
@@ -104,12 +104,12 @@ def delivered_by(body: str, reviewed: object) -> DeliveredFindings | None:
     )
 
 
-def receipted(words: str, held: _verdicts.ReturnedVerdict) -> str:
+def receipted(words: str, held: _verdict_records.ReturnedVerdict) -> str:
     """`words` with the receipt below them naming `held`, the persisted verdict they are posted for."""
     return f"{words}\n\n{_RECEIPT.format(digest=receipt_digest(held))}"
 
 
-def finds(gh: _client.GitHubClient, pr_number: int, held: _verdicts.ReturnedVerdict) -> int | None:
+def finds(gh: _client.GitHubClient, pr_number: int, held: _verdict_records.ReturnedVerdict) -> int | None:
     """The newest comment this orchestrator posted on the pull request for `held`; None for none.
 
     Only a body this orchestrator posts for `held` -- the line naming its round's review, the

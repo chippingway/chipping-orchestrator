@@ -15,8 +15,7 @@ import logging
 from dataclasses import dataclass, replace
 
 from orchestrator.git.verification import models as _verify_models
-from orchestrator.github.pinned_state import PinnedState
-from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _wire_format
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     report_evidence_models as _evidence_models,
@@ -29,6 +28,7 @@ from orchestrator.workflow.engine import (
     verification_settlement_state as _settlement,
 )
 from orchestrator.workflow.engine.review_subjects import APPROVED_SUBJECT
+from orchestrator.workflow.engine.review_verdict_records import APPROVED_EVIDENCE, EvidenceClaim, EvidenceUse
 from orchestrator.workflow.engine.verification_records import (
     CURRENT_EVIDENCE,
     EVIDENCE_HISTORY,
@@ -40,7 +40,6 @@ from orchestrator.workflow.late_split import handoffs as _late_handoffs
 from orchestrator.workflow.stages.validating import (
     approved_evidence as _approved_evidence,
     review_claims as _claims,
-    review_verdicts as _verdicts,
 )
 
 log = logging.getLogger("orchestrator.workflow")
@@ -72,14 +71,14 @@ INVALIDATES = (CURRENT_EVIDENCE, EVIDENCE_HISTORY, APPROVED_SUBJECT, _late_hando
 # recorded, what invalidating the evidence writes instead.
 CARRIES = (
     _pinned_keys.VERIFICATION_EVIDENCE_PENDING, EVIDENCE_HISTORY, REVISION_FLOOR,
-    _approved_evidence.APPROVED_EVIDENCE, *INVALIDATES,
+    APPROVED_EVIDENCE, *INVALIDATES,
 )
 
 # The record beyond those the evidence is bound through that whether a carry
 # still answers is read off (`carry_unanswered`): the approval's claim on it.
 # The report debt its review subject stands only without is bound already
 # (`verification_durable`).
-CARRY_ANSWERS_ON = (_approved_evidence.APPROVED_EVIDENCE,)
+CARRY_ANSWERS_ON = (APPROVED_EVIDENCE,)
 
 
 @dataclass(frozen=True)
@@ -114,7 +113,7 @@ class SquashEvidence:
             return ()
         return INVALIDATES if self.carry is None else CARRIES
 
-    def admits(self, candidate: PinnedState) -> str | None:
+    def admits(self, candidate: _pinned_state.PinnedState) -> str | None:
         """Why the complete candidate a write carrying this decision sends may not land; None where it may.
 
         Asked of the very candidate a guarded commit sends, not of the state the
@@ -130,7 +129,7 @@ class SquashEvidence:
         if carried is None or pending is None or pending.binding != carried:
             return None
         settled = _record_state.settled_payload(candidate, pending)
-        if settled is not None and len(pinned_state_body(settled)) <= MAX_PINNED_BODY:
+        if settled is not None and len(_wire_format.pinned_state_body(settled)) <= _wire_format.MAX_PINNED_BODY:
             return None
         return _UNSETTLEABLE.refusal
 
@@ -138,7 +137,7 @@ class SquashEvidence:
         """This decision, where its carry has no room to be recorded or settled: refused, invalidating the evidence."""
         return replace(self, carry=None, refused=_UNSETTLEABLE, through_a_carry=False)
 
-    def stages(self, state: PinnedState, issue_number: int) -> None:
+    def stages(self, state: _pinned_state.PinnedState, issue_number: int) -> None:
         """Stage onto `state` what this decision owes the comment; the caller writes.
 
         The carry and the approval's claim on it, or -- for a refusal, or a
@@ -150,7 +149,7 @@ class SquashEvidence:
         if self.carry is None or not _records_the_carry(state, issue_number, self.carry):
             _invalidates(state)
 
-    def drops_the_handoff(self, state: PinnedState) -> None:
+    def drops_the_handoff(self, state: _pinned_state.PinnedState) -> None:
         """Stage the handoff dropped where the approval no longer covers what stands, and a carry it rests on with it.
 
         The caller writes.
@@ -197,7 +196,7 @@ def carried_onto(
     return SquashEvidence(refused=None if decided.proved else decided, through_a_carry=carried and decided.proved)
 
 
-def _rests_on(state: PinnedState, current: CurrentEvidence | PendingEvidence) -> bool:
+def _rests_on(state: _pinned_state.PinnedState, current: CurrentEvidence | PendingEvidence) -> bool:
     """Whether the recorded approval's claim names `current` exactly, and the records still carry it as the latest.
 
     `current` is the current record, or the carry still owed that the claim
@@ -213,7 +212,7 @@ def _rests_on(state: PinnedState, current: CurrentEvidence | PendingEvidence) ->
     the head itself, which answers there only on the approval's word and is
     refused without it (`carried_onto`).
     """
-    claim = _verdicts.EvidenceClaim.read(state.get(_approved_evidence.APPROVED_EVIDENCE))
+    claim = EvidenceClaim.read(state.get(APPROVED_EVIDENCE))
     named = None if claim is None else (claim.receipt, claim.revision, claim.digest)
     if named != (current.receipt, current.revision, current.content_revision):
         return False
@@ -262,7 +261,7 @@ def _decided(
     return verdict
 
 
-def carry_unanswered(state: PinnedState) -> bool:
+def carry_unanswered(state: _pinned_state.PinnedState) -> bool:
     """Whether current evidence carried onto a head it did not run on no longer answers for that head.
 
     Answering takes the approval's claim naming it exactly as the latest evidence
@@ -276,7 +275,7 @@ def carry_unanswered(state: PinnedState) -> bool:
     return not (_rests_on(state, current) and _current.carry_answers(state))
 
 
-def _records_the_carry(state: PinnedState, issue_number: int, carry: _carry_forward.CarryForward) -> bool:
+def _records_the_carry(state: _pinned_state.PinnedState, issue_number: int, carry: _carry_forward.CarryForward) -> bool:
     """Record the carry's transaction and point the approval's claim at it; False, nothing staged, where it could not.
 
     The claim's record can grow with that (`reused` read as `published`), so it is pointed at the
@@ -286,16 +285,16 @@ def _records_the_carry(state: PinnedState, issue_number: int, carry: _carry_forw
     measured with the claim as it will be written, and nothing is staged where
     the comment would not carry it.
     """
-    claim = _verdicts.EvidenceClaim.read(state.get(_approved_evidence.APPROVED_EVIDENCE))
+    claim = EvidenceClaim.read(state.get(APPROVED_EVIDENCE))
     pending = _record_state.mint_pending_evidence(
         state, issue_number, carry.binding, carry.commands, carry.copied_from,
     )
-    composed = PinnedState(state_data=dict(state.state_data))
+    composed = _pinned_state.PinnedState(state_data=dict(state.state_data))
     recorded = claim is not None and pending is not None
     if recorded:
         _approved_evidence.records(composed, replace(
             claim,
-            use=_verdicts.EvidenceUse.PUBLISHED,
+            use=EvidenceUse.PUBLISHED,
             receipt=pending.receipt,
             revision=pending.revision,
             digest=pending.content_revision,
@@ -313,7 +312,7 @@ def _records_the_carry(state: PinnedState, issue_number: int, carry: _carry_forw
     return True
 
 
-def _invalidates(state: PinnedState) -> bool:
+def _invalidates(state: _pinned_state.PinnedState) -> bool:
     """Retire the current evidence, the approval it answers for, and the settled squash handoff.
 
     Only that approval (`verification_carries.retires_its_approval`). The

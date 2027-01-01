@@ -27,6 +27,7 @@ from orchestrator.workflow.engine import (
     prompt_context as _prompt_context,
     report_settled_reading as _settled_reading,
     report_settlement_state as _settlement,
+    review_report_refusals as _refusals,
     review_subjects as _review_subjects,
 )
 from orchestrator.workflow.stages.validating import (
@@ -110,7 +111,7 @@ def _approval_stands(gh: GitHubClient, state: PinnedState) -> bool | None:
 
     The pinned records first -- `review_subjects.approval_covers_current`,
     and then the pair a settlement writes in one write, held to each other
-    exactly as a reviewer spawn holds them (`review_report._settled_refusal`)
+    exactly as a reviewer spawn holds them (`review_report_refusals.settled_refusal`)
     -- and then the report itself at its location, which those
     records cannot see a human editing or deleting in place. True where all of
     it agrees, and where there is no report at all to read. False where the
@@ -127,7 +128,7 @@ def _approval_stands(gh: GitHubClient, state: PinnedState) -> bool | None:
     current = _settlement.read_current_report(state)
     if current is None:
         return True
-    if _review_report._settled_refusal(
+    if _refusals.settled_refusal(
         state, current, _pinned_values.as_identity(state.get(_pinned_keys.PR_NUMBER)),
     ):
         return False

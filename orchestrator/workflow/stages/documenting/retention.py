@@ -22,6 +22,7 @@ from orchestrator.workflow.engine import (
     comments as _comments,
     report_commits as _commits,
     report_evidence_models as _evidence_models,
+    review_verdict_records as _verdict_records,
     terminal_reading as _terminal_reading,
     verification_durable as _durable,
     verification_proof as _proof,
@@ -41,7 +42,7 @@ log = logging.getLogger("orchestrator.workflow")
 # Every record the proof reads off the pinned comment.
 _READ = (
     *_durable._BOUND_RECORDS,
-    _approved_evidence.APPROVED_EVIDENCE,
+    _verdict_records.APPROVED_EVIDENCE,
     _pinned_keys.USER_CONTENT_HASH,
     _pinned_keys.VALIDATING_REVIEWER_OWES_A_ROUND,
     _validating_state._ROUND_BOUGHT_THROUGH,

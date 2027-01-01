@@ -21,13 +21,12 @@ from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY
 from orchestrator.github.verification_evidence import EvidenceSource
 from orchestrator.workflow.engine import (
     report_record_state as _report_record_state,
+    review_verdict_records as _verdict_records,
     verification_carry_forward as _carry_forward,
     verification_record_state as _record_state,
     verification_records as _records,
 )
 from orchestrator.workflow.stages.validating import (
-    approved_evidence as _approved_evidence,
-    review_verdicts as _verdicts,
     squash_evidence as _squash_evidence,
 )
 from tests.workflow.engine import verification_record_test_support as _support
@@ -60,8 +59,8 @@ SETTLED = _records.PendingEvidence(
     commands=CARRY.commands,
 )
 
-REUSED = _verdicts.EvidenceClaim(
-    use=_verdicts.EvidenceUse.REUSED,
+REUSED = _verdict_records.EvidenceClaim(
+    use=_verdict_records.EvidenceUse.REUSED,
     receipt=SETTLED.receipt,
     revision=SETTLED.revision,
     digest=SETTLED.content_revision,
@@ -75,7 +74,7 @@ def _comment(padding: int) -> PinnedState:
     return PinnedState(comment_id=1, state_data={
         "pr_number": _support.PR_NUMBER,
         _records.REVISION_FLOOR: SETTLED.revision,
-        _approved_evidence.APPROVED_EVIDENCE: REUSED.recorded(),
+        _verdict_records.APPROVED_EVIDENCE: REUSED.recorded(),
         "padding": "x" * padding,
     })
 

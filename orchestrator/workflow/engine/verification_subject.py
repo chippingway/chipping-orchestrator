@@ -45,6 +45,11 @@ from orchestrator.workflow.engine import (
     stage_targets as _stage_targets,
     verification_records as _records,
 )
+from orchestrator.workflow.engine.review_report_refusals import (
+    MOVED_REQUIREMENTS,
+    outran_the_drift_check,
+    stale_refusal,
+)
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -158,12 +163,11 @@ def _handing_refusal(state: PinnedState, subject: _review_subjects.ReviewSubject
     and passes here, where the reader would refuse it to a fresh reviewer:
     the reader cannot hand over requirements past the report any other way.
     """
-    review_report = importlib.import_module(_stage_targets._VALIDATING_REVIEW_REPORT_OWNER)
-    if review_report._outran_the_drift_check(state, subject):
+    if outran_the_drift_check(state, subject):
         return "the review subject's requirements are not the revision its reviewer was due"
-    refusal = review_report._stale_refusal(state, subject)
+    refusal = stale_refusal(state, subject)
     settled_onto = subject.requirements_revision == state.get(_pinned_keys.USER_CONTENT_HASH)
-    if refusal == review_report._MOVED_REQUIREMENTS and settled_onto:
+    if refusal == MOVED_REQUIREMENTS and settled_onto:
         return ""
     return refusal
 

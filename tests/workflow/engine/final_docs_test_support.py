@@ -34,12 +34,11 @@ from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
     report_evidence_models as _evidence_models,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     verification_record_state as _record_state,
     verification_records as _records,
     verification_settlement_state as _settlement,
 )
-from orchestrator.workflow.stages.validating import approved_evidence as _approved_evidence
-from orchestrator.workflow.stages.validating.review_verdicts import EvidenceClaim, EvidenceUse
 from tests.workflow.engine import (
     verification_evidence_test_support as support,
     verification_record_test_support as _record_support,
@@ -52,7 +51,7 @@ DOCS_TREE = _world.DOCS_TREE
 
 FINAL_DOCS = "docs_final_provenance"
 
-APPROVED_EVIDENCE = _approved_evidence.APPROVED_EVIDENCE
+APPROVED_EVIDENCE = _verdict_records.APPROVED_EVIDENCE
 
 RETAINED = _final_docs.FinalVerification.RETAINED
 
@@ -91,8 +90,8 @@ class FinalDocsCase(support.VerificationEvidenceCase):
             _carries_onto_the_squash(self)
         current = _settlement.read_current_evidence(self.state)
         self.assertEqual(current.binding.target.target_head, self.entry_head)
-        claim = EvidenceClaim(
-            EvidenceUse.PUBLISHED, current.receipt, current.revision, current.content_revision,
+        claim = _verdict_records.EvidenceClaim(
+            _verdict_records.EvidenceUse.PUBLISHED, current.receipt, current.revision, current.content_revision,
             passed=current.passed, covers=True,
         )
         self.persists(APPROVED_EVIDENCE, claim.recorded())

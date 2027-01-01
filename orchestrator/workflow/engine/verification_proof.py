@@ -20,7 +20,6 @@ another one -- including an empty one -- is not current once it moves.
 """
 from __future__ import annotations
 
-import importlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -40,8 +39,8 @@ from orchestrator.workflow.engine import (
     verification_subject as _subject,
     verification_world as _world,
 )
+from orchestrator.workflow.engine.review_report_refusals import settled_refusal
 from orchestrator.workflow.engine.review_subjects import ReviewReport, ReviewSubject
-from orchestrator.workflow.engine.stage_targets import _VALIDATING_REVIEW_REPORT_OWNER
 
 
 def configured_context_revision() -> str:
@@ -124,7 +123,7 @@ def recorded_verdict(
     Each refusal is one the whole proof makes too, taken with no request at
     all: the recorded subject, then the settled report pair as a reviewer's
     reader judges it before it reads anything
-    (`stages/validating/review_report._settled_refusal`), then the subject
+    (`review_report_refusals.settled_refusal`), then the subject
     naming that report's revision and digest, and last
     `verification_subject._handing_refusal`. So a caller whose proof stopped
     at a reading nobody could take still hears what the records say moved.
@@ -134,9 +133,7 @@ def recorded_verdict(
         return refused
     target = binding.target
     current = _report_settlement.read_current_report(state)
-    refusal = importlib.import_module(_VALIDATING_REVIEW_REPORT_OWNER)._settled_refusal(
-        state, current, target.publication.pr_number,
-    )
+    refusal = settled_refusal(state, current, target.publication.pr_number)
     if not refusal and target.subject_identity != (
         target.publication.pr_number, current.report_revision, current.content_revision,
     ):

@@ -16,7 +16,11 @@ import logging
 from collections.abc import Callable
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
-from orchestrator.workflow.engine import pinned_commit_models as _commit_models, report_commits as _commits
+from orchestrator.workflow.engine import (
+    pinned_commit_models as _commit_models,
+    report_commits as _commits,
+    review_verdict_records as _verdict_records,
+)
 from orchestrator.workflow.stages.implementing import state as _implementing_state
 from orchestrator.workflow.stages.validating import (
     review_claims as _claims,
@@ -140,7 +144,7 @@ def _holds(launch: _handoffs.HandedLaunch, moved: bool | None) -> bool:
     return moved is None or launch.owed()
 
 
-def _vouches(handed: _verdicts.ReturnedVerdict, pinned: object) -> bool:
+def _vouches(handed: _verdict_records.ReturnedVerdict, pinned: object) -> bool:
     """Whether the anchor `pinned` is the post `handed` records, or none: something cleared it."""
     if handed.anchor is None:
         return False

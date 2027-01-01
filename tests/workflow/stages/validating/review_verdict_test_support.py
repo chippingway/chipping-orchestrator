@@ -41,6 +41,7 @@ from orchestrator.workflow.engine import (
     invocations as _invocations,
     prompt_context as _prompt_context,
     review_findings as _findings,
+    review_verdict_records as _verdict_records,
     usage_checkpoint as _usage_checkpoint,
     verification_transaction as _transaction,
 )
@@ -50,7 +51,6 @@ from orchestrator.workflow.stages.validating import (
     review_evidence as _review_evidence,
     review_records as _review_records,
     review_report as _review_report,
-    review_verdicts as _verdicts,
 )
 from tests.workflow import review_world as _review_world
 from tests.workflow.fixtures import _agent
@@ -271,7 +271,7 @@ class ReviewVerdictWorld(_review_world.ReviewWorld):
         # verdict it found waiting -- None where none waited.
         self.decision: _models._ReviewerDecision | None = None
         self.prepared: _disposition.Prepared | None = None
-        self.ready: _verdicts.ReturnedVerdict | None = None
+        self.ready: _verdict_records.ReturnedVerdict | None = None
 
     def returns(self, message: str, **run_options) -> dict:
         """One tick in which a reviewer returned `message` and its verdict was handed over (`_prepares`).

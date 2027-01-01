@@ -20,7 +20,7 @@ import operator
 import unittest
 from functools import partial
 
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records
 from tests.workflow.fixtures import LABEL_FIXING, LABEL_VALIDATING
 from tests.workflow.stages.validating import (
     review_handoff_test_support as _support,
@@ -74,7 +74,7 @@ class HandoffRoomTest(_support.HandoffWorld, unittest.TestCase):
 
                 self.assertEqual(
                     (left, self.hands_over().call_count, _left(self)),
-                    ((0, True, (0, (), _verdicts.CHANGES_REQUESTED)), 1, (1, HANDED_BACK, None)),
+                    ((0, True, (0, (), _verdict_records.CHANGES_REQUESTED)), 1, (1, HANDED_BACK, None)),
                 )
 
     def test_filling_behind_the_post_takes_nothing(self) -> None:
@@ -98,7 +98,7 @@ class HandoffRoomTest(_support.HandoffWorld, unittest.TestCase):
 
                 self.assertEqual(
                     (left, self.hands_over().call_count, _left(self)),
-                    ((0, True, (1, (), _verdicts.CHANGES_REQUESTED)), 1, (1, HANDED_BACK, None)),
+                    ((0, True, (1, (), _verdict_records.CHANGES_REQUESTED)), 1, (1, HANDED_BACK, None)),
                 )
 
     def test_just_the_room_takes_the_handoff(self) -> None:

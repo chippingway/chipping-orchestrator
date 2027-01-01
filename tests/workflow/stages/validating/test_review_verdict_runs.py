@@ -16,7 +16,7 @@ from dataclasses import replace
 from functools import partial
 from unittest.mock import patch
 
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records
 from tests.workflow.fixtures import assert_only_accounted
 from tests.workflow.stages.validating import (
     disposed_verdict_test_support as _disposed,
@@ -29,7 +29,7 @@ UNDECLARED_REQUEST = f"{_world.REQUESTED}\n\nVERDICT: CHANGES_REQUESTED"
 # The pull request another road could name, and the verdicts a run returns.
 _OTHER_PR = _world.PR + 1
 
-_VERDICTS = (_verdicts.CHANGES_REQUESTED, _verdicts.APPROVED)
+_VERDICTS = (_verdict_records.CHANGES_REQUESTED, _verdict_records.APPROVED)
 
 # A reviewer's change request declaring nothing, and its approval over its own
 # passing run.
@@ -135,6 +135,6 @@ class ForeignRunTest(_disposed.DisposedVerdictWorld, unittest.TestCase):
         run = _read.seeds_a_verdict(self, _read.settles_evidence(self), verdict)
         self.run = run if rebuilt is None else rebuilt(run)
         before = (self.pinned(), len(self.github.posted_pr_comments))
-        requested = verdict == _verdicts.CHANGES_REQUESTED
+        requested = verdict == _verdict_records.CHANGES_REQUESTED
         self.finishes(**(_disposed.fixing() if requested else _disposed.ON_THE_HEAD))
         return before

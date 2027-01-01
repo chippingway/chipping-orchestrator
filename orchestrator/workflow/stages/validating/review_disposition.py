@@ -30,6 +30,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.workflow.engine import (
     review_findings as _findings,
+    review_verdict_records as _verdict_records,
     verification_records as _records,
     verification_transaction as _transaction,
 )
@@ -62,7 +63,7 @@ class VerdictInHand:
     """
 
     decision: _ReviewerDecision
-    claim: _verdicts.EvidenceClaim | None = None
+    claim: _verdict_records.EvidenceClaim | None = None
     refusal: str = ""
     pending: _records.PendingEvidence | None = None
 
@@ -84,7 +85,7 @@ class VerdictInHand:
         return replace(in_hand, decision=replace(concise, findings=read))
 
     @classmethod
-    def replayed(cls, run: _ReviewerRun, returned: _verdicts.ReturnedVerdict) -> VerdictInHand | None:
+    def replayed(cls, run: _ReviewerRun, returned: _verdict_records.ReturnedVerdict) -> VerdictInHand | None:
         """The verdict a tick left waiting as `returned`, in hand again over `run`; None where `run` is not its own.
 
         `run` has to be of the very round and subject the record names, on the
@@ -98,14 +99,14 @@ class VerdictInHand:
             return None
         return cls(_ReviewerDecision(run, returned.verdict, returned.feedback), returned.evidence)
 
-    def returned(self) -> _verdicts.ReturnedVerdict:
+    def returned(self) -> _verdict_records.ReturnedVerdict:
         """The record this verdict is persisted as, ahead of any handoff."""
         decision = self.decision
-        return _verdicts.ReturnedVerdict(
+        return _verdict_records.ReturnedVerdict(
             round_n=decision.run.round_n,
             verdict=decision.verdict,
             subject=decision.run.subject.recorded(),
-            feedback=decision.feedback if decision.verdict == _verdicts.CHANGES_REQUESTED else "",
+            feedback=decision.feedback if decision.verdict == _verdict_records.CHANGES_REQUESTED else "",
             evidence=self.claim,
         )
 
@@ -161,7 +162,7 @@ class VerdictInHand:
         proof asked.
         """
         run = self.decision.run
-        if self.decision.verdict == _verdicts.CHANGES_REQUESTED:
+        if self.decision.verdict == _verdict_records.CHANGES_REQUESTED:
             _handoffs.hands_the_request_over(gh, spec, issue, state, self.decision)
             return
         if self.refusal:
@@ -259,7 +260,7 @@ def waiting_verdict_ready(
     gh: GitHubClient,
     issue: Issue,
     state: PinnedState,
-) -> _verdicts.ReturnedVerdict | None:
+) -> _verdict_records.ReturnedVerdict | None:
     """The verdict this issue has waiting, where it may be acted on now; None where none may.
 
     Held against the comment as `state` was read. None where no
@@ -301,7 +302,7 @@ def finishes_the_verdict(
         return
     if waiting_verdict_ready(gh, issue, state) != waiting:
         return
-    if waiting.verdict == _verdicts.CHANGES_REQUESTED:
+    if waiting.verdict == _verdict_records.CHANGES_REQUESTED:
         _handoffs.hands_the_waiting_request_over(gh, spec, issue, state)
     else:
         in_hand._acts(gh, spec, issue, state)
@@ -311,7 +312,7 @@ def _ready(
     gh: GitHubClient,
     issue: Issue,
     state: PinnedState,
-    held: _verdicts.ReturnedVerdict,
+    held: _verdict_records.ReturnedVerdict,
     resolved_over: dict,
 ) -> bool:
     """Whether the persisted verdict `held` may be acted on now: still carried, standing, and its evidence settled.

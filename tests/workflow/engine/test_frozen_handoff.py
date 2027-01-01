@@ -28,8 +28,8 @@ from orchestrator.workflow.engine import (
     completion_routes as _routes,
     final_docs_records as _final_docs,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
 )
-from orchestrator.workflow.stages.validating import review_verdicts as _review_verdicts
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.engine import (
     completion_dispatch_support as _dispatch,
@@ -44,9 +44,9 @@ _HELD = (_models.Reason.PREREQUISITE_UNREAD, _models.Standing.UNCERTAIN)
 # read it; as another road moves it -- another change request, or the verdict
 # taken off; and as a hand edit leaves it, nothing its reader takes.
 _VERDICT = _pinned_keys.REVIEW_RETURNED_VERDICT
-_LAUNCHED_VERDICT = _review_verdicts.ReturnedVerdict(
+_LAUNCHED_VERDICT = _verdict_records.ReturnedVerdict(
     0,
-    _review_verdicts.CHANGES_REQUESTED,
+    _verdict_records.CHANGES_REQUESTED,
     _review_subjects.ReviewSubject(_support.PR_NUMBER, _support.BEFORE, _support.PROMPT).recorded(),
     "Fix the empty input.",
     handed=_support.RUNS_USED,

@@ -16,7 +16,6 @@ is held to, is "Pinned state" at `docs/state-machine.md#pinned-state`.
 """
 from __future__ import annotations
 
-import importlib
 from typing import Any
 
 from orchestrator.github.client import GitHubClient
@@ -24,16 +23,13 @@ from orchestrator.github.pinned_state import PinnedState
 from orchestrator.github.pull_request_reports import ReportPresence
 from orchestrator.workflow.engine import (
     final_docs_records as _final_docs,
+    review_verdict_records as _verdict_records,
     verification_current as _current,
     verification_records as _records,
     verification_settlement_state as _settlement,
     verification_subject as _subject,
 )
 from orchestrator.workflow.engine.report_evidence_models import ReportEvidence, ReportEvidenceVerdict
-from orchestrator.workflow.engine.stage_targets import (
-    _VALIDATING_APPROVED_EVIDENCE_OWNER,
-    _VALIDATING_REVIEW_VERDICTS_OWNER,
-)
 from orchestrator.workflow.engine.verification_proof import configured_context_revision
 
 # An evidence record a claim may name: the current one, or one in history.
@@ -120,16 +116,13 @@ def claimed_evidence(state: PinnedState, final: _final_docs.FinalDocs) -> _Kept 
     return next((record for record in kept if _rests_on(record, named, entry)), None)
 
 
-def _passing_claim(state: PinnedState) -> Any:
-    """The evidence claim the approval is recorded beside, read whole through its own owner, or None.
+def _passing_claim(state: PinnedState) -> _verdict_records.EvidenceClaim | None:
+    """The evidence claim the approval is recorded beside, read whole, or None.
 
     None too for a claim that does not say its evidence passed and covered
     the configuration, which no approval is recorded over.
     """
-    owner = importlib.import_module(_VALIDATING_APPROVED_EVIDENCE_OWNER)
-    claim = importlib.import_module(_VALIDATING_REVIEW_VERDICTS_OWNER).EvidenceClaim.read(
-        state.get(owner.APPROVED_EVIDENCE),
-    )
+    claim = _verdict_records.EvidenceClaim.read(state.get(_verdict_records.APPROVED_EVIDENCE))
     if claim is None or not (claim.passed and claim.covers):
         return None
     return claim

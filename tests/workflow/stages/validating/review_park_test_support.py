@@ -26,6 +26,7 @@ from unittest.mock import patch
 
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records
 from orchestrator.workflow.stages.validating import (
     review_parks as _parks,
     review_records as _review_records,
@@ -77,13 +78,13 @@ def fills_to(case, spare: int, *, handing: bool = False) -> None:
 
     Where `handing`, the comment is measured with the change request it has
     waiting at its widest handoff, beside its developer's charge
-    (`ReturnedVerdict.at_its_handoff`), so `spare` is what that handoff leaves.
+    (`review_verdicts.at_its_handoff`), so `spare` is what that handoff leaves.
     """
     state = case.github.read_pinned_state(case.issue)
     state.set("operator_notes", "")
     measured = state
     if handing:
-        measured = _verdicts.read_returned_verdict(state).at_its_handoff(state)
+        measured = _verdicts.at_its_handoff(state, _verdicts.read_returned_verdict(state))
     notes = MAX_PINNED_BODY - len(pinned_state_body(measured.state_data)) - spare
     state.set("operator_notes", "x" * notes)
     case.github.write_pinned_state(case.issue, state)
@@ -106,7 +107,9 @@ def replaces_the_verdict(case, record: dict | None = None) -> None:
     state = case.github.read_pinned_state(case.issue)
     if record is None:
         subject = case.run.subject.recorded()
-        record = _verdicts.ReturnedVerdict(1, _verdicts.CHANGES_REQUESTED, subject, _world.REQUESTED).recorded()
+        record = _verdict_records.ReturnedVerdict(
+            1, _verdict_records.CHANGES_REQUESTED, subject, _world.REQUESTED,
+        ).recorded()
     state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, record)
     case.github.write_pinned_state(case.issue, state)
 
@@ -164,7 +167,7 @@ class ParkedVerdictWorld(_world.ReviewVerdictWorld):
         run = _world.returned_run(self, state, _RETURNED[UNVERIFIED])
         _world.charged_and_accounted(self, state, run)
         _review_records._records_the_return(state, run.agent_result.session_id, run.subject)
-        returned = _verdicts.ReturnedVerdict(run.round_n, _verdicts.APPROVED, run.subject.recorded())
+        returned = _verdict_records.ReturnedVerdict(run.round_n, _verdict_records.APPROVED, run.subject.recorded())
         state.set(_pinned_keys.REVIEW_RETURNED_VERDICT, returned.recorded())
         self.github.write_pinned_state(self.issue, state)
 

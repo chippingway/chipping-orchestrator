@@ -25,7 +25,7 @@ from dataclasses import replace
 from functools import partial
 from unittest.mock import patch
 
-from orchestrator.workflow.stages.validating import review_verdicts as _verdicts
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records
 from tests.workflow.fixtures import LABEL_DOCUMENTING
 from tests.workflow.stages.validating import (
     approval_proof_test_support as _proof,
@@ -141,7 +141,7 @@ class ApprovalProofTest(_proof.ApprovedVerdictWorld, unittest.TestCase):
                 self.setUp()
                 claim = _settled(self)
                 if reused:
-                    claim = replace(claim, use=_verdicts.EvidenceUse.REUSED)
+                    claim = replace(claim, use=_verdict_records.EvidenceUse.REUSED)
                 self.waits(claim)
 
                 ran = self.approves()

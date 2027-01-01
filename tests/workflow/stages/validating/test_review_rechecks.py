@@ -40,9 +40,10 @@ from orchestrator.workflow.engine import (
     prompt_context as _prompt_context,
     report_records as _records,
     report_settled_reading as _settled_reading,
+    review_report_refusals as _review_refusals,
 )
 from orchestrator.workflow.late_split import collapses as _collapses, handoffs as _late_handoffs
-from orchestrator.workflow.stages.validating import review_coverage as _review_coverage, review_report as _review_report
+from orchestrator.workflow.stages.validating import review_coverage as _review_coverage
 from tests.workflow import (
     drift_reports as _drift_world,
     fix_reports as _fix_world,
@@ -489,7 +490,7 @@ class ReviewRecheckTest(unittest.TestCase, _ApprovedReports):
         self.assertNotIn(DOCUMENTED, self.github.label_history)
         self.assert_refused(
             self.reviewed(),
-            _review_report._MOVED_COMMIT.format(
+            _review_refusals.MOVED_COMMIT.format(
                 reported=_fix_world.PUBLISHED_HEAD, head=PUSHED_HEAD,
             ),
         )
@@ -536,7 +537,7 @@ class ReviewRecheckTest(unittest.TestCase, _ApprovedReports):
             self.github, self.issue, self.github.read_pinned_state(self.issue),
         ).requirements_revision)
 
-        self.assert_refused(self.reviewed(), _review_report._MOVED_REQUIREMENTS)
+        self.assert_refused(self.reviewed(), _review_refusals.MOVED_REQUIREMENTS)
 
         self.assertEqual(
             (
@@ -562,7 +563,7 @@ class SettledPairTest(unittest.TestCase, _ApprovedReports):
         world.restate(self, **{HANDOFF_SHA: self.pull_request.head.sha})
         self._unpairs()
 
-        self.assert_refused(self.reviewed(), _review_report._STALE)
+        self.assert_refused(self.reviewed(), _review_refusals.STALE)
 
         self.assertEqual(
             (
@@ -621,7 +622,7 @@ class SettledPairTest(unittest.TestCase, _ApprovedReports):
                     ),
                     ([], None, relabelled),
                 )
-                self.assert_refused(self.reviewed(), _review_report._STALE)
+                self.assert_refused(self.reviewed(), _review_refusals.STALE)
 
     def _unpaired_in_review(self, when: str) -> None:
         """One `in_review` tick, over a pair unpaired at the moment `when` names."""

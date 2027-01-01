@@ -32,6 +32,7 @@ from orchestrator.workflow.engine import (
     park_watermarks as _park_watermarks,
     pinned_commit_models as _commit_models,
     report_commits as _commits,
+    review_verdict_records as _verdict_records,
 )
 from orchestrator.workflow.stages.validating import (
     handoff as _handoff,
@@ -72,7 +73,7 @@ def parks_unverified(
     comment it carries, with nothing staged beside it.
     """
     waiting = _verdicts.read_returned_verdict(state)
-    returned = (run.round_n, _verdicts.APPROVED, run.subject.recorded())
+    returned = (run.round_n, _verdict_records.APPROVED, run.subject.recorded())
     if waiting is None or (waiting.round_n, waiting.verdict, waiting.subject) != returned:
         log.warning(
             "issue=#%d has no approval of its reviewer's round %s waiting to park "
@@ -116,7 +117,7 @@ def parks_over_the_subject(
     issue: Issue,
     state: PinnedState,
     run: _models._ReviewerRun,
-    park: tuple[str, str, str | None, _verdicts.ReturnedVerdict | None],
+    park: tuple[str, str, str | None, _verdict_records.ReturnedVerdict | None],
 ) -> None:
     """File `park` over the subject `run` was handed, in one write, where it fits and that subject still stands.
 

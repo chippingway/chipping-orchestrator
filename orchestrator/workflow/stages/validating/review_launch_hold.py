@@ -18,7 +18,7 @@ from collections.abc import Callable
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
-from orchestrator.workflow.engine import run_ledger as _run_ledger
+from orchestrator.workflow.engine import review_verdict_records as _verdict_records, run_ledger as _run_ledger
 from orchestrator.workflow.engine.run_charge_state import OwedLaunch
 from orchestrator.workflow.stages.implementing.state import _DEV_SESSION_ID
 from orchestrator.workflow.stages.validating import (
@@ -38,7 +38,7 @@ _HELD_RECORDS = (*_review_comment._BOUND_RECORDS, *_review_comment._PARK)
 
 def owed_launch(
     context: _models._RequestedChanges,
-    handed: _verdicts.ReturnedVerdict,
+    handed: _verdict_records.ReturnedVerdict,
     rules_out_a_start: Callable[[PinnedState], bool],
 ) -> OwedLaunch:
     """The developer launch `handed` owes once, held to the comment as `context.state` carries it now.
@@ -69,7 +69,7 @@ class _LaunchHold:
     def __init__(
         self,
         context: _models._RequestedChanges,
-        handed: _verdicts.ReturnedVerdict,
+        handed: _verdict_records.ReturnedVerdict,
         rules_out_a_start: Callable[[PinnedState], bool],
     ) -> None:
         self._context = context

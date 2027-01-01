@@ -28,13 +28,12 @@ from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     review_subjects as _review_subjects,
+    review_verdict_records as _verdict_records,
     verification_records as _records,
     verification_settlement_state as _settlement,
 )
 from orchestrator.workflow.stages.validating import (
-    approved_evidence as _approved_evidence,
     collapse as _collapse,
-    review_verdicts as _verdicts,
 )
 from tests.workflow.engine import evidence_road_test_support as road, verification_evidence_test_support as evidence
 from tests.workflow.fixtures import _TEST_SPEC
@@ -55,8 +54,8 @@ _LEVEL = "INFO"
 def _claim_on_the_carry(case) -> dict:
     """An approval claim naming exactly the carry current on `case`'s comment, under which it answers again."""
     current = _settlement.read_current_evidence(case.gh.read_pinned_state(case.issue))
-    return _verdicts.EvidenceClaim(
-        use=_verdicts.EvidenceUse.PUBLISHED,
+    return _verdict_records.EvidenceClaim(
+        use=_verdict_records.EvidenceUse.PUBLISHED,
         receipt=current.receipt,
         revision=current.revision,
         digest=current.content_revision,
@@ -76,7 +75,7 @@ def _cleared(_case) -> object:
     return road.GONE
 
 
-_CLAIMED = road.Move("the claim pointed at the carry", _approved_evidence.APPROVED_EVIDENCE, _claim_on_the_carry)
+_CLAIMED = road.Move("the claim pointed at the carry", _verdict_records.APPROVED_EVIDENCE, _claim_on_the_carry)
 
 # The report debt a carry's review subject stands only without
 # (`report_delivery.owes_a_report`): the debt an undeliverable park records,
@@ -94,7 +93,7 @@ _DEBTS = (
 # replaced by one of another subject, which is not the carry's to retire.
 _MOVES = (
     (_CLAIMED, False, lambda case: case.subject.recorded()),
-    (road.Move("the claim written null", _approved_evidence.APPROVED_EVIDENCE, lambda _case: None), True, None),
+    (road.Move("the claim written null", _verdict_records.APPROVED_EVIDENCE, lambda _case: None), True, None),
     (road.Move("the review subject removed", _review_subjects.REVIEW_SUBJECT, lambda _case: road.GONE), True, None),
     *((debt, True, None) for debt in _DEBTS),
     (_REPLACEMENT, True, _REPLACEMENT.to),

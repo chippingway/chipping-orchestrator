@@ -73,12 +73,8 @@ _VALIDATING_DRIFT_CAPTURE_OWNER = f"{_VALIDATING_PACKAGE}.captured_drift"
 _VALIDATING_REFRESH_CAPTURE_OWNER = f"{_VALIDATING_PACKAGE}.captured_refresh"
 
 # The owner of the evidence an approval rests on, asked by the
-# final-documentation proof (`final_docs_proof`, `final_docs_claims`).
+# final-documentation proof (`final_docs_proof`).
 _VALIDATING_APPROVED_EVIDENCE_OWNER = f"{_VALIDATING_PACKAGE}.approved_evidence"
-
-# The owner that reads an approval's evidence claim (`final_docs_claims`) and
-# a reviewer's returned verdict (`completion_prerequisites`).
-_VALIDATING_REVIEW_VERDICTS_OWNER = f"{_VALIDATING_PACKAGE}.review_verdicts"
 
 # The owner that holds an approval to the subject standing when it is acted
 # on, asked by the final-documentation proof (`final_docs_proof`).
@@ -89,8 +85,7 @@ _VALIDATING_REVIEW_COVERAGE_OWNER = f"{_VALIDATING_PACKAGE}.review_coverage"
 _VALIDATING_REVIEW_RECORDS_OWNER = f"{_VALIDATING_PACKAGE}.review_records"
 
 # The owner that resolves the settled developer report a reviewer is handed,
-# asked by the verification-evidence proof (`verification_proof`,
-# `verification_subject`).
+# asked by the verification-evidence proof (`verification_subject`).
 _VALIDATING_REVIEW_REPORT_OWNER = f"{_VALIDATING_PACKAGE}.review_report"
 
 # The one handler a label does not choose. It is reached by being closed on a

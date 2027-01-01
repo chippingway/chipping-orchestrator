@@ -19,7 +19,7 @@ rather than posted again.
 
 The preparation a request is handed over behind is in
 `test_review_disposition.py`, the record it waits in in
-`test_review_verdicts.py`, what holds the launch again where the run circuit
+`test_review_verdict_records.py` and `test_review_verdicts.py`, what holds the launch again where the run circuit
 charges and starts it in `test_review_launch_hold.py`, and what the handoff's
 and a retirement's guarded commits refuse, and how a lost one is finished, in
 `test_review_handoff_commits.py`.

@@ -38,12 +38,9 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.engine.completion_frozen_reads import READS as _ROAD_READS
 from orchestrator.workflow.engine.final_docs_records import read_final_docs
+from orchestrator.workflow.engine.review_verdict_records import ReturnedVerdict
 from orchestrator.workflow.late_split import keys as _late_keys, ledgers as _ledgers
 from orchestrator.workflow.state import WorkflowLabel
-
-# The owner of the returned reviewer verdict a change request is handed over,
-# resolved when asked.
-_VERDICTS_OWNER = _stage_targets._VALIDATING_REVIEW_VERDICTS_OWNER
 
 # The anchor an auto rebase pins before git runs, spelled by the base sync.
 _ANCHOR = _base_sync_state._PENDING_PUSH_SHA
@@ -61,9 +58,8 @@ _UNREAD = _models.Decision(_models.Standing.UNCERTAIN, _models.Reason.PREREQUISI
 # reads, by the record's name: absent or `null` reads as gone, and anything
 # else has to be what the record's own reader takes -- a final docs pass's completion, which
 # a rewritten-head refresh entered over that pass's lineage freezes, read
-# whole. The stage owners among those readers are resolved when asked, the
-# late records' by the late-claims owner's own table of the fields its claims
-# judge (`late_claims._FIELD_READS`), asked beside these -- save the two a late
+# whole. The late records' readers are the late-claims owner's own table of the
+# fields its claims judge (`late_claims._FIELD_READS`), asked beside these -- save the two a late
 # revision's handoff freezes to say what its prompt quoted, and the three it
 # freezes for the obligations a split took on, read here as the late record's
 # own reader takes them: the late baseline's comment watermark, a whole id; the
@@ -82,9 +78,7 @@ _READS = MappingProxyType({
     ),
     _pinned_keys.REVIEW_RETURNED_VERDICT: lambda state: (
         state.get(_pinned_keys.REVIEW_RETURNED_VERDICT) is None
-        or importlib.import_module(_VERDICTS_OWNER).ReturnedVerdict.read(
-            state.get(_pinned_keys.REVIEW_RETURNED_VERDICT),
-        ) is not None
+        or ReturnedVerdict.read(state.get(_pinned_keys.REVIEW_RETURNED_VERDICT)) is not None
     ),
     _late_keys.COMMENT_WATERMARK_ID: lambda state: (
         state.get(_late_keys.COMMENT_WATERMARK_ID) is None
