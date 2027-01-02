@@ -820,9 +820,10 @@ calling the GitHub API. Isolation comes from the host, container, or VM; see
 
 This is the envelope for local git operations inside a worktree the agent can write to: the `-c` overrides that
 neutralize `core.hooksPath` / `core.fsmonitor` / `credential.helper` / commit signing, `GIT_CONFIG_GLOBAL` and
-`GIT_CONFIG_SYSTEM` detached from `~/.gitconfig` and `/etc/gitconfig`, and the orchestrator's committer identity. Not
-every such call uses it: the merge-base and subject reads a squash plan and a pull-request title take run plain, and
-creating a commit has an envelope of its own, described next.
+`GIT_CONFIG_SYSTEM` detached from `~/.gitconfig` and `/etc/gitconfig`, and the orchestrator's committer identity. An
+inherited `GIT_CONFIG` is dropped, since it would have the added-line measurement's check for a diff driver read another
+file than its diffs do. Not every such call uses the envelope: the merge-base and subject reads a squash plan and a
+pull-request title take run plain, and creating a commit has an envelope of its own, described next.
 
 The commits the orchestrator creates itself — the squash on approval, and the documenting pass's replacement of its
 docs commit with one whose subject ends in ` (#N)` — are made through `git/publication/commits`, under the same `-c`
@@ -889,15 +890,57 @@ them from the environment, where a `-c` on the command line does not win. `_git_
 a caller applies over both the process environment and the hardening above. The added-line measurement and the
 contribution fingerprint spend it.
 
-The added-line measurement (`git/measurement/additions.py`) pins `GIT_ATTR_SOURCE` to the candidate commit, so
-the `.gitattributes` the count honours are the ones inside what is being measured rather than whatever the agent left
+The added-line measurement (`git/measurement/additions.py`) pins `GIT_ATTR_SOURCE` to the candidate commit, so the
+`.gitattributes` the count honours are the ones inside what is being measured rather than whatever the agent left
 uncommitted in the checkout (an inherited value beats the `attr.tree` config a `-c` could set, and a `* -diff` planted
-either way makes a textual candidate measure as zero), plus `GIT_ATTR_NOSYSTEM=1` so the host's own attributes stay
-out of a number two hosts have to agree on. On the argv beside them the same reading pins what config CAN answer for:
-`core.attributesFile` at `/dev/null`, `core.bigFileThreshold` at git's default, `--diff-algorithm=myers`,
-`--no-renames`, `--no-relative`, and `--ignore-submodules=none` — the algorithm because git's algorithms pair a change
-with repeated lines in it differently and disagree by whole lines, which would let a `git config` beside the work
-retune the size ceiling from below it.
+either way makes a textual candidate measure as zero), plus `GIT_ATTR_NOSYSTEM=1` so the host's own attributes stay out
+of a number two hosts have to agree on. `GIT_SHALLOW_FILE` is pointed at `/dev/null` for the same two diffs: a shallow
+boundary, in the environment or in the shared repository, cuts commits from their parents and can move the merge base
+the range starts from. A clone that is shallow in fact, where `git merge-base` finds no answer under that pin, is read
+rather than refused, with the variable pointed at the clone's own `shallow` file instead: an inherited value decides
+nothing there either, while what that file records does, so such a clone can count differently from a full one or from
+itself after a deepening fetch. On the argv beside them the same reading pins what config CAN answer for:
+`core.attributesFile` at `/dev/null`, `core.bigFileThreshold` at git's default, `core.ignoreCase` off, since it decides
+whether an attribute written for `A.PY` applies to `a.py`, `--diff-algorithm=myers`, `--no-relative`, and
+`--ignore-submodules=none` — the algorithm because git's algorithms pair a change with repeated lines in it differently
+and disagree by whole lines, which would let a `git config` beside the work retune the size ceiling from below it.
+
+It takes two diffs of the one range under those pins, each `--raw --numstat --no-abbrev --no-renames -z`, and either one
+failing is the reading failing. `git/measurement/diff_report.py` reads them as bytes, so two legal paths are never one,
+and a report is a typed `diff_unreadable` where its last field is not ended, a field has not the shape its place calls
+for, or the paths counted are not the ones listed. So is a pair of reports where the first repeats or pairs a path, or
+an edited move picked from the second as the nearest goes to a path the first does not list. Those are shapes and names
+alone: a similarity score is any number, a pair not picked is not asked about, and nothing else the two say is held
+against the other. They differ in what they add to those flags:
+
+- **nothing** — every path counted on its own, which is the total. The other only ever replaces a moved file's full
+  count with its edit's, in `git/measurement/moves.py` under the
+  [counting policy](configuration.md#cadence-and-budgets).
+- `--find-copies=50% -l4000` — each new path counted against the changed or deleted file it most resembles. Copies are
+  asked for rather than renames because only then does git list every destination of one deleted source, which is what
+  settles a source claimed twice; a source listed with copies alone is one the candidate keeps, and earns nothing.
+
+An unedited move is read off the first listing, whose object ids say which new paths hold exactly what a deleted one
+did: git would pair them too, but where more paths hold a text than were deleted it gives one of them a deleted file of
+its own by nothing more than its order. Nor does git say what came next after the one counterpart it names, so an edited
+move is held against the contents, in `git/measurement/resemblance.py`: every file of the base against its new path,
+which finds a file that stayed and was copied as well as a second deleted one, and every new file against its deleted
+one. Any file as near as the counterpart leaves the move counted in full. How near is the lines only one of the two has,
+in any order, and then whether the file name is the same; a diff never shows fewer lines than that, so no file a diff
+would put as near is missed, save one without a single line in common, which is not near. The one new file not asked
+about is the destination of an unedited move, which is accounted for to the last line. The base is listed through the
+candidate's tree (`git ls-tree`) and read through `git cat-file --batch`, which applies no attribute, and only where
+there is an edited move to ask about. A tree or a file that cannot be read whole, or that there is no disk or memory to
+hold, is a `diff_unreadable` too.
+
+A pair that is one blob is a move that adds nothing even where an attribute calls one of its paths binary. Any other
+pair git calls binary earns nothing, since a text file paired with a binary source reports no lines at all.
+
+Those flags are pins too. `--no-renames` ahead of `--find-copies` clears `diff.renames`, whose `copies` value would
+widen the search to every unchanged file. `-l` outranks `diff.renameLimit`. It bounds the search by similarity, which
+comes after identical files are paired: past 16 million pairs of a changed or deleted file with a new one still
+unpaired, git makes no such search, and an edited move counts in full. And looking for copies leaves out the step that
+matches files by name first, whose strictness `GIT_BASENAME_FACTOR` sets from the environment.
 
 What no pin reaches is refused rather than reported on. `$GIT_DIR/info/attributes` is a file rather than a setting, so
 nothing on the command line overrides it and it outranks every attribute source; a diff driver's `binary` key in the

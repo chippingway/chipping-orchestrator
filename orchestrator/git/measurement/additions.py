@@ -4,8 +4,8 @@
 
 The count is the prospective pull request's own diff -- the frozen base
 against the exact candidate commit, three-dot, so a base that moved on since
-the branch forked is not read as work this branch did. Every path counts, for
-the reasons `docs/configuration.md#cadence-and-budgets` gives at
+the branch forked is not read as work this branch did. Every path counts, a
+moved file by its edit, as `docs/configuration.md#cadence-and-budgets` says at
 `MAX_ADDED_LINES`. Which inputs the reading is pinned against, and which two it
 refuses because no pin reaches them, is in
 `docs/architecture.md#hardened-local-git-gitcommands_git_hardened`.
@@ -24,7 +24,7 @@ from types import MappingProxyType
 
 from orchestrator.config import models as _config_models
 from orchestrator.git import commands
-from orchestrator.git.measurement import commits
+from orchestrator.git.measurement import commits, diff_report, moves
 from orchestrator.git.measurement.models import (
     AdditionMeasurement,
     MeasurementFailure,
@@ -32,14 +32,22 @@ from orchestrator.git.measurement.models import (
 
 log = logging.getLogger("orchestrator.git_plumbing")
 
-# What the diff is asked for and how it comes back. `--numstat` is the only
-# form that reports per-path counts machine-readably AND says outright that a
-# path was binary.
-_NUMSTAT = "--numstat"
+# `--numstat` is the only form that reports per-path counts machine-readably AND
+# says outright that a path was binary; the raw records beside it say what
+# became of each path, and whether a pair is one blob. `--no-renames` leaves
+# every path on its own, and clears a `diff.renames` that would widen a search
+# for copies asked for after it to every unchanged file.
+_REPORT = ("--raw", "--numstat", "--no-abbrev", "--no-renames", "-z")
 
-_NO_RENAMES = "--no-renames"
-
-_NUL_DELIMITED = "-z"
+# What is asked about the one range: every path on its own, and each new path
+# beside the changed or deleted file it resembles. Copies are looked for because
+# they show every destination that resembles one source, where rename detection
+# hands the source to one of them and says nothing about the rest. The limit
+# bounds at its square the sources times the destinations that are still
+# unpaired once identical files are: an edited move of three thousand files, a
+# little over half of that, took six seconds to compare. Past it git pairs
+# identical files alone.
+_LISTINGS = ((), ("--find-copies=50%", "-l4000"))
 
 _IGNORE_SUBMODULES_NONE = "--ignore-submodules=none"
 
@@ -66,9 +74,20 @@ _NO_ATTRIBUTES_FILE = ("-c", f"core.attributesFile={os.devnull}")
 # threshold of `1` makes every file in the candidate binary.
 _DEFAULT_BIG_FILE_THRESHOLD = ("-c", "core.bigFileThreshold=512m")
 
+# Decides whether an attribute written for `A.PY` applies to `a.py`, and with it
+# which of two paths is binary. Git's default, which a clone made on a
+# case-insensitive file system does not carry.
+_CASE_SENSITIVE_PATHS = ("-c", "core.ignoreCase=false")
+
 _ATTRIBUTE_SOURCE = "GIT_ATTR_SOURCE"
 
 _NO_SYSTEM_ATTRIBUTES = MappingProxyType({"GIT_ATTR_NOSYSTEM": "1"})
+
+# A shallow boundary cuts a commit from its parents, and with that decides the
+# merge base a three-dot range starts from. Both the one the environment names
+# and the one in the shared repository can be written beside the work.
+_SHALLOW_FILE = "GIT_SHALLOW_FILE"
+_WHOLE_HISTORY = MappingProxyType({_SHALLOW_FILE: os.devnull})
 
 _INFO_ATTRIBUTES = "info/attributes"
 
@@ -77,19 +96,6 @@ _INFO_ATTRIBUTES = "info/attributes"
 # system config are detached by the hardened envelope, so a match is the
 # repository's own.
 _BINARY_DRIVER_CONFIG = r"^diff\..*\.(binary|textconv|command)$"
-
-# The field layout of one `--numstat -z` record: added, deleted, and the path,
-# tab-separated, with `-` in both count fields when git has nothing textual to
-# report for it.
-_NUMSTAT_FIELDS = 3
-
-_COUNT_FIELDS = 2
-
-_FIELD_SEPARATOR = "\t"
-
-_BINARY_COUNT = "-"
-
-_NUL_SEPARATOR = "\0"
 
 
 def _measure_candidate(
@@ -129,9 +135,10 @@ def _count_added_lines(
     Nothing here consults a ref, so neither the branch moving nor the base
     advancing changes what a frozen pair says.
 
-    Every failure carries both commits and is logged. An input
-    `_unpinnable_diff_inputs` finds refuses the reading as `DIFF_UNPINNABLE`
-    before the diff is taken.
+    Every failure carries both commits and is logged, and either of the two
+    diffs failing is one: a count that could not ask which files moved is not a
+    count. An input `_unpinnable_diff_inputs` finds refuses the reading as
+    `DIFF_UNPINNABLE` before a diff is taken.
     """
     unpinnable = _unpinnable_diff_inputs(worktree)
     if unpinnable:
@@ -145,32 +152,20 @@ def _count_added_lines(
             candidate_sha=candidate_sha,
             failure=MeasurementFailure.DIFF_UNPINNABLE,
         )
-    diff_result = commands._git_hardened(
-        *_NO_ATTRIBUTES_FILE,
-        *_DEFAULT_BIG_FILE_THRESHOLD,
-        "diff", _NUMSTAT, _NO_RENAMES, _NUL_DELIMITED,
-        _IGNORE_SUBMODULES_NONE, _DIFF_ALGORITHM, _NO_RELATIVE,
-        f"{base_sha}...{candidate_sha}",
-        cwd=worktree,
-        env_extra=_pinned_attributes(candidate_sha),
-    )
-    if diff_result.returncode != 0:
-        log.warning(
-            "the diff %s...%s could not be taken in %s: %s",
-            base_sha, candidate_sha, worktree,
-            (diff_result.stderr or "").strip(),
-        )
+    reports = _take_diffs(worktree, base_sha, candidate_sha)
+    if reports is None:
         return AdditionMeasurement(
             base_sha=base_sha,
             candidate_sha=candidate_sha,
             failure=MeasurementFailure.DIFF_FAILED,
         )
-    additions = _added_lines(diff_result.stdout or "")
-    if additions is None:
+    try:
+        additions = moves._added_lines(worktree, candidate_sha, *reports)
+    except (diff_report.UnreadableReport, OSError, MemoryError) as unreadable:
         log.warning(
-            "the diff %s...%s in %s reported a record this build cannot "
-            "count, so the candidate has no measured size",
-            base_sha, candidate_sha, worktree,
+            "the diff %s...%s in %s cannot be counted, so the candidate has no "
+            "measured size: %r",
+            base_sha, candidate_sha, worktree, unreadable,
         )
         return AdditionMeasurement(
             base_sha=base_sha,
@@ -182,12 +177,57 @@ def _count_added_lines(
     )
 
 
-def _pinned_attributes(candidate_sha: str) -> Mapping[str, str]:
-    """The environment one diff reads its attributes under.
+def _take_diffs(
+    worktree: Path, base_sha: str, candidate_sha: str,
+) -> list[bytes] | None:
+    """What git reports for each of `_LISTINGS`, or None, logged, where one fails."""
+    pinned = _pinned_environment(worktree, base_sha, candidate_sha)
+    reports = []
+    for listing in _LISTINGS:
+        diff_result = commands._git_hardened_bytes(
+            *_NO_ATTRIBUTES_FILE,
+            *_DEFAULT_BIG_FILE_THRESHOLD,
+            *_CASE_SENSITIVE_PATHS,
+            "diff", *_REPORT, *listing,
+            _IGNORE_SUBMODULES_NONE, _DIFF_ALGORITHM, _NO_RELATIVE,
+            f"{base_sha}...{candidate_sha}",
+            cwd=worktree,
+            env_extra=pinned,
+        )
+        if diff_result.returncode != 0:
+            log.warning(
+                "the diff %s...%s could not be taken in %s: %s",
+                base_sha, candidate_sha, worktree,
+                (diff_result.stderr or b"").decode(
+                    "utf-8", commands._UNDECODABLE_BYTES,
+                ).strip(),
+            )
+            return None
+        reports.append(diff_result.stdout or b"")
+    return reports
+
+
+def _pinned_environment(
+    worktree: Path, base_sha: str, candidate_sha: str,
+) -> Mapping[str, str]:
+    """The environment both diffs read their attributes and their history under.
 
     The system attributes are turned off here because no `-c` answers for them.
+    The history is the whole one wherever this store holds as much of it as the
+    merge base takes. A clone that is shallow in fact does not, and a diff told
+    to read past its boundary would fail, so that one is read to the boundary
+    the clone itself records, whichever the environment names.
     """
-    return {_ATTRIBUTE_SOURCE: candidate_sha, **_NO_SYSTEM_ATTRIBUTES}
+    pinned = {_ATTRIBUTE_SOURCE: candidate_sha, **_NO_SYSTEM_ATTRIBUTES}
+    whole = commands._git_hardened(
+        "merge-base", base_sha, candidate_sha, cwd=worktree, env_extra=_WHOLE_HISTORY,
+    )
+    if whole.returncode == 0:
+        return {**pinned, **_WHOLE_HISTORY}
+    recorded = commands._git_hardened(
+        "rev-parse", "--path-format=absolute", "--git-path", "shallow", cwd=worktree,
+    )
+    return {**pinned, _SHALLOW_FILE: recorded.stdout.strip()}
 
 
 def _unpinnable_diff_inputs(worktree: Path) -> str:
@@ -240,42 +280,3 @@ def _planted_attributes(worktree: Path) -> str:
     if not stat.S_ISREG(planted.st_mode):
         return f"a {attributes_path} that is not a regular file"
     return f"the attributes in {attributes_path}" if planted.st_size else ""
-
-
-def _added_lines(numstat_stdout: str) -> int | None:
-    """Total the added lines a numstat report names, or None if one is unread.
-
-    None on the first record that cannot be accounted for, rather than a total
-    over the rest of them: a partial count is a number that looks exactly like
-    a whole one.
-    """
-    total = 0
-    for record in numstat_stdout.split(_NUL_SEPARATOR):
-        if not record:
-            continue
-        added = _record_additions(record)
-        if added is None:
-            return None
-        total += added
-    return total
-
-
-def _record_additions(record: str) -> int | None:
-    """The lines one numstat record adds, 0 for binary, None if unreadable.
-
-    Unreadable is a record short of a field, an added count that is not a whole
-    number, a negative one included, or a record naming no path at all.
-
-    Only the two counts are split off the front. A path is bytes, and a tab is
-    one of the bytes it may contain -- under `-z` it arrives unquoted, so a
-    record split on every tab would report four fields for a perfectly legal
-    filename.
-    """
-    fields = record.split(_FIELD_SEPARATOR, _COUNT_FIELDS)
-    if len(fields) != _NUMSTAT_FIELDS or not fields[-1]:
-        return None
-    if fields[0] == _BINARY_COUNT:
-        return 0
-    if not fields[0].isascii() or not fields[0].isdigit():
-        return None
-    return int(fields[0])

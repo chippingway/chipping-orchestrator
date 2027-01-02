@@ -749,17 +749,30 @@ examples.
   candidate commit, across every path. It is applied to the first publication and to every dev fix pushed onto a
   pull request the remote already carries, and in both cases to that same cumulative pair — so a branch cannot
   be grown past the ceiling one small fix at a time.
-  Binary content contributes nothing (git has no lines to report for it), a
-  moved file counts where it lands (rename detection is off, so relocating work cannot buy a smaller number), and
-  there is no exemption for lockfiles, generated code, migrations, snapshots, golden fixtures, i18n catalogs,
+  Binary content contributes nothing (git has no lines to report for it), and a moved file counts the lines its edit
+  adds, so a pure move counts zero and a package can move with its tests in one pull request. A new path is a move when
+  git finds it at least 50% similar to a base file the candidate **deletes**, and each deleted file is credited to at
+  most one new path: the one that changes the fewest lines, the same file name settling a tie. Everything else counts in
+  full, and a deletion takes nothing off it: a new file, a copy of a file that stays, every further destination of one
+  deleted file, a move too heavily edited for git to match, and an ambiguous one. An unedited move is ambiguous where
+  more new paths hold the text than deleted files did, unless no more of them carry its file name than deleted files
+  did. An edited move is ambiguous where another file of the base, deleted or not, is as near the new path as the
+  deleted file is, or another new path, an unedited move aside, is as near the deleted file, nearness being the lines
+  changed and then the file name. So an edited copy of a file that stays counts in full unless a deleted file is nearer
+  to it, and so does every edited file of a group that is equally alike. Where several deleted files held one text, an
+  unedited move uses up the one with its file name, or any one of them where none has it, and equally near edited files
+  that kept the names of more than are left count in full. Two that compete for one name leave the others alone.
+  There is no exemption for lockfiles, generated code, migrations, snapshots, golden fixtures, i18n catalogs,
   notebooks, or vendored trees — an exemption list is a bypass anybody can move work into, and the number has to be
   reproducible from the diff a reviewer opens. What decides which paths have lines, and how many, is pinned to the
   commit rather than to the checkout — attributes are read from the candidate's own tree, so an uncommitted
-  `.gitattributes` cannot make textual work report as binary, and the diff algorithm is named, so the same two
-  commits cannot count differently on two hosts — and a reading that cannot be pinned (an `info/attributes` file, a
-  diff driver in the repository's config) is a typed failure, never a count of zero. The
-  comparison is **strictly greater than**: a candidate landing exactly on the configured value publishes the way it
-  always has, and only one past it is oversized. Positive integer, validated at import like the parallelism caps —
+  `.gitattributes` cannot make textual work report as binary, and the diff algorithm, the case an attribute's path is
+  matched in, the similarity a move needs, and the size of the search for one are named, so the same two commits cannot
+  count differently on two hosts whose clones hold the history that joins them — a shallow clone without it counts
+  within the boundary it records — and a reading that cannot be pinned (an `info/attributes` file, a diff driver in the
+  repository's config) is a typed failure, never a count of zero. The comparison is **strictly greater than**: a
+  candidate landing exactly on the configured value publishes the way it always has, and only one past it is oversized.
+  Positive integer, validated at import like the parallelism caps —
   `0` or a negative would call every candidate oversized. Global on purpose; a per-repository override waits on
   telemetry that shows repository skew. Where it is spent is the one seam every clean committed candidate publishes
   through: a candidate at or below it pushes and opens its pull request as always, one past it is held unpublished
@@ -770,8 +783,9 @@ examples.
   publications, the base sync's auto-rebase and its crash recovery, the final docs pass, and the squash on approval.
   It is also what a proposed CHILD is sized against once a candidate reaches adjudication: the late decomposer is told
   the ceiling its own candidate was measured at, every child of a `split` declares the lines it will add across all of
-  its paths, and one declared at or above that ceiling is refused, since a split whose children are each still
-  oversized is not a split. That declaration is kept rather than spent on the refusal: it is recorded with the
+  its paths, a file it moves by the lines its edit adds, and one declared at or above that ceiling is refused, since a
+  split whose children are each still oversized is not a split. That declaration is kept rather than spent on the
+  refusal: it is recorded with the
   verdict, so a tick that crashed before the children existed does not pay for a second adjudication to recover it,
   and it is stated on the child issue the slice becomes — over every path that child commits, tests, documentation
   and generated files included — so whoever picks the child up reads the size it was proposed at. A recorded manifest

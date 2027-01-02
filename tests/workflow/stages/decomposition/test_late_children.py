@@ -58,6 +58,10 @@ BUDGET_HEADING = "Estimated all-path addition budget"
 
 ALL_PATHS = "No path is excluded from it"
 
+MOVES_COUNT_BY_EDIT = "only the lines its edit adds, as long as the old path is deleted here too"
+
+AMBIGUOUS_MOVES_COUNT_IN_FULL = "so does a moved file whose origin is ambiguous"
+
 # The children an earlier decomposition of this same issue left behind, and
 # the graph it recorded over them.
 _DONE_CHILD = 900
@@ -341,10 +345,14 @@ class ChildBodyTest(SplitChildrenCase, unittest.TestCase):
     def test_the_budget_says_which_paths_it_counts(self) -> None:
         # Read as implementation alone it would leave out the tests and the
         # documentation the same slice owes, and come back as a change nobody
-        # can review on its own.
+        # can review on its own. A developer who leaves a moved file's old path
+        # for a sibling to delete has copied it, and is counted for all of it.
         body = self._body()
 
         self.assertIn(ALL_PATHS, body)
+        unwrapped = " ".join(body.split())
+        self.assertIn(MOVES_COUNT_BY_EDIT, unwrapped)
+        self.assertIn(AMBIGUOUS_MOVES_COUNT_IN_FULL, unwrapped)
         for path in ("tests", "documentation"):
             with self.subTest(path=path):
                 self.assertIn(path, body)

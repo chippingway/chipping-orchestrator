@@ -4,9 +4,9 @@
 
 Every reading tested here runs against git rather than against a mocked answer
 from it, because the things being pinned down are git's own: what `--numstat`
-reports for a path it calls binary, what a moved file looks like with rename
-detection off, which bytes of a path arrive unquoted, and which commits a
-three-dot range between two frozen ids resolves. A fake would answer whatever
+reports for a path it calls binary, which deleted file it pairs a new one with,
+which bytes of a path arrive unquoted, and which commits a three-dot range
+between two frozen ids resolves. A fake would answer whatever
 the test expected, which is the one answer that proves nothing here.
 
 The candidate lives in a linked worktree of the clone, the way an issue's
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from unittest.mock import patch
 
@@ -37,8 +37,7 @@ CANDIDATE_BRANCH = "orchestrator/acme__widget/issue-1402"
 
 # A file the BASE branch carries, with lines to lose. What a rename has to
 # move for the diff to be a rename at all: a file first written on the
-# candidate's own branch is an addition either way, and a test that moved one
-# would pass with rename detection on.
+# candidate's own branch is an addition wherever it ends up.
 BASE_FILE = "legacy.py"
 BASE_FILE_TEXT = "one\ntwo\nthree\n"
 BASE_FILE_LINES = 3
@@ -53,6 +52,23 @@ SEED_TEXT = "hello\n"
 # purpose: git resolves one to itself without ever consulting the store, which
 # is exactly the reading a candidate recorded on another host produces.
 ABSENT_SHA = "0123456789012345678901234567890123456789"
+
+# How many lines `distinct_lines` writes: enough that one of them edited leaves
+# git in no doubt which file the rest came from.
+DISTINCT_LINES = 40
+
+
+def distinct_lines(label: str) -> str:
+    """Lines only this label writes, so no two files match by chance."""
+    return "".join(f"{label} line {number}\n" for number in range(DISTINCT_LINES))
+
+
+def edited(text: str, *numbers: int) -> str:
+    """The same text with the numbered lines rewritten in place."""
+    lines = text.splitlines(keepends=True)
+    for number in numbers:
+        lines[number] = f"edited {number}\n"
+    return "".join(lines)
 
 
 def head_of(checkout: Path) -> str:
@@ -169,12 +185,16 @@ class CandidateRepo:
         self,
         written: Mapping[str, str | bytes],
         message: str = "work",
+        *,
+        removed: Iterable[str] = (),
     ) -> str:
-        """Write paths into the candidate checkout, commit, and return its SHA.
+        """Delete the removed paths, write the others, commit, and return its SHA.
 
         Bytes are written as bytes so a test can commit content git has to
         call binary rather than one that merely looks odd.
         """
+        for gone in removed:
+            (self.worktree / gone).unlink()
         for relative_path, payload in written.items():
             written_path = self.worktree / relative_path
             written_path.parent.mkdir(parents=True, exist_ok=True)

@@ -106,6 +106,8 @@ _SKILL_SAFEGUARDS = (
     "`estimated_added_lines`",
     "strictly below the ceiling",
     "headroom for review fixes",
+    "counts only the lines its edit adds",
+    "whose origin is ambiguous",
     "never replaces or loosens this budget",
     "dependency-ordered slices",
     "`split_blocker`",

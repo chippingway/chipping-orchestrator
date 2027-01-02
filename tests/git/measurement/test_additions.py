@@ -1,41 +1,33 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""What one candidate is measured to add, and what an unread diff answers.
+"""What one candidate is measured to add, over real commits.
 
-The counting cases run against real commits because the questions are git's
-own: what `--numstat` says about a path it calls binary, what a moved file
-looks like with rename detection off, and what a record naming a path with a
-tab in it comes back as. The failure cases drive the reading itself off the
-rails, since neither a git that will not run nor a record this build cannot
-account for can be arranged with a commit. What the reading is pinned against
-is a question of its own, and lives beside this one in
-`test_pinned_reading.py`.
+The questions are git's own: what `--numstat` says about a path it calls
+binary, which deleted file it pairs a new one with, and what a record naming a
+path with a tab in it comes back as. What the reading is pinned against is in
+`test_pinned_reading.py`, and what an answer it cannot use leaves it with in
+`test_count_failures.py`.
 """
 from __future__ import annotations
 
-import os
-import subprocess
 import unittest
-from pathlib import Path
+from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.git import commands
 from orchestrator.git.measurement import additions, commits
 from orchestrator.git.measurement.models import FrozenCommit, MeasurementFailure
 from tests.git.measurement import measurement_test_support as _support
 
-_WORKTREE = Path("/tmp/orchestrator-test-measurement-additions")
-_BASE_SHA = "1111111111111111111111111111111111111111"
-_CANDIDATE_SHA = "2222222222222222222222222222222222222222"
-_GIT_FAILURE = 128
-_HARDENED_GIT = "_git_hardened"
 _FEATURE_PATH = "feature.py"
 _MOVED_PATH = "moved/legacy.py"
 
 # A path with a tab in it, which is a legal filename and arrives from `-z`
 # unquoted -- so the record naming it carries a separator inside its last
-# field.
+# field. And two that are one path to a reader that folds a carriage return
+# into a newline.
 _TABBED_PATH = "tab\tname.txt"
+_NEWLINE_PATH = "line\nname.txt"
+_CARRIAGE_RETURN_PATH = "line\rname.txt"
 
 # One line of a transport's own stderr, the way a failing end hands it up.
 _TRANSPORT_DETAIL = (
@@ -67,51 +59,48 @@ _UNFORGIVEN_PATHS = (
     ("vendor/library.js", "function vendored() {}\n", 1),
 )
 
-# Reports no total can be taken from: a record with a field missing, a count
-# that is not a number, a negative one, and a record that is nothing but
-# separators.
-_UNREADABLE_REPORTS = (
-    ("4\tsrc/app.py",),
-    ("4\t2\tsrc/app.py", "many\t0\tsrc/other.py"),
-    ("4\t2\tsrc/app.py", "-2\t0\tsrc/other.py"),
-    ("4\t2\tsrc/app.py", "\t\t\tsrc/other.py"),
-)
+# A package a case moves with its test: modules that import each other by the
+# path they are at, one that imports nothing, and a module that stays behind
+# and imports the package.
+_PACKAGE_BEFORE = "pkg.git"
+_PACKAGE_AFTER = "pkg.workflow"
+_PACKAGE = MappingProxyType({
+    "pkg/git/attempt.py": f"from {_PACKAGE_BEFORE} import records\n{_support.distinct_lines('attempt')}",
+    "pkg/git/records.py": _support.distinct_lines("records"),
+    "tests/git/test_attempt.py": f"from {_PACKAGE_BEFORE} import attempt\n{_support.distinct_lines('test')}",
+})
+_IMPORTER = "pkg/engine.py"
+_IMPORTER_TEXT = f"from {_PACKAGE_BEFORE} import attempt\n"
+
+# Two moved files and the one that stays each have one import to rewrite.
+_IMPORTS_REWRITTEN = 3
+
+# A file a case moves or copies, one deleted beside it, one that stays, and the
+# places they can land.
+_SOURCE = "old/source.py"
+_FIRST_SOURCE = "old/first_source.py"
+_KEPT = "kept.py"
+_SAME_NAME = "new/source.py"
+_SAME_NAME_AGAIN = "new/again/source.py"
+_SAME_FIRST_NAME = "new/first_source.py"
+_FIRST_PLACE = "new/first.py"
+_SECOND_PLACE = "new/second.py"
+
+# How many of its lines a file rewrites to be no longer the same one.
+_MOSTLY_NEW_LINES = 35
 
 
-def _completed(returncode: int, stdout: str) -> subprocess.CompletedProcess:
-    """Return a git result carrying the given exit status and stdout."""
-    return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout)
-
-
-def _numstat(*records: str) -> str:
-    """A NUL-delimited numstat report over the given records."""
-    return "".join(f"{record}\0" for record in records)
+def _landed(package) -> dict[str, str]:
+    """The package at the paths it moves to, its imports naming it there."""
+    return {
+        path.replace("/git/", "/workflow/"): text.replace(_PACKAGE_BEFORE, _PACKAGE_AFTER)
+        for path, text in package.items()
+    }
 
 
 def _count(repo, base: str, candidate: str):
     """The measurement of one candidate against a world's frozen base."""
     return additions._count_added_lines(repo.worktree, base, candidate)
-
-
-class _StubbedGit:
-    """Every hardened call the count makes, with the diff's answer supplied.
-
-    The count asks three things of git -- what diff config the repository
-    carries, where `info/attributes` lives, and the diff itself -- so a stub
-    that answered all three the same way would have the reading refuse before
-    it ever ran. This one answers the two probes as a clean checkout does and
-    hands the caller's own result to the diff, which is the call under test.
-    """
-
-    def __init__(self, diff_result: subprocess.CompletedProcess) -> None:
-        self._diff_result = diff_result
-
-    def __call__(self, *args: str, cwd: Path, **pins) -> subprocess.CompletedProcess:
-        if args[0] == "config":
-            return _completed(1, "")
-        if args[0] == "rev-parse":
-            return _completed(0, str(cwd / ".git" / "info" / "attributes"))
-        return self._diff_result
 
 
 class AddedLineCountTest(unittest.TestCase):
@@ -154,29 +143,21 @@ class AddedLineCountTest(unittest.TestCase):
             sum(lines for _, _, lines in _UNFORGIVEN_PATHS),
         )
 
-    def test_a_moved_file_counts_where_it_lands(self) -> None:
-        # The file being moved is one the BASE carries, so the diff really is a
-        # rename: with detection on it reports no additions at all, and the
-        # count would be zero for work that has to be reviewed at its new path.
-        # A candidate could otherwise be made to measure small by moving into
-        # place what it was going to write anyway.
-        candidate = self._repo.move(_support.BASE_FILE, _MOVED_PATH)
-
-        self.assertEqual(
-            _count(self._repo, self._base, candidate).additions,
-            _support.BASE_FILE_LINES,
-        )
-
-    def test_a_path_with_a_tab_still_counts(self) -> None:
+    def test_every_legal_path_counts(self) -> None:
         # A tab is a legal byte in a filename and `-z` leaves it unquoted, so
         # the record naming it carries a separator in its path. Read as another
-        # field, a perfectly ordinary file would refuse the whole count.
-        candidate = self._repo.commit({_TABBED_PATH: _TWO_LINES})
+        # field, a perfectly ordinary file would refuse the whole count. Two
+        # paths read as one would count one file and lose the other.
+        candidate = self._repo.commit({
+            _TABBED_PATH: _TWO_LINES,
+            _NEWLINE_PATH: _TWO_LINES,
+            _CARRIAGE_RETURN_PATH: "one\n",
+        })
 
         measured = _count(self._repo, self._base, candidate)
 
         self.assertTrue(measured.is_measured)
-        self.assertEqual(measured.additions, 2)
+        self.assertEqual(measured.additions, 5)
 
     def test_the_named_candidate_is_measured(self) -> None:
         # The record names a commit, and the retry after a crash has to measure
@@ -191,108 +172,232 @@ class AddedLineCountTest(unittest.TestCase):
         self.assertEqual(measured.additions, 2)
 
 
-class CountFailureTest(unittest.TestCase):
-    """A reading that could not be taken is never a count of zero."""
+class MovedFileCountTest(unittest.TestCase):
+    """A file moved off a path the candidate deletes counts by its edit."""
 
-    def test_the_prospective_range_is_asked_for(self) -> None:
-        # Three-dot, so a base that moved on since the branch forked is not
-        # read as work this branch did; `--no-renames` so a move counts; `-z`
-        # and `--numstat` so each path is one countable record. The rest is
-        # what decides which paths have lines and how many, none of which may
-        # be left to the checkout: submodules, the user attributes file, the
-        # threshold above which git stops looking for lines, the algorithm that
-        # pairs a change up, and the directory the diff is held to.
-        with patch.object(
-            commands, _HARDENED_GIT,
-            side_effect=_StubbedGit(_completed(0, "")),
-        ) as git:
-            additions._count_added_lines(_WORKTREE, _BASE_SHA, _CANDIDATE_SHA)
+    def setUp(self) -> None:
+        self._repo = _support.CandidateRepo()
+        self._repo.prepare(self)
 
-            self.assertEqual(
-                git.call_args.args,
-                (
-                    "-c", f"core.attributesFile={os.devnull}",
-                    "-c", "core.bigFileThreshold=512m",
-                    "diff", "--numstat", "--no-renames", "-z",
-                    "--ignore-submodules=none", "--diff-algorithm=myers",
-                    "--no-relative",
-                    f"{_BASE_SHA}...{_CANDIDATE_SHA}",
-                ),
-            )
-            self.assertEqual(git.call_args.kwargs["cwd"], _WORKTREE)
+    def test_a_pure_move_adds_nothing(self) -> None:
+        base = self._repo.base()
+        candidate = self._repo.move(_support.BASE_FILE, _MOVED_PATH)
 
-    def test_the_attribute_source_is_pinned(self) -> None:
-        # The two settings a `-c` cannot win: `GIT_ATTR_SOURCE` outranks the
-        # `attr.tree` config, so an inherited one would name the tree the
-        # attributes come from, and the system-wide attributes answer to no
-        # config key at all. Both are stated for the call itself.
-        with patch.object(
-            commands, _HARDENED_GIT,
-            side_effect=_StubbedGit(_completed(0, "")),
-        ) as git:
-            additions._count_added_lines(_WORKTREE, _BASE_SHA, _CANDIDATE_SHA)
-
-            self.assertEqual(
-                dict(git.call_args.kwargs["env_extra"]),
-                {
-                    "GIT_ATTR_SOURCE": _CANDIDATE_SHA,
-                    "GIT_ATTR_NOSYSTEM": "1",
-                },
-            )
-
-    def test_a_failed_diff_carries_both_commits(self) -> None:
-        with patch.object(
-            commands, _HARDENED_GIT,
-            side_effect=_StubbedGit(
-                _completed(_GIT_FAILURE, "fatal: bad object"),
-            ),
-        ):
-            measured = additions._count_added_lines(
-                _WORKTREE, _BASE_SHA, _CANDIDATE_SHA,
-            )
-
-        self.assertEqual(measured.failure, MeasurementFailure.DIFF_FAILED)
-        self.assertIsNone(measured.additions)
-        self.assertFalse(measured.is_measured)
-        self.assertEqual(
-            (measured.base_sha, measured.candidate_sha),
-            (_BASE_SHA, _CANDIDATE_SHA),
-        )
-
-    def test_an_unread_record_refuses_the_count(self) -> None:
-        # A partial total looks exactly like a whole one, and would be
-        # adjudicated as though a reviewer had seen the paths it skipped.
-        for records in _UNREADABLE_REPORTS:
-            with self.subTest(records=records):
-                with patch.object(
-                    commands, _HARDENED_GIT,
-                    side_effect=_StubbedGit(
-                        _completed(0, _numstat(*records)),
-                    ),
-                ):
-                    measured = additions._count_added_lines(
-                        _WORKTREE, _BASE_SHA, _CANDIDATE_SHA,
-                    )
-
-                self.assertEqual(
-                    measured.failure, MeasurementFailure.DIFF_UNREADABLE,
-                )
-                self.assertIsNone(measured.additions)
-
-    def test_an_empty_diff_is_a_measured_zero(self) -> None:
-        # The one reading that legitimately totals nothing: a candidate whose
-        # commits change nothing against the base. It is a measurement, not a
-        # failure, and the record says so.
-        with patch.object(
-            commands, _HARDENED_GIT,
-            side_effect=_StubbedGit(_completed(0, "")),
-        ):
-            measured = additions._count_added_lines(
-                _WORKTREE, _BASE_SHA, _CANDIDATE_SHA,
-            )
+        measured = _count(self._repo, base, candidate)
 
         self.assertTrue(measured.is_measured)
         self.assertEqual(measured.additions, 0)
+
+    def test_a_moved_package_counts_its_edits(self) -> None:
+        # Modules and their test land on new paths with their imports
+        # rewritten, the module left behind is updated, and one file is new.
+        before = {**_PACKAGE, _IMPORTER: _IMPORTER_TEXT}
+        base = self._repo.commit(before)
+        after = {**_landed(before), _FEATURE_PATH: "new\n"}
+        candidate = self._repo.commit(after, removed=_PACKAGE)
+
+        measured = _count(self._repo, base, candidate)
+
+        self.assertEqual(measured.additions, _IMPORTS_REWRITTEN + 1)
+
+    def test_an_unedited_binary_path_adds_nothing(self) -> None:
+        # An attribute calls the old path binary and says nothing of the new
+        # one, so git reports no lines for the pair. It is still one blob.
+        base = self._repo.commit({
+            "old/rows.dat": _support.distinct_lines("rows"),
+            ".gitattributes": "*.dat -diff\n",
+        })
+        candidate = self._repo.move("old/rows.dat", "new/rows.txt")
+
+        self.assertEqual(_count(self._repo, base, candidate).additions, 0)
+
+    def test_a_binary_source_hides_no_text(self) -> None:
+        # git pairs the two on their bytes and then reports the pair as binary,
+        # because one side is: read as an edit of no lines, a whole text file
+        # would be published uncounted.
+        text = _support.distinct_lines("source")
+        binary = f"\0{text}".encode()
+        base = self._repo.commit({_SOURCE: binary})
+        candidate = self._repo.commit({_SAME_NAME: text}, removed=(_SOURCE,))
+
+        measured = _count(self._repo, base, candidate)
+
+        self.assertEqual(measured.additions, _support.DISTINCT_LINES)
+
+
+class OffsetLimitTest(unittest.TestCase):
+    """What a deleted file offsets: one destination that carries its text on."""
+
+    def setUp(self) -> None:
+        self._repo = _support.CandidateRepo()
+        self._repo.prepare(self)
+        self._text = _support.distinct_lines("source")
+
+    def test_a_copy_counts_in_full(self) -> None:
+        # The source stays, edited or not, so the text is in the tree twice.
+        for edited_lines in ((), (1,)):
+            with self.subTest(edited_lines=edited_lines):
+                kept = _support.edited(self._text, *edited_lines)
+
+                self.assertEqual(
+                    self._added_by({_SOURCE: kept, _SAME_NAME: self._text}, removed=()),
+                    _support.DISTINCT_LINES + len(edited_lines),
+                )
+
+    def test_one_source_offsets_one_destination(self) -> None:
+        # The destination that changes less is the move, one unedited before
+        # any other. The other is a second copy of the text, and a reviewer has
+        # all of it to read.
+        further = _support.edited(self._text, 1, 2, 3)
+        for edited_lines in ((4,), ()):
+            with self.subTest(edited_lines=edited_lines):
+                nearest = _support.edited(self._text, *edited_lines)
+
+                self.assertEqual(
+                    self._added_by({_FIRST_PLACE: further, _SECOND_PLACE: nearest}),
+                    _support.DISTINCT_LINES + len(edited_lines),
+                )
+
+    def test_equally_near_destinations_count_in_full(self) -> None:
+        for first, second in (
+            (self._text, self._text),
+            (_support.edited(self._text, 1), _support.edited(self._text, 2)),
+        ):
+            with self.subTest(identical=first == second):
+                self.assertEqual(
+                    self._added_by({_FIRST_PLACE: first, _SECOND_PLACE: second}),
+                    _support.DISTINCT_LINES * 2,
+                )
+
+    def test_the_kept_file_name_settles_a_tie(self) -> None:
+        self.assertEqual(
+            self._added_by({_FIRST_PLACE: self._text, _SAME_NAME: self._text}),
+            _support.DISTINCT_LINES,
+        )
+
+    def test_unrelated_text_is_never_offset(self) -> None:
+        # A file as long as the one deleted, and one that keeps too little of
+        # it to be the same file: both are text nobody has read.
+        mostly_new = _support.edited(self._text, *range(_MOSTLY_NEW_LINES))
+        for written in (_support.distinct_lines("unrelated"), mostly_new):
+            with self.subTest(written=written.splitlines()[-1]):
+                self.assertEqual(
+                    self._added_by({_SAME_NAME: written}), _support.DISTINCT_LINES,
+                )
+
+    def _added_by(self, written, removed=(_SOURCE,)) -> int:
+        """What a candidate writing these paths adds over a base holding the source alone."""
+        left_over = [path for path in written if (self._repo.worktree / path).exists()]
+        base = self._repo.commit({_SOURCE: self._text}, removed=left_over)
+        candidate = self._repo.commit(written, removed=removed)
+        return _count(self._repo, base, candidate).additions
+
+
+class ContestedDestinationTest(unittest.TestCase):
+    """A new path is a move only where no other file is as near either end of it."""
+
+    def setUp(self) -> None:
+        self._repo = _support.CandidateRepo()
+        self._repo.prepare(self)
+        self._text = _support.distinct_lines("source")
+        self._siblings = {
+            _FIRST_SOURCE: _support.edited(self._text, 1),
+            _SOURCE: _support.edited(self._text, 2),
+        }
+        self._twins = dict.fromkeys(self._siblings, self._text)
+
+    def test_a_name_or_a_nearer_text_settles_it(self) -> None:
+        # One line from either of two deleted files, with a name of its own:
+        # nothing says which of them it was, and it counts in full.
+        nearer = _support.edited(self._siblings[_FIRST_SOURCE], 3)
+        for landed, added in (
+            ({_FIRST_PLACE: self._text}, _support.DISTINCT_LINES),
+            ({_SAME_NAME: self._text}, 1),
+            ({_FIRST_PLACE: nearer}, 1),
+        ):
+            with self.subTest(landed=tuple(landed), added=added):
+                self.assertEqual(self._added_by(self._siblings, landed), added)
+
+    def test_an_evenly_matched_group_counts_in_full(self) -> None:
+        # As many files deleted as written, so git finds each new path a source
+        # of its own. Either every source is as near both, or both are nearest
+        # the same one.
+        landed = {
+            _FIRST_PLACE: _support.edited(self._text, 3),
+            _SECOND_PLACE: _support.edited(self._text, 4),
+        }
+        one_nearer = {_FIRST_SOURCE: self._text, _SOURCE: _support.edited(self._text, 1, 2)}
+        for before in (self._siblings, one_nearer):
+            with self.subTest(one_nearer=before is one_nearer):
+                self.assertEqual(
+                    self._added_by(before, landed), _support.DISTINCT_LINES * 2,
+                )
+
+    def test_twins_are_each_moved_once(self) -> None:
+        # Two deleted files hold one text. Where it lands no more than twice, no
+        # unedited line is new whichever file it was, and a kept name says which
+        # of them was edited on the way. Where it lands a third time, one of the
+        # three is a copy, and nothing says which unless one is the nearer or
+        # alone has a name that was deleted.
+        edited = {_SAME_FIRST_NAME: self._text, _SAME_NAME: _support.edited(self._text, 1)}
+        both_edited = {**edited, _SAME_FIRST_NAME: _support.edited(self._text, 2)}
+        twice = dict.fromkeys((_FIRST_PLACE, _SECOND_PLACE), self._text)
+        for landed, added in (
+            (twice, 0),
+            (edited, 1),
+            ({**twice, "new/third.py": self._text}, _support.DISTINCT_LINES * 3),
+            ({**twice, _SAME_NAME: self._text}, _support.DISTINCT_LINES * 2),
+            (both_edited, 2),
+            ({**both_edited, _FIRST_PLACE: self._text}, _support.DISTINCT_LINES * 2),
+        ):
+            with self.subTest(landed=tuple(landed)):
+                self.assertEqual(self._added_by(self._twins, landed), added)
+
+    def test_a_twin_nothing_else_claims_is_moved(self) -> None:
+        # Two deleted files hold one text, and two new paths have the name of
+        # one of them. That says nothing of the other, whose name only one path
+        # has, unless an unedited file with a name of its own may be either, and
+        # the edited ones are equally near what is left.
+        rivals = {
+            _SAME_NAME: _support.edited(self._text, 1),
+            _SAME_NAME_AGAIN: _support.edited(self._text, 2),
+        }
+        named = {_SAME_FIRST_NAME: _support.edited(self._text, 3)}
+        unedited = {_FIRST_PLACE: self._text}
+        for landed, added in (
+            ({**rivals, **named}, _support.DISTINCT_LINES * 2 + 1),
+            ({**rivals, **named, _SAME_NAME: self._text}, _support.DISTINCT_LINES + 1),
+            ({**rivals, **named, **unedited}, _support.DISTINCT_LINES * 3),
+            ({**named, **unedited}, 1),
+            (
+                {_SAME_NAME: _support.edited(self._text, 1, 2), **named, **unedited},
+                _support.DISTINCT_LINES + 1,
+            ),
+            ({_SAME_NAME: rivals[_SAME_NAME], **unedited}, 1),
+        ):
+            with self.subTest(landed=tuple(landed)):
+                self.assertEqual(self._added_by(self._twins, landed), added)
+
+    def test_a_copy_of_a_kept_file_is_no_move(self) -> None:
+        # The file copied stays as it is, so nothing in the diff names it, and
+        # a deleted one resembles it closely enough to have been moved.
+        kept = {_KEPT: _support.edited(self._text, 1)}
+        for appended in ("", "extra\n"):
+            with self.subTest(appended=appended):
+                landed = {_SAME_NAME: kept[_KEPT] + appended, **kept}
+
+                self.assertEqual(
+                    self._added_by({_SOURCE: self._text, **kept}, landed),
+                    _support.DISTINCT_LINES + len(appended.splitlines()),
+                )
+
+    def _added_by(self, before, after) -> int:
+        """What a candidate adds by replacing these files with those, no other like them kept."""
+        landed = (self._repo.worktree / "new").rglob("*")
+        left_over = [path for path in landed if path.is_file()]
+        base = self._repo.commit(before, removed=left_over)
+        candidate = self._repo.commit(after, removed=before)
+        return _count(self._repo, base, candidate).additions
 
 
 class MeasurementCompositionTest(unittest.TestCase):

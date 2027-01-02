@@ -442,8 +442,14 @@ orchestrator/
                         digest scheme is at
       commits.py        the remote-authoritative base freeze (fetched once when the object is missing) and the candidate
                         proof that an id resolves, is held here, and peels to the commit it names
-      additions.py      the `--numstat` added-line count over the frozen pair, read under the candidate's own attributes
-                        and a named algorithm, and the measurement composing the three steps
+      additions.py      the two `--numstat` diffs of the frozen pair, taken under the candidate's own attributes and a
+                        named algorithm, and the measurement composing the three steps
+      diff_report.py    the reader of what those diffs say, one typed record per path, refusing a report with a record
+                        it cannot account for
+      moves.py          the added-line total those records come to: which new paths are moves of files the candidate
+                        deletes, and so count by their edits
+      resemblance.py    whether any other file of the base, or any other new one, is as near an edited move as its own
+                        two ends are to each other, asked of the contents
       fingerprint.py    the SHA-256 digest of the whole prospective contribution over the same three-dot range, taken
                         over git's `--raw -z` listing and then over the content of every object that listing names
     snapshots/          the immutable remote copy a superseded candidate is preserved as

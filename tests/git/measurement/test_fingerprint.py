@@ -346,8 +346,9 @@ class CountBlindChangeTest(_FingerprintWorld):
     def test_a_deleted_base_file_moves_the_digest(self) -> None:
         # Removing a path the base carries is a deletion record with a
         # post-image of all zeros. Deleting a line is not adding one, so the
-        # count is the same number it was before the file went.
-        deleted = self._remove(_support.BASE_FILE)
+        # count is the same number it was before the file went -- a file that
+        # shares nothing with the work, so the two are not one file moved.
+        deleted = self._remove(_support.SEED_FILE)
 
         self._assert_only_the_digest_moved(deleted)
 
