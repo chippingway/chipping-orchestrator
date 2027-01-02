@@ -122,8 +122,6 @@ _LATE_ENTRY = f"{PACKAGE}.workflow.stages.implementing.late_gate_models._Entered
 
 _LATE_TRANSFER = f"{PACKAGE}.workflow.stages.implementing.late_transfer"
 
-_LATE_TELEMETRY = f"{PACKAGE}.workflow.stages.implementing.late_transfer_telemetry"
-
 # The exemption a verdict left and the record that authorizes it to move: the
 # two halves of the evidence a base sync assembles for the rewrite it is about
 # to publish.
@@ -138,13 +136,14 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # git-layer owner but reports to the issue it was started for: a failed
 # auto-rebase parks through the workflow's guard owner. All of them sit above
 # this layer, so the import waits for the call that needs it -- at module
-# scope it would be a cycle, since the workflow imports base sync back. The
-# start of a rebase, the handoff of a conflicted one, the publication, and
-# every finish of what landed -- the ordinary one, the recovery's retry, and a
-# push the recovery found already landed -- are the workflow's own, so nothing
-# here enters the size gate or the finish from below: the debt a landing
-# leaves, its notice, its event, and its route are reached from nowhere in
-# this layer.
+# scope it would be a cycle, since the workflow imports base sync back. Which
+# branches a refresh may touch, the start of a rebase, the handoff of a
+# conflicted one, the publication, the end of an attempt whose pull request is
+# over, and every finish of what landed -- the ordinary one, the recovery's
+# retry, and a push the recovery found already landed -- are the workflow's
+# own, so nothing here enters the size gate or the finish from below: the debt
+# a landing leaves, its notice, its event, and its route are reached from
+# nowhere in this layer.
 #
 # The rebase is also a rewrite of whatever the branch stood on, so the transfer
 # seam is reached from two places: the owners that assemble the evidence a
@@ -158,14 +157,6 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # asked over is frozen through the same owner every other publication freezes
 # one through.
 #
-# The refresh's freeze reaches the captured completion's own reader: a capture
-# it released on a second spelling would be one every other reader refuses,
-# and so one whose recovery may still need the commit.
-# It reads the final-documentation completion's evidence member and the
-# receipt beside it, on that record and on the pending evidence transaction,
-# under the keys their writers take from the workflow's key owners, for the
-# same reason.
-#
 # Every auto-rebase park, and a recovery's clear, abandonment, or record of a
 # gate's hold, lands as the attempt's checkpoint through the tick-state guarded
 # commit, decided on the attempt and the verification evidence it guards, and
@@ -173,10 +164,6 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # them so: the commit, its fresh reading, and its outcomes are the workflow's,
 # and so are the names of the evidence records, which a second spelling here
 # could let drift from their owner's.
-#
-# A pull request that is over ends an attempt's whole handoff in one write --
-# the receipt, the debt, the rotation, and the rollback's drop -- and reports a
-# settlement the sinks never got, which is the terminal handoff's own.
 #
 # The stranded park asks a human to put a label back, which a live
 # adjudication's own guard undoes, so it reads that guard's answer for whether
@@ -188,19 +175,6 @@ _CALL_TIME_HOPS = MappingProxyType({
         f"{PACKAGE}.workflow.engine.pinned_commit_models",
         f"{PACKAGE}.workflow.engine.report_commits",
         f"{PACKAGE}.workflow.engine.verification_records",
-    ),
-    f"{_BASE_SYNC}.frozen": (
-        f"{PACKAGE}.workflow.engine.completion_state",
-        f"{PACKAGE}.workflow.engine.final_docs_keys",
-        f"{PACKAGE}.workflow.engine.report_record_keys",
-    ),
-    f"{_BASE_SYNC}.terminal_handoff": (
-        f"{PACKAGE}.workflow.stages.implementing.late_approval_state",
-        f"{PACKAGE}.workflow.stages.implementing.late_publication_state",
-        _LATE_RECORDS,
-        f"{PACKAGE}.workflow.stages.implementing.late_rotation",
-        _LATE_TRANSFER,
-        _LATE_TELEMETRY,
     ),
     f"{_BASE_SYNC}.persistence": (
         f"{PACKAGE}.workflow.engine.guards",

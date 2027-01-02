@@ -48,11 +48,6 @@ last is held by the loader itself rather than by a check.
   `pinned_commit.py`, `pinned_commit_models.py`, and `verification_records.py` to land every auto-rebase park, and a
   recovery's clear, abandonment, and record of a gate's hold, through the tick-state guarded commit, decided on the
   attempt and the evidence it guards, and to ask the comment for those records before a park's reset;
-  `base_sync/terminal_handoff.py` ends an attempt a closed pull request strands;
-  `base_sync/frozen.py` reaches `workflow/engine/completion_state.py`, reading a captured completion whole before the
-  refresh releases a checkout over it, since a capture released on a second spelling would be one every other reader
-  refuses, and `final_docs_keys.py` and `report_record_keys.py` for the keys of the final-documentation evidence
-  member and its receipt;
   `replay_publication_parks.py` reads `workflow/stages/decomposition/late_relabel.py`'s answer for whether
   a live adjudication holds the label, so its stranded park never asks for a label back that guard restores; the
   base-sync transfer owners read the higher-layer records only inside their calls:
@@ -420,17 +415,10 @@ orchestrator/
                         is owned through
     streaming.py        the hardened form for an answer this process may not hold whole: the request handed in on stdin,
                         stdout passed to a consumer a chunk at a time, and stderr captured to a file
-    base_sync/          the git half of the base sync the workflow's per-tick refresh drives: the selection, the pre-PR
-                        rebase, and a pushed branch's gates, rebase command, candidate, push, and recovery readings and
-                        parks; starting an attempt and refusing its publication are `workflow/auto_rebase/`'s
-      refresh_selection.py
-                        which discovered directories name an issue, whether that issue reads at all, and the order the
-                        refusals that end a sync before any rewrite are asked in
-      frozen.py         which records and parks hold a checkout still; when each does, and what ends it, is under "Base
-                        refresh" in `docs/state-machine/labels-and-state.md`
-      eligibility.py    the label, park, open-PR, and dirty-path gates one PR sync clears, the clear or park an anchor
-                        under a label the refresh does not drive takes, and whether a park a stage left still owes a
-                        standing anchor its recovery
+    base_sync/          the git half of the base sync the workflow's per-tick refresh drives: the pre-PR rebase, and a
+                        pushed branch's rebase command, candidate, push, and recovery readings and parks; selecting a
+                        worktree, gating and starting an attempt, and refusing its publication are
+                        `workflow/auto_rebase/`'s
       pre_pr.py         the hardened rebase and rebase-state probes, the dirty-path check that holds a pre-PR rebase
                         off, and the aborting pre-PR local rebase
       attempts.py       the replay checkpoint, the announcement mark's presence checks, and the whole-record clear that
@@ -474,9 +462,6 @@ orchestrator/
       landed_recovery.py
                         why a head the pull request already carries may not be finished; reasons only: nothing here
                         parks, pushes, announces, or routes
-      terminal_handoff.py
-                        the end of an attempt whose PR merged or closed: the attempt and its debt dropped and its
-                        permission settled or dropped, in one write landed as the attempt's checkpoint
       replay_cleanup.py
                         the clear-or-park decision for an ineligible label or a checkout back on the anchor
       replay_evidence.py
@@ -495,9 +480,6 @@ orchestrator/
       replay_publication_parks.py
                         keep the checkout and pinned evidence when the issue's publication or label changed, or when the
                         anchor carries none of its attempt's terms (`_park_termless_recovery`)
-      recovery_holds.py
-                        what no recovery road reaches: the reset and park over a checkout whose base lag cannot be
-                        counted, and the dispatch hold -- whether a standing anchor keeps a stage handler back
       persistence.py    the parks and the reset-and-park tail, which drops the whole attempt and the debt it abandons
                         only once the reset has actually landed
       recovery_notices.py
@@ -709,22 +691,21 @@ owner rather than off a facade:
   `runtime/exclusion.py`, it claims the host against processes no scheduler hold can see.
 - `base_sync/` — `models` and `state` carry only data, save the optional answers a recovery context may hold: for its
   reset (`settles_over_a_reset`), which `persistence` calls before it drops the attempt, and the proof before a park
-  (`proves_before_a_park`). On the sync side the workflow's
-  refresh calls `refresh_selection` before `pre_pr` and its base-rewrite coordinator, `refresh_selection` asks `frozen`
-  alone, the coordinator asks `refresh_selection` again behind a recovery that took the anchor down, then
-  `eligibility` and the workflow's `auto_rebase/startup` in that order, and hands a clean rebase to the workflow's
-  publication, which reads its candidate through `rewrite_facts`, pushes it through `rewrite_transport`, records its
-  replay through `attempts`, and ends an attempt it refuses through `auto_rebase/guards`, which ends in `persistence`.
-  On the recovery side the workflow's recovery coordinator resumes the attempt in the context `recovery` binds, and
-  asks `replay_cleanup` before comparison, `snapshot` and `transfers` for the comparison, and `replay_refusals` and
-  `replay_evidence` before its retry. Those refusal owners separate checkout rollback, publication identity, and
-  transfer accounting. The workflow's retry reads its candidate through `recovery_push`, asks `transfer_evidence`
-  and `transfer_permits` before the gate -- the latter freezes the entry for the permit it re-asks -- and takes its
-  parks from `outcomes` and `replay_transfer_parks`. Its recovery of a head already published reads the same
-  candidate, asks `replay_evidence` and `landed_recovery` why the landing may not be finished and parks through
-  `replay_publication_parks` and `replay_transfer_parks`, asks `transfer_permits` ahead of the leased no-op an
-  outstanding permission is settled through, and observes anything else through `rewrite_transport`. The retry and
-  that landed road ask `transfers` as well, and the workflow's finish reads the attempt through `attempts`,
+  (`proves_before_a_park`). On the sync side the workflow's refresh calls `pre_pr` for a branch with no pull request
+  and its base-rewrite coordinator for one with; which worktrees reach either, and the gates the coordinator asks, are
+  `workflow/auto_rebase/`'s ([inside `auto_rebase/`](workflow-modules.md#inside-auto_rebase)). A clean rebase goes to
+  the workflow's publication, which reads its candidate through `rewrite_facts`, pushes it through `rewrite_transport`,
+  records its replay through `attempts`, and ends an attempt it refuses through `auto_rebase/guards`, which ends in
+  `persistence`. On the recovery side the workflow's recovery coordinator resumes the attempt in the context `recovery`
+  binds, and asks `replay_cleanup` before comparison, `snapshot` and `transfers` for the comparison, and
+  `replay_refusals` and `replay_evidence` before its retry. Those refusal owners separate checkout rollback,
+  publication identity, and transfer accounting. The workflow's retry reads its candidate through `recovery_push`, asks
+  `transfer_evidence` and `transfer_permits` before the gate -- the latter freezes the entry for the permit it re-asks
+  -- and takes its parks from `outcomes` and `replay_transfer_parks`. Its recovery of a head already published reads
+  the same candidate, asks `replay_evidence` and `landed_recovery` why the landing may not be finished and parks
+  through `replay_publication_parks` and `replay_transfer_parks`, asks `transfer_permits` ahead of the leased no-op an
+  outstanding permission is settled through, and observes anything else through `rewrite_transport`. The retry and that
+  landed road ask `transfers` as well, and the workflow's finish reads the attempt through `attempts`,
   `attempt_records`, `replay_evidence`, and `state`. `attempts` is
   under both: it owns the record one rebase attempt leaves of itself, and every owner
   that writes a member of that record or ends it calls through it rather than spelling a key of its own.
@@ -733,8 +714,7 @@ owner rather than off a facade:
   route -- is the workflow's (`workflow/engine/rewrite_finish.py`). `transfer_evidence` assembles
   the rewrite the publisher or recovery hands to the size gate. `transfers` classifies the interrupted permission
   through `transfer_attempts` and `transfer_publication`, using the bounded handoff values in `transfer_values`.
-  `recovery_holds` reads the refusals the dispatch hold releases for off `refresh_selection` and `frozen`, and
-  answers a held anchor through `replay_cleanup` and `replay_publication_parks`. `rewrite_handoffs` carries only data
+  `rewrite_handoffs` carries only data
   as well; `rewrite_facts` reads it through the verification, measurement, and publication probes and the branch
   transport, and `rewrite_transport` publishes or observes it through `rewrite_facts` and the branch transport. Only
   `recovery_push` calls one of the three, to read a recovery's candidate: the workflow's publication, retry, and

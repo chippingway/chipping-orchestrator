@@ -18,8 +18,8 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import patch
 
-from orchestrator.git.base_sync import refresh_selection as _refresh_selection
 from orchestrator.github.labels import PAUSED_LABEL
+from orchestrator.workflow.auto_rebase import refresh_selection as _refresh_selection
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_records as _records,

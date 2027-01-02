@@ -21,9 +21,9 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import MagicMock
 
-from orchestrator.git.base_sync import refresh_selection as _selection
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import refresh_selection as _selection
 from orchestrator.workflow.engine import base_refresh, completion_records as _records, completion_spelling as _spelling
 from tests.git.base_sync.sync_test_support import _patch_base_sync
 from tests.support.fakes import FakeGitHubClient, make_issue

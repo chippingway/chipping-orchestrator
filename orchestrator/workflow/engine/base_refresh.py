@@ -8,17 +8,15 @@ under it supplies the fetch, the checkout reads, and the rebase. The routes,
 and what each question ahead of them protects, are in
 `docs/state-machine.md#base-refresh` ("Base refresh").
 
-Its lines report on `orchestrator.base_sync`, the channel the git `base_sync`
-owners a route runs through share. The one exception is a record admission
-refuses, said on the `record_admission` owner's line, so that refusal reads the
-same whether dispatch or this refresh met it.
+Its lines report on `orchestrator.base_sync`, the channel the `auto_rebase` and
+git `base_sync` owners a route runs through share. The one exception is a record
+admission refuses, said on the `record_admission` owner's line, so that refusal
+reads the same whether dispatch or this refresh met it.
 """
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-
-from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.git import branch_transport as _branch_transport, commands as _commands
@@ -26,7 +24,6 @@ from orchestrator.git.base_sync import (
     checkout_proof as _checkout_proof,
     models as _base_sync_models,
     pre_pr as _pre_pr,
-    refresh_selection as _selection,
     state as _base_sync_state,
 )
 from orchestrator.git.worktrees import (
@@ -38,6 +35,7 @@ from orchestrator.git.worktrees import (
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.scheduler import service as _scheduler_service, writer_claims as _writer_claims
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import refresh_selection as _selection
 from orchestrator.workflow.engine import base_rewrite as _base_rewrite, record_admission as _record_admission
 
 log = logging.getLogger("orchestrator.base_sync")
@@ -91,7 +89,7 @@ def _sync_worktree_with_base(
         _sync_claimed_worktree(gh, spec, worktree, issue_number)
 
 
-def _admitted_state(gh: _client.GitHubClient, issue: Issue | None) -> _pinned_state.PinnedState | None:
+def _admitted_state(gh: _client.GitHubClient, issue) -> _pinned_state.PinnedState | None:
     """The pinned comment a route may be chosen on, read under the caller's claim, or None where no route may be.
 
     Nothing is asked of the comment before admission is
@@ -151,7 +149,8 @@ def _sync_claimed_worktree(
 
     A lag that cannot be counted at all ends the sync, with one exception: a
     pinned anchor over a pull request, which is answered on the coordinator's own
-    gates instead (`recovery_holds._answers_an_unreadable_checkout` says why).
+    gates instead (`auto_rebase/recovery_holds._answers_an_unreadable_checkout` says
+    why).
     """
     issue = _selection._base_sync_issue(gh, issue_number)
     state = _admitted_state(gh, issue)

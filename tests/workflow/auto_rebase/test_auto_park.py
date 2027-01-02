@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator import config
 from orchestrator.workflow.engine import base_refresh as _base_refresh
-from tests.git.base_sync.park_assertions import (
+from tests.workflow.auto_rebase.park_assertions import (
     _assert_park_state,
     _assert_retry_success,
     _assert_scenario_idle,

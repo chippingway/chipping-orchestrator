@@ -17,9 +17,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import recovery_holds
 from orchestrator.git.verification import probes as _probes
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import recovery_holds
 from orchestrator.workflow.state import WorkflowLabel
 from tests.support.fakes import make_issue
 

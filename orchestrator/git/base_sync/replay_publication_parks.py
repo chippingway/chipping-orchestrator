@@ -136,7 +136,7 @@ def _park_stranded_recovery(context: _AutoRebaseRecoveryContext) -> bool:
     replay and the head the branch would go back to, so the replay stops being
     attributable to anything; the permission and its debt outlive the attempt
     they were granted for, and with no anchor beside it that debt freezes the
-    branch (`frozen._claimed_by`); and a decomposition tick
+    branch (`workflow/auto_rebase/frozen._claimed_by`); and a decomposition tick
     reading an issue with no attempt in flight is free to put another agent on
     a change a human already ruled on.
 

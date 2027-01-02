@@ -24,16 +24,15 @@ from dataclasses import replace
 from functools import partial
 
 from orchestrator.git.base_sync import (
+    checkpoints as _checkpoints,
     outcomes as _outcomes,
     recovery as _recovery,
-    recovery_holds as _recovery_holds,
     replay_cleanup as _replay_cleanup,
     replay_evidence as _replay_evidence,
     replay_refusals as _replay_refusals,
     snapshot as _snapshot,
     transfers as _transfers,
 )
-from orchestrator.git.base_sync.checkpoints import _still_owns_the_attempt
 from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseDecision,
@@ -45,6 +44,7 @@ from orchestrator.git.base_sync.replay_publication_parks import _park_termless_r
 from orchestrator.git.base_sync.state import _PR_REFRESH_DETOUR_LABELS
 from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import recovery_holds as _recovery_holds
 from orchestrator.workflow.engine import (
     rewrite_landed as _rewrite_landed,
     rewrite_landing_moved as _landing_moved,
@@ -76,10 +76,10 @@ def decides(
 
 
 def answers_an_unreadable_checkout(context: _AutoRebaseContext, consumed_comment_id: int | None) -> bool:
-    """Take the git owner's fail-closed abort over a checkout whose lag against base could not be counted.
+    """Take the fail-closed abort over a checkout whose lag against base could not be counted.
 
     No road below can classify that checkout, so the refresh takes the abort
-    directly (`git/base_sync/recovery_holds._answers_an_unreadable_checkout`),
+    directly (`auto_rebase/recovery_holds._answers_an_unreadable_checkout`),
     with the answers `recovers` hands its own roads. An attempt that recorded no
     terms is left to its own park instead, with nothing reset or cleared.
     """
@@ -183,7 +183,7 @@ def _routes_the_comparison(
     completed = _snapshot._complete_recovery_snapshot(context, observed)
     if completed is None:
         return True
-    owned = _landing_moved.abandons_off_the_landing(context, completed) and _still_owns_the_attempt(
+    owned = _landing_moved.abandons_off_the_landing(context, completed) and _checkpoints._still_owns_the_attempt(
         context.gh, context.issue, context.state, "taking the road the comparison chose",
     )
     if not owned:

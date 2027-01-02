@@ -13,6 +13,7 @@ the walk it waits on cannot come to disagree about either.
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -21,21 +22,11 @@ from github.Issue import Issue
 
 from orchestrator.git.base_sync import (
     attempt_records as _attempt_records,
-    frozen as _frozen,
-    refresh_selection as _refresh_selection,
+    models as _models,
     replay_cleanup as _replay_cleanup,
     replay_publication_parks as _replay_publication_parks,
     snapshot,
-)
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseRecoveryContext,
-)
-from orchestrator.git.base_sync.state import (
-    _AUTO_REBASE_PARK_REASONS,
-    _PENDING_PUSH_SHA,
-    _PR_REFRESH_DETOUR_LABELS,
-    log,
+    state as _state,
 )
 from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import (
@@ -45,6 +36,9 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import frozen as _frozen, refresh_selection as _refresh_selection
+
+log = logging.getLogger("orchestrator.base_sync")
 
 # Why a checkout the base lag could not even be counted over is not one a
 # recovery may read, in the terms the abort's own notice is built around.
@@ -72,11 +66,11 @@ def _recovery_holds_dispatch(
     under one. Asked of the label the dispatcher resolved rather than read
     again, so the handler this holds back and the stage this reads are one.
     """
-    if not state.get(_PENDING_PUSH_SHA) or _refresh_selection._hard_skipped(
+    if not state.get(_state._PENDING_PUSH_SHA) or _refresh_selection._hard_skipped(
         issue, int(issue.number),
     ):
         return False
-    if label not in _PR_REFRESH_DETOUR_LABELS:
+    if label not in _state._PR_REFRESH_DETOUR_LABELS:
         return True
     if _frozen._late_claims(state):
         return False
@@ -103,7 +97,7 @@ def _refresh_reaches(
     if head and _probes._commit_present(worktree, head):
         return True
     if state.get(_pinned_keys.AWAITING_HUMAN) and (
-        state.get(_pinned_keys.PARK_REASON) in _AUTO_REBASE_PARK_REASONS
+        state.get(_pinned_keys.PARK_REASON) in _state._AUTO_REBASE_PARK_REASONS
     ):
         return False
     log.warning(
@@ -116,7 +110,7 @@ def _refresh_reaches(
 
 
 def _answers_an_unreadable_checkout(
-    context: _AutoRebaseContext,
+    context: _models._AutoRebaseContext,
     consumed_comment_id: int | None,
     **answers: Callable[..., object] | None,
 ) -> bool:
@@ -130,7 +124,7 @@ def _answers_an_unreadable_checkout(
     context's None.
     """
     return snapshot._abort_recovery_unverified(
-        _AutoRebaseRecoveryContext(
+        _models._AutoRebaseRecoveryContext(
             gh=context.gh,
             spec=context.spec,
             issue=context.issue,
@@ -147,9 +141,9 @@ def _answers_an_unreadable_checkout(
     )
 
 
-def _held_anchor_context(gh, spec, issue, state, label) -> _AutoRebaseRecoveryContext:
+def _held_anchor_context(gh, spec, issue, state, label) -> _models._AutoRebaseRecoveryContext:
     """The recovery context an anchor the dispatcher holds a handler back for is read and answered in."""
-    return _AutoRebaseRecoveryContext(
+    return _models._AutoRebaseRecoveryContext(
         gh=gh,
         spec=spec,
         issue=issue,
@@ -157,14 +151,14 @@ def _held_anchor_context(gh, spec, issue, state, label) -> _AutoRebaseRecoveryCo
         worktree=_worktree_paths._worktree_path(spec, issue.number),
         pr_number=int(state.get(_pinned_keys.PR_NUMBER) or 0),
         label=str(label or ""),
-        pending_pre_rebase_sha=str(state.get(_PENDING_PUSH_SHA)),
+        pending_pre_rebase_sha=str(state.get(_state._PENDING_PUSH_SHA)),
         pending_rewrite=_attempt_records._pending_rewrite(state),
     )
 
 
 def _answers_a_held_anchor(
-    context: _AutoRebaseRecoveryContext,
-    proves_before_a_park: Callable[[_AutoRebaseRecoveryContext], bool] | None = None,
+    context: _models._AutoRebaseRecoveryContext,
+    proves_before_a_park: Callable[[_models._AutoRebaseRecoveryContext], bool] | None = None,
 ) -> None:
     """What an anchor the dispatcher holds a handler back for is owed.
 
@@ -179,7 +173,7 @@ def _answers_a_held_anchor(
     keeps the attempt (`_AutoRebaseRecoveryContext.proves_before_a_park`).
     """
     context = replace(context, proves_before_a_park=proves_before_a_park)
-    if context.label in _PR_REFRESH_DETOUR_LABELS:
+    if context.label in _state._PR_REFRESH_DETOUR_LABELS:
         if not context.worktree.is_dir():
             _restores_the_checkout(context.spec, context.issue.number, context.state)
         return
@@ -191,7 +185,7 @@ def _answers_a_held_anchor(
         _replay_publication_parks._park_stranded_recovery(context)
 
 
-def _stands_on_its_branch(context: _AutoRebaseRecoveryContext) -> bool:
+def _stands_on_its_branch(context: _models._AutoRebaseRecoveryContext) -> bool:
     """Whether the record and the checkout let the ineligible road answer a held anchor.
 
     The record has to name a branch live work may use (`naming._admitted_branch`), and
@@ -232,7 +226,7 @@ def _restores_the_checkout(spec, issue_number: int, state) -> None:
         )
     except _worktree_naming.BranchRefused:
         return
-    except Exception:  # noqa: BLE001 - a checkout that will not restore stays held and is retried next tick
+    except Exception:
         log.exception(
             "issue=#%d could not restore the checkout its auto-rebase anchor "
             "names; the dispatcher still holds its handler and retries next "

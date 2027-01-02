@@ -3,11 +3,10 @@
 """The refresh-time route a PR-having worktree takes back to merge-ready.
 
 This is the workflow's base-rewrite coordinator. It holds no git and no GitHub
-write of its own; what it owns is the order the git `base_sync` gates, the
-`auto_rebase` startup, and the publication beside it are called in, and
-that order is the contract. Every gate in ``eligibility`` is asked before
-``startup`` is allowed to move HEAD, because each of them is a reason to leave
-the worktree as it stands. Crash recovery is settled before a new rebase is
+write of its own; what it owns is the order the `auto_rebase` owners and the
+publication beside it are called in, and that order is the contract. Every gate
+in ``eligibility`` is asked before ``startup`` is allowed to move HEAD, because
+each of them is a reason to leave the worktree as it stands. Crash recovery is settled before a new rebase is
 begun, so an anchor an earlier tick pinned is not rewritten out from under the
 comparison that would have resolved it. Only then does ``startup`` anchor and
 run the rebase, and only a rebase that returns a known pre-rebase SHA reaches
@@ -20,13 +19,12 @@ from __future__ import annotations
 
 from github.PullRequest import PullRequest
 
-from orchestrator.git.base_sync import eligibility, refresh_selection
 from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseRequest,
 )
 from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
-from orchestrator.workflow.auto_rebase import startup
+from orchestrator.workflow.auto_rebase import eligibility, refresh_selection, startup
 from orchestrator.workflow.engine import (
     rewrite_landing_moved as _landing_moved,
     rewrite_publication as _rewrite_publication,
@@ -82,7 +80,7 @@ def _answers_an_anchor_under_a_park(context: _AutoRebaseContext) -> None:
 
     The pull request is asked first, whichever park stands: over one that
     merged or closed what is owed is the end of the attempt's whole handoff
-    (`git/base_sync/terminal_handoff.py`), not a recovery. Past a pull request
+    (`auto_rebase/terminal_handoff.py`), not a recovery. Past a pull request
     that reads open, only a stage's park is owed the recovery
     (`eligibility._answers_only_the_anchor`), with no reply spent. Whatever the
     recovery hands back, no rebase of this tick's follows it. A park this

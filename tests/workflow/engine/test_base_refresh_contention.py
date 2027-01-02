@@ -8,7 +8,7 @@ it costs this tick every read, git command, and write the route would have made
 -- and nothing else -- and the sync after it is let go runs the route whole.
 Held by this sync, the claim stays held until the route ends. Real competing
 processes over a real repository are pinned in
-`tests/git/base_sync/test_recovery_refresh_real_git.py`.
+`tests/workflow/auto_rebase/test_recovery_refresh_real_git.py`.
 """
 from __future__ import annotations
 
