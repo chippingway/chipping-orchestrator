@@ -493,6 +493,11 @@ path filter to that workflow's `pull_request` trigger only after taking `build` 
 default, as a bounded fuzzing run rather than a gate; its `pull_request` trigger carries no path filter, so it reports
 on every PR and can be added.
 
+Keep `toolchain`, the six `compare` checks, and `publish` from the
+[fuzz toolchain workflow](../.github/workflows/fuzz-toolchain.yml) off the list. Its `pull_request` trigger does carry a
+path filter, so a PR that changes none of the toolchain's inputs reports none of them, and a required one would block it
+([`configuration/operations.md#the-fuzz-toolchain-workflow`](configuration/operations.md#the-fuzz-toolchain-workflow)).
+
 CodeQL is the one scan off this list that can still hold a merge, and it does so beside the list rather than on it:
 its results are enforced by the **Require code scanning results** ruleset rule with CodeQL selected, which is a
 separate mechanism from the required-status-check names above. See [CodeQL advanced setup](#codeql-advanced-setup).
