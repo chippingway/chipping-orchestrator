@@ -46,7 +46,7 @@ see, and is called out as such.
   owners of the two packages its import statements name, whether the statement sits at module scope or inside a
   function: a helper whose call closes a ring moves to the owner the call ends on. `tests/workflow/test_imports.py`
   reads every import statement in the two packages' modules and fails on a cycle; an owner loaded by name through
-  `importlib`, and a ring closed through a git owner's call, are outside what it reads.
+  `importlib`, and a ring closed through a module of another workflow package, are outside what it reads.
 - **The hand-off stages import one way.** Of the four stage packages a branch is handed between — `implementing/`,
   `validating/`, `fixing/`, and `conflicts/` — no two import each other, at any scope. What two of them both need sits
   below them: the retirement of a counted conflict round's handed claim on `auto_rebase/handed_claim.py`, beside its
