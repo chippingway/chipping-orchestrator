@@ -57,7 +57,7 @@ COPY --from=recipe /opt/poetry /opt/poetry
 
 # Where this build's toolchain comes from: `recipe` compiles it here, and a
 # published image, named by its recipe's tag and its digest, skips that.
-FROM recipe AS toolchain
+FROM ghcr.io/chippingway/chipping-orchestrator-fuzz-toolchain:recipe-2be993bf9d5fd989@sha256:95091ee2f8e9226493a69725c28c8749cd8b99761ef6bc9c28c42096bff43900 AS toolchain
 
 FROM base
 COPY --from=toolchain /opt/fuzz-python /opt/fuzz-python

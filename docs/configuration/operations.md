@@ -2635,7 +2635,8 @@ edited since is fuzzed too. The job summary names the artifact, the run, and the
 Both ClusterFuzzLite actions are pinned to the commit the `v1` tag names. That commit's `action.yml` runs the
 `gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:v1` and `clusterfuzzlite-run-fuzzers:v1` images, which OSS-Fuzz
 rebuilds under the same tag, so the pin fixes the action's inputs but not the code its images run; the base image the
-targets are built on is pinned by digest in the `Dockerfile`. No coverage report is produced: the runner image's
+targets are built on, and the toolchain image their CPython and Poetry come from, are pinned by digest in the
+`Dockerfile`. No coverage report is produced: the runner image's
 Python 3.11 cannot parse the Python 3.12 standard library the targets bundle
 ([`../development.md#reproducing-in-the-fuzzing-image`](../development.md#reproducing-in-the-fuzzing-image)), so
 coverage evidence is each run log's `INFO: Instrumenting` lines and libFuzzer's `cov:` and `ft:` counters.
@@ -2650,16 +2651,18 @@ restore's choice of artifact, its refusals, and its cold start.
 
 All three workflows build the same `Dockerfile`, so its
 [`toolchain` stage](../development.md#the-shared-toolchain-image) decides for each of them whether CPython and Poetry
-are compiled in the run or copied from a published image.
+are compiled in the run or copied from a published image. It pins a published image now, so each of their builds pulls
+that image from `ghcr.io`, without a credential, and fails while it cannot.
 [`../../.github/workflows/fuzz-toolchain.yml`](../../.github/workflows/fuzz-toolchain.yml) builds, measures, and
-publishes that image. It runs on a pull request, a fork's included, and on a push to `main`, when either changes the
+publishes the image. It runs on a pull request, a fork's included, and on a push to `main`, when either changes the
 `Dockerfile`, `poetry-requirements.txt`, or the workflow itself:
 
 - **`toolchain`** builds the image from the revision's recipe and hands it on as an artifact kept seven days.
 - **`compare`** runs six clean fuzz builds on runners of their own, three compiling the toolchain and three copying it
-  from an image: the one the `Dockerfile` pins or, while it pins none, the artifact. Each checks both packaged targets,
-  replays their seeds, and writes its pull, build, packaging, check, and total seconds to the run's summary. An artifact
-  stands in for a registry pull there, so its download time is GitHub's artifact storage, not `ghcr.io`.
+  from an image: the one the `Dockerfile` pins, pulled from `ghcr.io`, or, on a revision that pins none, the artifact.
+  Each checks both packaged targets, replays their seeds, and writes its pull, build, packaging, check, and total
+  seconds to the run's summary. Where the artifact stands in for the registry, its download time is GitHub's artifact
+  storage, not `ghcr.io`.
 - **`publish`** runs on a push to `main` alone, once both jobs above passed. It pushes the artifact of its own run to
   `ghcr.io/chippingway/chipping-orchestrator-fuzz-toolchain` under its recipe's tag, unless the registry says that tag
   is published, and reads the image back without a credential. Where the digest read back is the one this run built, it
