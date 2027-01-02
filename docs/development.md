@@ -574,7 +574,7 @@ env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m fuzz.manifest_fuzzer /tm
 ### Fuzzing in CI
 
 Three ClusterFuzzLite workflows run these targets on GitHub's runners, from the same `Dockerfile` and `build.sh` as
-the [image above](#reproducing-in-the-fuzzing-image): every pull request fuzzes the revision it would merge for 600
+the [image above](#reproducing-in-the-fuzzing-image): every pull request fuzzes the revision it would merge for 120
 seconds from the committed seeds, a daily batch run fuzzes the default branch for an hour from the corpus earlier runs
 left, and a daily prune run shrinks that corpus. Their budgets, token grants, and artifacts, and which corpus a run
 may reuse, are in

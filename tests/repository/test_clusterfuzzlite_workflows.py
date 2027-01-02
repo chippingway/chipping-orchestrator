@@ -20,11 +20,14 @@ workflow names a repository secret.
 The budgets and switches decide whether a failure can pass green. Every run
 states its mode and fuzzing seconds, sits inside a step ceiling that covers
 them and a job ceiling that covers its steps, and reports timeouts and
-out-of-memory failures, which the pinned action leaves off unless told. The
-crashing inputs and the job's log are kept, on a stated retention, whatever
-the run did. The log is copied with the GitHub CLI a hosted runner carries,
-which refuses to print a log's terminal escapes unless told, so each copy is
-run through that CLI against a local server serving a colored log.
+out-of-memory failures, which the pinned action leaves off unless told. A pull
+request's run states that it fuzzes with one worker: its mode fixes the seed,
+which every parallel worker would start from, and the action reports no finding
+for a target that outlasts its share by over 10 seconds. The crashing inputs
+and the job's log are kept, on a stated retention, whatever the run did. The
+log is copied with the GitHub CLI a hosted runner carries, which refuses to
+print a log's terminal escapes unless told, so each copy is run through that
+CLI against a local server serving a colored log.
 
 The commit decides what a green run vouches for. The build action checks a
 pull request's merge ref out when it builds, and that ref moves with the base
@@ -179,6 +182,11 @@ class ClusterFuzzLiteBudgetTest(unittest.TestCase):
                     self.assertIn(line, run)
                 self.assertIn(f"          mode: {fuzzing.mode}", run)
                 self.assertIn(f"          fuzz-seconds: {fuzzing.fuzz_seconds}", run)
+
+    def test_pull_request_runs_use_one_worker(self) -> None:
+        pull_request = support.FUZZING[0]
+        run = support.step(support.job_of(pull_request), pull_request.run_step)
+        self.assertIn("\n          parallel-fuzzing: false\n", run)
 
     def test_each_ceiling_covers_what_runs_inside_it(self) -> None:
         for fuzzing in support.FUZZING:
