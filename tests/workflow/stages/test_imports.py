@@ -135,15 +135,16 @@ class StagePackageDirectionTest(unittest.TestCase):
     def _stages_named_by(self, stage: str) -> frozenset[str]:
         """The other stage packages any owner of `stage` imports from, at any scope.
 
-        An import of the stage tree itself, which reaches every stage in it, is
-        named by the tree.
+        An import of the package above them loads its marker and no stage, so
+        it names none.
         """
         sources = (Path(_stages.__file__).parent / stage).rglob("*.py")
         named = {target for source in sources for target in every_import(source)}
-        return frozenset(
+        below = frozenset(
             target.removeprefix(f"{_PACKAGE}.").partition(".")[0]
             for target in named if names_any(target, (_PACKAGE,))
-        ) - {stage}
+        )
+        return below.intersection(_stage_packages()) - {stage}
 
 
 class OwnerTreeImportSiteTest(unittest.TestCase):

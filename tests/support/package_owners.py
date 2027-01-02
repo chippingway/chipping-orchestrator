@@ -15,7 +15,7 @@ from pathlib import Path
 _INITIALIZER = "__init__"
 
 # The packages a stage handler is made of: the stage tree, and the developer
-# session its stages share below it.
+# session several of its stages share below it.
 _STAGE_SIDE = ("orchestrator.workflow.dev_session", "orchestrator.workflow.stages")
 
 
@@ -37,7 +37,7 @@ def stage_side_modules() -> tuple[Path, ...]:
     """Every module a stage handler is made of, the initializers included, sorted.
 
     A rule on what a stage may reach reads these, so moving an owner out of one
-    stage into the package the stages share takes it out of no check.
+    stage into the package below takes it out of no check.
     """
     roots = (Path(import_module(package).__file__).parent for package in _STAGE_SIDE)
     return tuple(module for root in roots for module in sorted(root.rglob("*.py")))

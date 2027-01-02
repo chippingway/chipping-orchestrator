@@ -14,7 +14,6 @@ from orchestrator.git.measurement.models import (
     MeasurementFailure,
 )
 from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
-from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.late_split import phases as _phases, state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
@@ -44,10 +43,6 @@ PARK_AWAITING_HUMAN = "_park_awaiting_human"
 WRITE_PINNED_STATE = "write_pinned_state"
 POST_ISSUE_COMMENT = "_post_issue_comment"
 ORCHESTRATOR_IDS = "orchestrator_comment_ids"
-
-# The park this domain's command ends, and the one a bare continue does.
-PARK_UNAUTHORIZED_EXEMPTION = _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION
-PARK_MEASUREMENT_FAILED = _reserved_replies.PARK_MEASUREMENT_FAILED
 
 ISSUE_NUMBER = 612
 THRESHOLD = 4000

@@ -38,12 +38,13 @@ authenticated on the host before the orchestrator starts.
 
 Every stage handler lives on responsibility-named owners under `orchestrator/workflow/stages/`, one subpackage per
 stage — `decomposition` (the `decomposing` / `ready` / `blocked` / `umbrella` handlers), `implementing`, `documenting`,
-`validating`, `in_review`, `fixing`, `conflicts`, `question`, and `discussion` — which own entry checks, session
-execution, drift handling, persistence, and terminal routing. Nothing answers for a stage beside those owners, so each
-handler is reached on the one module that holds it, the dispatcher and the same-tick pickup start that module
-directly, and a patch meant to intercept a handler has to land on it. The `orchestrator.workflow` initializer is a
-marker. Callers read labels from `state.py`, write guards from `transition_guard.py`, and the per-repo tick from
-`engine/tick.py`.
+`validating`, `in_review`, `fixing`, `conflicts`, `question`, and `discussion` — which own entry checks, drift
+handling, persistence, and terminal routing. The stages that launch a developer share its session and the runs made on
+it, which `orchestrator/workflow/dev_session/` owns below them; the decomposer, reviewer, question, and discussion
+runs belong to the stages that launch them. Nothing answers for a label beside its stage's owners, so each handler is
+reached on the one module that holds it, the dispatcher and the same-tick pickup start that module directly, and a
+patch meant to intercept a handler has to land on it. The `orchestrator.workflow` initializer is a marker. Callers
+read labels from `state.py`, write guards from `transition_guard.py`, and the per-repo tick from `engine/tick.py`.
 
 Everything a stage borrows is named the same way. A cross-stage call names the owner it borrows from rather than a
 facade; the worktree, HEAD, fetch, push, and PR-title helpers live on owners under `orchestrator/git/`; and the

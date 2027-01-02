@@ -5,12 +5,9 @@ from __future__ import annotations
 
 import contextlib
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.agents import runner as _agent_runner
-from orchestrator.git.worktrees import creation as _worktree_creation
-from orchestrator.workflow.dev_session import resume as _dev_resume, resume_request as _resume_request
 from orchestrator.workflow.stages.decomposition import run as _decomposing
 from orchestrator.workflow.stages.implementing import handler as _implementing
 from tests.support import fakes as _fakes
@@ -39,7 +36,6 @@ _QUESTION_LABEL = "question"
 _IMPLEMENTER_ISSUE_NUMBER = 701
 _DOCUMENTATION_ISSUE_NUMBER = 702
 _DOCUMENTATION_PR_NUMBER = 72
-_RESUME_ISSUE_NUMBER = 703
 _DECOMPOSER_ISSUE_NUMBER = 710
 _REVIEW_ISSUE_NUMBER = 711
 _REVIEW_PR_NUMBER = 11
@@ -112,45 +108,6 @@ def _documentation_seed(*, comments=(), **state):
     _helpers._open_pr_for(github, issue_number=_DOCUMENTATION_ISSUE_NUMBER, pr_number=defaults["pr_number"])
     _verified.verifies_the_approval(github, issue)
     return github, issue
-
-
-def _resume_seed(*, resume_count: int):
-    github = FakeGitHubClient()
-    issue = make_issue(
-        _RESUME_ISSUE_NUMBER,
-        label="in_review",
-        body="implement the thing",
-    )
-    github.add_issue(issue)
-    github.seed_state(
-        _RESUME_ISSUE_NUMBER,
-        dev_agent="claude",
-        dev_session_id="live-sess",
-        silent_park_count=0,
-        dev_resume_count=resume_count,
-    )
-    return github, issue
-
-
-def _resume_prompt(github, issue, *, threshold: int) -> str:
-    run_mock = MagicMock(
-        return_value=_agent(session_id="fresh-sess", last_message="ok"),
-    )
-    state = github.read_pinned_state(issue)
-    with (
-        _multi_repo(),
-        patch.object(config, "DEV_SESSION_MAX_RESUMES", threshold),
-        patch.object(_worktree_creation, "_ensure_worktree", _fake_worktree),
-        patch.object(_agent_runner, _RUN_AGENT_ATTR, run_mock),
-    ):
-        _dev_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
-            github,
-            _TEST_SPEC,
-            issue,
-            state,
-            "fix it",
-        ))
-    return _prompt_of(run_mock)
 
 
 def _decomposer_prompt(case) -> str:

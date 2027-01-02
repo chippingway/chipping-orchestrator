@@ -4,10 +4,12 @@
 
 Two parks of the late size gate are each ended by a command its own road
 classifies, and a developer handed that command would spend it as guidance. The
-park reasons and the two reservations are here, below the gate that answers
-those parks and the resume that leaves their commands alone, so both ask one
-reading. What ends each park, and why a reservation defers the whole tick, are
-in `docs/state-machine.md#pinned-state` ("HITL park").
+park reasons and the two reservations are here, below the gate and the resume
+that leaves those commands alone. The measurement park's road asks its
+reservation too; the authorization park's reads the command off the thread for
+itself (`late_command`), through the same `messages` parser. What ends each
+park, and why a reservation defers the whole tick, are in
+`docs/state-machine.md#pinned-state` ("HITL park").
 """
 from __future__ import annotations
 

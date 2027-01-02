@@ -117,8 +117,8 @@ The map is split by area, and each page below is where the owners of the package
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
   owners, the `auto_rebase/` owners that decide which branches the base refresh may touch, start, license, and refuse
   the rebase of a published one, and account for, clear, or park an interrupted one, the `dev_session/` owners of the
-  developer session the stages share, the `engine/` owners one tick is composed of, the `late_split/` domain the late
-  size gate is defined by, and the nine stage subpackages the label dispatch routes into.
+  developer session several stages share, the `engine/` owners one tick is composed of, the `late_split/` domain the
+  late size gate is defined by, and the nine stage subpackages the label dispatch routes into.
 - [`architecture/observability-modules.md`](architecture/observability-modules.md) — `observability/`: the analytics
   sink and everything downstream of it, the usage parser, the Streamlit analytics page, and the file-backed
   trajectory viewer, together with the two `streamlit run` targets under `apps/` that compose the pages.
@@ -212,8 +212,8 @@ orchestrator/
                         which branches the base refresh may touch, start,
                         license, and refuse the rebase of a published one, and
                         account for, clear, or park an interrupted one, the
-                        `dev_session/` owners of the developer session the
-                        stages share, the `engine/` owners one tick is
+                        `dev_session/` owners of the developer session
+                        several stages share, the `engine/` owners one tick is
                         composed of, the `late_split/` domain a late
                         generation is recorded and reported by, and nine stage
                         subpackages holding the twelve labelled handlers the

@@ -4,10 +4,8 @@
 
 The first implementation, a human reply's resume, an `/orchestrator continue`
 retry, the fresh conversation a lost one is replaced with, and an Antigravity
-command recovery each hand the agent a prompt ending on the request, once. A
-road other than the implementing two hands its prompt on as it was built,
-except that a prompt delivering a reviewer's change request ends, on every
-road, on the request to score its items.
+command recovery each hand the agent a prompt ending on the request, once.
+Which roads ask at all is `tests/workflow/dev_session/test_road_prompts.py`'s.
 """
 from __future__ import annotations
 
@@ -15,11 +13,9 @@ import json
 import unittest
 
 from orchestrator.agents.models import ToolLifecycle
-from orchestrator.observability.analytics.observations import assessments, attachments
+from orchestrator.observability.analytics.observations import attachments
 from orchestrator.workflow.engine import (
-    completion_routes as _routes,
     developer_reply,
-    prompt_inputs,
     prompt_notes,
     report_outcome_models as _outcomes,
 )
@@ -37,13 +33,9 @@ _NOTE = prompt_notes._TASK_SNAPSHOT_NOTE
 
 _RUN_AGENT = "run_agent"
 
-_PROMPT = "Implement the issue."
-
 _QUESTION = "Which flag should the CLI take?"
 
 _DESCRIPTION = 'Add a "--short" flag to the CLI.'
-
-_ASKING = frozenset((_routes.CompletionRoute.IMPLEMENTATION, _routes.CompletionRoute.RESUME))
 
 _CONVERSATION = "agy-convo"
 
@@ -61,7 +53,7 @@ def _prompts(*ticks: dict) -> list[str]:
 
 
 class RequestTextTest(unittest.TestCase):
-    """What the request asks for, and where each road puts it."""
+    """What the request asks for, and how the line it teaches reads."""
 
     def test_the_filled_line_is_read_as_a_snapshot(self) -> None:
         line = _filled(_DESCRIPTION)
@@ -77,27 +69,6 @@ class RequestTextTest(unittest.TestCase):
         self.assertIn(f"at most {attachments.DESCRIPTION_REQUEST_CHARS} characters", _NOTE)
         self.assertIn("ABOVE your report outcome", _NOTE)
         self.assertIn("on a line of its own outside any code fence or quote", _NOTE)
-
-    def test_only_the_implementing_roads_ask(self) -> None:
-        prompt = prompt_inputs.DeveloperPrompt(_PROMPT, "abc")
-        for route in _routes.CompletionRoute:
-            with self.subTest(route=route):
-                asked = _held.road(_held.ISSUE, route).asked(prompt)
-                expected = f"{_PROMPT}\n\n{_NOTE}" if route in _ASKING else _PROMPT
-                self.assertEqual((asked.text, asked.requirements_revision), (expected, "abc"))
-
-    def test_every_road_asks_for_delivered_scores(self) -> None:
-        delivered = assessments.DeliveredFindings("review", 2)
-        prompt = prompt_inputs.DeveloperPrompt(_PROMPT, "abc", delivered)
-        note = prompt_notes._finding_assessments_note(delivered.count)
-        self.assertIn("items 1 to 2, and only those", note)
-        self.assertIn(f"here:\n\n  {assessments.TEMPLATE}\n\n", note)
-        for route in _routes.CompletionRoute:
-            with self.subTest(route=route):
-                asked = _held.road(_held.ISSUE, route).asked(prompt)
-                self.assertEqual(asked.findings, delivered)
-                self.assertEqual(asked.text.count(note), 1)
-                self.assertTrue(asked.text.endswith(note))
 
 
 class NamedPromptsTest(unittest.TestCase, _support._ReportDeliveryMixin):

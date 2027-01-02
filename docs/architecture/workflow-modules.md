@@ -2,9 +2,9 @@
 
 This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that decide which
 branches the base refresh may touch, start, license, and refuse the rebase of a published one, and account for, clear,
-or park an interrupted one, the `dev_session/` owners of the developer session the stages share, the `engine/` owners
-one tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages the label
-dispatch routes into. It is split out of
+or park an interrupted one, the `dev_session/` owners of the developer session several stages share, the `engine/`
+owners one tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages
+the label dispatch routes into. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
@@ -51,7 +51,8 @@ see, and is called out as such.
   `importlib`, and a ring closed through a module of another workflow package, are outside what it reads.
 - **The shared developer session names no stage.** No module under `dev_session/` imports a stage package, at any scope,
   so every stage may import it. What it needs of the size gate's two parks that only their own roads may answer, the
-  park reasons and the two reservations, is on `dev_session/reserved_replies.py`, which the gate reads too.
+  park reasons and the two reservations, is on `dev_session/reserved_replies.py`. The gate names both reasons from
+  there and asks the measurement reservation too; the authorization command it reads off the thread itself.
   `tests/workflow/dev_session/test_imports.py` reads every import statement in the package. What it loads through the
   engine is outside that check: some engine owners import a stage's pinned keys at module scope.
 - **The stage packages import one way, along listed edges.** `_STAGE_EDGES` in `tests/workflow/stages/test_imports.py`

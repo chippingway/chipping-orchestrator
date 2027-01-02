@@ -7,11 +7,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
-from orchestrator.agents import runner as _agent_runner
-from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.workflow.dev_session import (
-    resume as _dev_resume,
-    resume_batch as _resume_batch,
     session as _dev_session,
     state as _dev_state,
 )
@@ -34,7 +30,6 @@ from tests.support.fakes import (
 )
 from tests.workflow import verified_approvals as _verified
 from tests.workflow.fixtures import (
-    _FAKE_WT,
     _TEST_SPEC,
     _agent,
     _PatchedWorkflowMixin,
@@ -44,7 +39,6 @@ from tests.workflow.fixtures import (
 CONSUMED_REPLY_ISSUE = 900
 CONSUMED_REPLY_PR = 1500
 CONSUMED_REPLY_BRANCH = "orchestrator/chippingway__chipping-orchestrator/issue-900"
-RESUME_WATERMARK_ISSUE = 901
 ISSUE_THREAD_ISSUE = 800
 ISSUE_THREAD_PR = 1600
 ISSUE_THREAD_BRANCH = "orchestrator/chippingway__chipping-orchestrator/issue-800"
@@ -52,7 +46,6 @@ PICKUP_COMMENT_ID = 900
 PARK_COMMENT_ID = 910
 CONSUMED_REPLY_ID = 920
 PR_OPEN_AFTER_RESUME_ID = 930
-LATEST_REPLY_ID = 921
 UNREAD_PR_COMMENT_ID = 915
 REVIEW_DEBOUNCE_SECONDS = 600
 LABEL_VALIDATING = "workflow:validating"
@@ -234,47 +227,6 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
         # Manual-merge-only: no merge call. The HITL ping fires because
         # the seed kept the consumed reply out of `new_comments`.
         self._assert_ready_path(gh, mocks)
-
-    def test_resume_bumps_last_action_to_consumed_max(self) -> None:
-        # Direct unit-level check on `_resume_developer_on_human_reply`:
-        # after the resume runs, `last_action_comment_id` must reflect
-        # the highest consumed id, not the prior park id.
-
-        gh, issue = seeded(
-            RESUME_WATERMARK_ISSUE,
-            label="workflow:implementing",
-            comments=[
-                FakeComment(id=PARK_COMMENT_ID, body="park", user=BOT_USER),
-                FakeComment(id=CONSUMED_REPLY_ID, body="use sqlite", user=FakeUser(HUMAN_LOGIN)),
-                FakeComment(id=LATEST_REPLY_ID, body="and add a test", user=FakeUser(HUMAN_LOGIN)),
-            ],
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=DEV_SESSION,
-            last_action_comment_id=PARK_COMMENT_ID,
-        )
-        state = gh.read_pinned_state(issue)
-
-        with (
-            patch.object(
-                _worktree_creation,
-                "_ensure_worktree",
-                lambda spec, issue_number, **_: _FAKE_WT,
-            ),
-            patch.object(
-                _agent_runner, RUN_AGENT, lambda *args, **kwargs: _agent(),
-            ),
-        ):
-            resume_result = _dev_resume._resume_developer_on_human_reply(
-                gh, _TEST_SPEC, issue,
-                _resume_batch._freeze(gh, issue, state),
-            )
-
-        self.assertIsNotNone(resume_result)
-        self.assertEqual(
-            state.get("last_action_comment_id"),
-            LATEST_REPLY_ID,
-            "resume must bump last_action_comment_id to max(consumed)",
-        )
 
     def _assert_ready_path(self, github, mocks) -> None:
         mocks[RUN_AGENT].assert_not_called()

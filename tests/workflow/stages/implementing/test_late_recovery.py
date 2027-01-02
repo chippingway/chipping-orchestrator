@@ -19,7 +19,6 @@ for.
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 from types import MappingProxyType
 from unittest.mock import patch
 
@@ -27,6 +26,7 @@ from orchestrator import config
 from orchestrator.git.measurement.models import FingerprintFailure, FrozenCommit
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.stages.implementing import (
     late_park_retirement as _late_park_retirement,
     state as _state,
@@ -40,7 +40,7 @@ from tests.workflow.stages.implementing import (
 # A checkout the recovery's existence probe never finds, which is the one
 # outcome the publication seam cannot reach on its own: there is no commit to
 # read there and a fresh run would answer with different work.
-_MISSING_WORKTREE = Path("/tmp/orchestrator-test-late-recovery-gone")
+_MISSING_WORKTREE = _consent_payloads.TEMP_WORKTREE_ROOT / "orchestrator-test-late-recovery-gone"
 
 # The two readings that say a checkout carries something no push would
 # publish: a tree git named files in, and one nothing could read -- which is
@@ -294,7 +294,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
         self._seed(**{
-            _pinned_keys.PARK_REASON: _consent_payloads.PARK_MEASUREMENT_FAILED,
+            _pinned_keys.PARK_REASON: _reserved_replies.PARK_MEASUREMENT_FAILED,
             **_consent_payloads.measured_pair(),
         })
 
@@ -370,7 +370,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
             pinned[_pinned_keys.PARK_REASON],
-            _consent_payloads.PARK_MEASUREMENT_FAILED,
+            _reserved_replies.PARK_MEASUREMENT_FAILED,
         )
         self.assertEqual(len(self.github.posted_comments), 1)
 
@@ -476,20 +476,20 @@ class UnpublishableCheckoutHoldTest(_consent_case._ParkedCase, unittest.TestCase
 # lost base counting a quiet retry, which must leave an operator who has not
 # replied exactly where it found them.
 _RETIREMENTS = (
-    (_late_park_retirement._retire_spent_park, _consent_payloads.PARK_MEASUREMENT_FAILED, False),
+    (_late_park_retirement._retire_spent_park, _reserved_replies.PARK_MEASUREMENT_FAILED, False),
     (
         _late_park_retirement._retire_spent_park,
-        _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
+        _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         True,
     ),
     (
         _late_park_retirement._retire_authorized_park,
-        _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
+        _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         False,
     ),
     (
         _late_park_retirement._retire_authorized_park,
-        _consent_payloads.PARK_MEASUREMENT_FAILED,
+        _reserved_replies.PARK_MEASUREMENT_FAILED,
         True,
     ),
 )

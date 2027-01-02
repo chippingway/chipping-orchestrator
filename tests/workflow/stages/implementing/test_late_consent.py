@@ -16,8 +16,8 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from orchestrator import config
-from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
@@ -41,7 +41,7 @@ _ORCH_MARKER = _comments._ORCH_COMMENT_MARKER
 # the two families the sinks carry for a reading that happened and one that
 # did not.
 _MEASUREMENT_FAILED = "late_measurement_failed"
-_DIFF_FAILED = MeasurementFailure.DIFF_FAILED
+_DIFF_FAILED = _consent_payloads.UNCOUNTABLE.failure
 _MEASUREMENT_EVENT = "late_measurement"
 _FAILURE_EVENT = "late_failure"
 
@@ -143,7 +143,7 @@ class MeasuredAfreshTest(support._ConsentCase, unittest.TestCase):
 
         self.assertEqual(
             self._pinned()[_pinned_keys.PARK_REASON],
-            _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
+            _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_candidate_under_the_ceiling_settles(self) -> None:
@@ -243,7 +243,7 @@ class AuthorizationParkTest(support._ConsentCase, unittest.TestCase):
         pinned = self._pinned()
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_pinned_keys.PARK_REASON], _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_standing_park_is_not_announced_twice(self) -> None:
