@@ -171,9 +171,15 @@ Every child body states:
   prompt requires.
 - **Sizing.** Each child's `estimated_added_lines` counts the lines it adds over every path in its diff —
   implementation, tests, documentation, fixtures, generated files — stays strictly below the ceiling the prompt
-  supplies, and leaves headroom for review fixes. The scope-and-effort judgment above shapes where slices fall but
-  never replaces or loosens this budget: a slice that fits one context still has to clear it, and a coarser grouping
-  is viable only while every child still clears it with that headroom.
+  supplies, and leaves headroom for review fixes. A file the child moves counts only the lines its edit adds. A new file
+  or a copy counts in full, and so does every new path that git cannot match or whose origin is ambiguous: new paths
+  that outnumber the deleted files they are equally near, unedited ones included, or an edited one equally near two base
+  files ([counting
+  policy](../../../docs/configuration.md#cadence-and-budgets)). `git diff --find-renames` credits one path of an
+  ambiguous group, so its total can be too low. Keep a file's new path and the deletion of its old one in the same
+  child, since a move split between two counts in full. The scope-and-effort judgment above shapes where slices fall but
+  never replaces or loosens this budget: a slice that fits one context still has to clear it, and a coarser grouping is
+  viable only while every child still clears it with that headroom.
 - **No safe split.** Answer `"single"` in the `orchestrator-late-manifest` block with a `split_blocker` naming what
   makes a safe split unavailable. That verdict publishes nothing: it hands the publication decision to a human.
 - **Clarification.** Ask through the `"question"` decision inside the block; prose alone is not an outcome here.

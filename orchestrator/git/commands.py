@@ -67,6 +67,11 @@ _NO_OBJECT_REPLACEMENT_ENV: Mapping[str, str] = MappingProxyType({
     "GIT_GRAFT_FILE": os.devnull,
 })
 
+# Has `git config` read the file it names in place of the repository's config,
+# where a diff reads the repository's all the same. No value turns it off: an
+# empty one names a file too.
+_CONFIG_FILE_ENV = "GIT_CONFIG"
+
 _UNSAFE_TRANSPORT_CONFIG_RE = (
     r"^(url\..*\.(insteadof|pushinsteadof)|http\..*)$"
 )
@@ -165,8 +170,10 @@ def _hardened_env(
     env_extra: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """The environment all three hardened forms are spawned under, the streamed one included."""
+    inherited = dict(os.environ)
+    inherited.pop(_CONFIG_FILE_ENV, None)
     return {
-        **os.environ,
+        **inherited,
         **_GIT_NO_PROMPT_ENV,
         **_NO_OBJECT_REPLACEMENT_ENV,
         "GIT_AUTHOR_NAME": config.AGENT_GIT_NAME,

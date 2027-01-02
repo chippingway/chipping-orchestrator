@@ -51,7 +51,12 @@ _BUDGET_BLOCK = """---
 
 That is the size this slice was proposed at, counted over **all** of its paths:
 implementation, tests, documentation, fixtures, generated files -- everything
-this issue commits. No path is excluded from it.
+this issue commits. No path is excluded from it. A file this issue moves counts
+only the lines its edit adds, as long as the old path is deleted here too. A new
+file or a copy counts in full, and so does a moved file whose origin is
+ambiguous -- new paths that outnumber the deleted files they are equally near,
+unedited ones included, or an edited one equally near two base files -- or that
+is edited too heavily for git to match.
 
 The number binds nothing and excuses nothing: what decides whether the change
 this issue produces is oversized is the cumulative measurement of its own diff,

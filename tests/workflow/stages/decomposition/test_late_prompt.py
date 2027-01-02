@@ -90,6 +90,19 @@ class LatePromptContextTest(unittest.TestCase):
         self.assertNotIn(f"{_support.BASE_SHA}..{_support.CANDIDATE_SHA}`", composed)
         self.assertIn("THREE dots, not two", composed)
 
+    def test_a_rename_diff_is_no_measurement(self) -> None:
+        # `--find-renames` awards a deleted file to one of two paths as near
+        # it, and a child sized from that total is one the gate then holds.
+        composed = _prompt_for()
+
+        for fragment in (
+            "can come out LOWER",
+            "The measurement counts all of those in full",
+            "whatever `--find-renames` makes of them",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, composed)
+
     def test_a_single_is_not_offered_as_a_publication(self) -> None:
         # What the verdict earns is the park a human's decision to publish an
         # oversized change unsplit is owed on. Told the orchestrator publishes
@@ -301,15 +314,19 @@ class LateSplitPlanTest(unittest.TestCase):
 
     def test_the_budget_it_asks_for_is_required(self) -> None:
         # What the number has to cover, what it has to clear, and what it
-        # does not buy: an estimate excludes no path, sits under the ceiling
-        # with room for the review fixes that land on the same pull request,
-        # and never stands in for the measurement that decides.
+        # does not buy: an estimate excludes no path, counts a moved file the
+        # way the measurement does, sits under the ceiling with room for the
+        # review fixes that land on the same pull request, and never stands in
+        # for the measurement that decides.
         composed = _prompt_for()
 
         for fragment in (
             f'`"{_budget.ESTIMATE}"` is REQUIRED on every child',
             f"strictly below {_support.THRESHOLD}",
             "NO PATH MAY BE EXCLUDED",
+            "A file the child MOVES counts only the lines its edit adds",
+            "only where the SAME CHILD deletes the old path",
+            "Count in full, too, EVERY new path whose origin is AMBIGUOUS",
             "REVIEW FIXES",
             "ACTUAL CUMULATIVE MEASUREMENT",
         ):

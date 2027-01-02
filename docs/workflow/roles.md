@@ -815,8 +815,11 @@ The reply ends in exactly one fenced `orchestrator-late-manifest` block — a di
   its activation waiting for the last consumer that needs it, the recovery paths included, so no half-wired state is
   what a user or a later tick meets. Every child body owns its slice end to end, its own tests and documentation
   included, since a slice whose proof or description belongs to a sibling is not one. Beside that each child declares
-  an `"estimated_added_lines"` budget covering ALL of its paths, and that one is enforced: on a fresh reply it has to
-  be a real count of at least one line, strictly below the ceiling this candidate was measured against, and a manifest
+  an `"estimated_added_lines"` budget covering ALL of its paths, counted the way the measurement counts them — a file
+  the child moves by the lines its edit adds, and in full where another child deletes the old path, where git cannot
+  match it, or where its origin is ambiguous, which `git diff --find-renames` does not show — and that one is
+  enforced: on a fresh reply it has to be a real count of at least one line, strictly below the ceiling this candidate
+  was measured against, and a manifest
   that does not clear it is refused — a split whose children are each still oversized is not a split. What is judged
   is whether the proposal is *actionable*, never whether a later measurement may disagree with it: what decides that a
   child is oversized is the cumulative measurement of that child's own diff, which is why the prompt asks for headroom
@@ -1523,13 +1526,14 @@ with the developer who implements it.
 
 The body also states the **addition budget** the adjudication sized that slice at, and says which of the slice's
 paths the estimate covers: implementation, tests, documentation, fixtures, generated files — every path the child
-commits, with none excluded. That sentence is there because the developer who reads it is the one who has to keep to
-the number, and the parent's pinned comment is not somewhere they look. What it is not is a limit: what decides that
-a child is oversized is the cumulative measurement of the child's own diff, taken the way the parent's was, so a
-slice that lands past the ceiling is adjudicated and split again however it was sized. The budget is added *beside*
-the declared scope rather than folded into it — what the adjudication wrote about a slice is what its developer is
-owed in full, and a size stated in the orchestrator's own words is not part of it, which is also why the scope
-recorded in `late_declared_scope` is the adjudication's words alone. Every slice a child is created from declared
+commits, with none excluded — and that a file the child moves counts the lines its edit adds, as long as the child
+deletes the old path too and nothing leaves open which file it came from. That is there because the developer who reads
+it is the one who has to keep to the number, and the parent's pinned comment is not somewhere they look. What it is not
+is a limit: what decides that a child is oversized is the cumulative measurement of the child's own diff, taken the way
+the parent's was, so a slice that lands past the ceiling is adjudicated and split again however it was sized. The budget
+is added *beside* the declared scope rather than folded into it — what the adjudication wrote about a slice is what its
+developer is owed in full, and a size stated in the orchestrator's own words is not part of it, which is also why the
+scope recorded in `late_declared_scope` is the adjudication's words alone. Every slice a child is created from declared
 one: a fresh reply is refused without it, and a recorded manifest missing one is no manifest at all.
 
 What a child is *not* born with is anything that let its parent publish: neither the exemption an authorized settlement
