@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from dataclasses import replace as _replace
 
-from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.stages.implementing import (
     late_overflow as _overflow,
     late_records as _records,
@@ -22,7 +22,7 @@ log = logging.getLogger("orchestrator.base_sync")
 
 
 def _permits_the_publication(
-    context: _AutoRebaseRecoveryContext, local_head: str, rewrite=None,
+    context: _AutoRebaseContext, local_head: str, rewrite=None,
 ) -> bool:
     """Whether the permit still licenses this recovery to publish.
 
@@ -51,7 +51,7 @@ def _permits_the_publication(
         context.worktree,
     )
     entered = _Entered(
-        head=context.pending_pre_rebase_sha or "",
+        head=context.pending_pre_rebase_sha,
         reconciling=True,
         candidate=local_head,
     )

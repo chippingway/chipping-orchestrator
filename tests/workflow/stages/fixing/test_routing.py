@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from unittest import TestCase, mock
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github import labels as _labels
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     issue_processing as _issue_processing,
     pickup as _pickup,

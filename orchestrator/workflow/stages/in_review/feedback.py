@@ -7,10 +7,10 @@ What each surface is scanned past, and what a fresh batch earns, is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     comments as _comments,
     run_grant_request as _run_grant_request,

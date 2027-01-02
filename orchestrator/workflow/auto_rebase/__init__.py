@@ -10,9 +10,9 @@ how far an interrupted one got, the dispatch an unanswered anchor holds back,
 where an interrupted attempt is found standing, what its record vouches for, and
 the clear, the refusals, and the parks its recovery ends in, the end of an
 attempt whose pull request is over, and the claim a counted conflict round hands
-to `validating`. The pinned-state keys and records an attempt is threaded
-through, the guarded reset its parks stand behind, and the git it runs are
-`git/base_sync`'s; the order its routes are asked in, and every finish of what
-landed, are the engine's. This initializer binds nothing: callers import the
-owner they need.
+to `validating`; and, under all of these, the pinned-state keys and records an
+attempt is threaded through, the checkpoints it lands, and the guarded reset its
+parks stand behind. The git it runs is `git/base_sync`'s; the order its routes
+are asked in, and every finish of what landed, are the engine's. This
+initializer binds nothing: callers import the owner they need.
 """

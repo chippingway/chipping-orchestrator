@@ -21,13 +21,13 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import branch_transport, commands as _commands
-from orchestrator.git.base_sync.models import _AutoRebaseRequest
 from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import (
     creation as _worktree_creation,
     naming as _naming,
     paths as _worktree_paths,
 )
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.engine import base_refresh as _base_refresh, base_rewrite as _base_rewrite, dispatch_guards
 from tests.support import checkout_identity as _checkout_identity, fakes as _fakes
 from tests.workflow.fixtures import _FAKE_WT, _TEST_SPEC
@@ -152,9 +152,10 @@ class _InterruptedRebaseCase(unittest.TestCase):
     def _refreshes_with_an_unreadable_pr(self) -> None:
         """The refresh pass that returns before its recovery can run."""
         with patch.object(self.gh, "get_pr", side_effect=_UNREADABLE_PR):
-            _base_rewrite._sync_pr_worktree_to_base(_AutoRebaseRequest(
+            _base_rewrite._sync_pr_worktree_to_base(_AutoRebaseContext(
                 self.gh, _TEST_SPEC, self.issue,
-                self.gh.read_pinned_state(self.issue), _FAKE_WT, PR_NUMBER, 0,
+                self.gh.read_pinned_state(self.issue), _FAKE_WT, PR_NUMBER,
+                label=self.gh.workflow_label(self.issue), pending_pre_rebase_sha=ANCHOR, recovering=False,
             ))
 
     def _refreshes_with_a_failed_fetch(self) -> None:

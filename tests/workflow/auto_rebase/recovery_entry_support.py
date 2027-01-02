@@ -10,7 +10,7 @@ back is what that decision and every road behind it left.
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import models as _models
+from orchestrator.workflow.auto_rebase import models as _models
 from orchestrator.workflow.engine import rewrite_recovery as _rewrite_recovery
 
 # The pull request every fixture here pins its issue to, and the field the
@@ -38,7 +38,8 @@ def resumed(fixture, label: str) -> _models._AutoRebaseDecision:
             pr_number=_PR_NUMBER,
             behind=0,
             label=label,
-            pending_pre_rebase_sha=state.get(_ANCHOR_KEY),
+            pending_pre_rebase_sha=str(state.get(_ANCHOR_KEY) or ""),
+            recovering=False,
         ),
         None,
     )

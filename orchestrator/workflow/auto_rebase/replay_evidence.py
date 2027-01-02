@@ -9,12 +9,11 @@ state", "Late generation state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempts
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.workflow.auto_rebase import attempts, transfer_values as _transfer_values
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
 from orchestrator.workflow.state import WorkflowLabel
 
 # The two handoffs that may vouch for an unpublished checkout in the window with no
@@ -25,7 +24,7 @@ _VOUCHED_IN_FLIGHT = frozenset((
 
 
 def _made_for_another_publication(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Whether the attempt was made for a publication this tick is not on.
@@ -74,7 +73,7 @@ def _made_for_another_publication(
 
 
 def _relabelled_by_its_own_finish(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     stage: WorkflowLabel | None,
 ) -> bool:
@@ -84,7 +83,7 @@ def _relabelled_by_its_own_finish(
     return attempts._already_announced(context.state, completed.head)
 
 
-def _recovered_stage(label: str) -> WorkflowLabel | None:
+def _recovered_stage(label: str | None) -> WorkflowLabel | None:
     """The label this tick read, as the vocabulary a record is written in, or None for one outside it."""
     try:
         return WorkflowLabel(label)
@@ -93,7 +92,7 @@ def _recovered_stage(label: str) -> WorkflowLabel | None:
 
 
 def _is_an_attempt_in_flight(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _transfer_values._Handoff,
 ) -> bool:
@@ -111,7 +110,7 @@ def _is_an_attempt_in_flight(
 
 
 def _unclaimed_checkout(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Whether a record of a replay was written and does not vouch for this checkout.
@@ -125,7 +124,7 @@ def _unclaimed_checkout(
 
 
 def _is_this_attempts_rewrite(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Whether the checkout is the replay this attempt made, over its anchor.

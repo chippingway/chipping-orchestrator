@@ -10,11 +10,7 @@ models annotate their fields with.
 """
 from __future__ import annotations
 
-import logging
-
 from orchestrator.workflow.state import WorkflowLabel
-
-log = logging.getLogger('orchestrator.base_sync')
 
 _PR_REFRESH_DETOUR_LABELS = frozenset(
     (

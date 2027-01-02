@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 from functools import partial
 
-from orchestrator.git.base_sync import attempts as _attempts
+from orchestrator.workflow.auto_rebase import attempts as _attempts
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     rewrite_finish_captured as _captured,

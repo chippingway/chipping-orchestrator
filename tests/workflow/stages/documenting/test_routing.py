@@ -10,8 +10,8 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.labels import WORKFLOW_LABEL_SPECS, WORKFLOW_LABELS
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     issue_processing as _issue_processing,
     pickup as _pickup,

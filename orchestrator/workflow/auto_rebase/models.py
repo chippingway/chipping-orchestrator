@@ -2,12 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Frozen inputs and decisions threaded through one auto-rebase attempt.
 
-The contexts are kept in one owner, so the fields a resumed attempt carries
-stay beside the ones the interrupted one was made from.
+One record carries an attempt from the refresh that starts it through the
+recovery that resumes it.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -91,7 +90,15 @@ class _PendingRewrite:
 
 @dataclass(frozen=True)
 class _AutoRebaseContext:
-    """Stable inputs for one refresh-time PR rebase attempt."""
+    """Stable inputs for one auto-rebase attempt, the refresh's own or an earlier tick's being recovered.
+
+    `recovering` tells the two apart, and whoever builds the context has to
+    state it. A finish may already have captured evidence for the head of an
+    attempt being recovered, which `persistence` answers for: abandoned over a
+    reset that landed, and before a park that keeps the attempt proved again over
+    a checkout on disk, or abandoned with nothing proved where the checkout is
+    gone. The refresh's own attempt has none.
+    """
 
     gh: GitHubClient
     spec: _config_models.RepoSpec
@@ -99,61 +106,16 @@ class _AutoRebaseContext:
     state: PinnedState
     worktree: Path
     pr_number: int
-    behind: int
-    label: WorkflowLabel | None
-    pending_pre_rebase_sha: str | None
-
-
-@dataclass(frozen=True)
-class _AutoRebaseRequest:
-    """What the refresh read for one PR-having worktree, before the attempt's derived fields."""
-
-    gh: GitHubClient
-    spec: _config_models.RepoSpec
-    issue: Issue
-    state: PinnedState
-    worktree: Path
-    pr_number: int
-    behind: int
-
-    def to_context(self, pending_field: str) -> _AutoRebaseContext:
-        """Read the workflow label and the recovery anchor as the route begins."""
-        return _AutoRebaseContext(
-            gh=self.gh,
-            spec=self.spec,
-            issue=self.issue,
-            state=self.state,
-            worktree=self.worktree,
-            pr_number=self.pr_number,
-            behind=self.behind,
-            label=self.gh.workflow_label(self.issue),
-            pending_pre_rebase_sha=self.state.get(pending_field),
-        )
-
-
-@dataclass(frozen=True)
-class _AutoRebaseRecoveryContext:
-    """Stable inputs for finalizing one interrupted auto-rebase."""
-
-    gh: GitHubClient
-    spec: _config_models.RepoSpec
-    issue: Issue
-    state: PinnedState
-    worktree: Path
-    pr_number: int
-    label: str
+    # None, or "", where the issue carries no workflow label.
+    label: str | None
+    # The anchor pinned as the route began, or "" where none was.
     pending_pre_rebase_sha: str
+    recovering: bool
+    # Read off the comment as an earlier tick's attempt is resumed, and empty until then.
     pending_rewrite: _PendingRewrite = _PendingRewrite()
     behind: int = 0
+    # The trusted reply that released a park this refresh left, where one brought the attempt back.
     unparking_consumed_max: int | None = None
-    # What the workflow's recovery owes over a reset that takes the checkout
-    # off the head the attempt landed, staged on `state` before the attempt is
-    # dropped from it (`persistence._releases_over_the_reset`). None owes nothing.
-    settles_over_a_reset: Callable[[], None] | None = None
-    # What the workflow's recovery asks of this context before a park that
-    # keeps the attempt standing for a human's reply: whether the park may go
-    # on (`persistence._proves_before_the_park`). None asks nothing.
-    proves_before_a_park: Callable[[_AutoRebaseRecoveryContext], bool] | None = None
 
 
 @dataclass(frozen=True)

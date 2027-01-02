@@ -3,7 +3,7 @@
 """The refusals that stand between a finished rebase and its force-push.
 
 Three of them ask for the guarded rollback to the head the push is leased
-against, and `git/base_sync/persistence._reset_clear_and_park` says when it
+against, and `persistence._reset_clear_and_park` says when it
 resets and parks. Going on past any of them would leave the reviewer voting on
 a tree the PR does not have, and a park is what stops the same tick's stage
 handlers from reading the rewritten HEAD. The no-op exit is the one that is not
@@ -17,9 +17,9 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import attempts, persistence
-from orchestrator.git.base_sync.models import _AutoRebaseContext
-from orchestrator.git.base_sync.state import (
+from orchestrator.workflow.auto_rebase import attempts, persistence
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
+from orchestrator.workflow.auto_rebase.state import (
     _REASON_AUTO_BASE_REBASE_FAILED,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
 )

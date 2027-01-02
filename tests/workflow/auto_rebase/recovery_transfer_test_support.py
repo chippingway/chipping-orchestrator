@@ -31,8 +31,7 @@ from orchestrator.workflow.stages.implementing import (
     late_push as _push,
 )
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.workflow.auto_rebase import transfers_test_support as seed
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures, transfers_test_support as seed
 
 RETRY_PUSH = "retries"
 

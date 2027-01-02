@@ -19,9 +19,9 @@ from __future__ import annotations
 import logging
 from functools import partial
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     rewrite_finish_writes as _writes,
     rewrite_landing_records as _landing_records,

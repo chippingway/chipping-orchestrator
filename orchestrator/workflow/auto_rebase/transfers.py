@@ -10,13 +10,13 @@ state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.auto_rebase import (
     transfer_attempts as _transfer_attempts,
     transfer_publication as _transfer_publication,
     transfer_values as _transfer_values,
 )
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
     rewrite_reading as _rewrite_reading,
@@ -25,7 +25,7 @@ from orchestrator.workflow.late_split import (
 
 
 def _carried_by(
-    context: _AutoRebaseRecoveryContext, local_head: str,
+    context: _AutoRebaseContext, local_head: str,
 ) -> _transfer_values._Handoff:
     """How far the transfer this interrupted rebase was making got.
 
@@ -57,7 +57,7 @@ def _carried_by(
 
 
 def _standing_permission(
-    context: _AutoRebaseRecoveryContext, local_head: str,
+    context: _AutoRebaseContext, local_head: str,
 ) -> _transfer_values._Handoff | None:
     """What a permission already on the comment says about this head, or None.
 

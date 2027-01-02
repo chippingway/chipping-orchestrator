@@ -26,7 +26,7 @@ from orchestrator.workflow.engine import (
     rewrite_recovery as _rewrite_recovery,
     rewrite_retry as _rewrite_retry,
 )
-from tests.git.base_sync import base_sync_helpers as fixtures
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 from tests.workflow.auto_rebase.refresh_test_support import MOVED_CHECKOUT_SHA
 
 FETCH_SNAPSHOT = "_fetch_recovery_snapshot"

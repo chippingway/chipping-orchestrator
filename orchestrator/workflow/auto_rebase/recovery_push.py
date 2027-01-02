@@ -9,13 +9,13 @@ landing each do with that candidate is in
 from __future__ import annotations
 
 from orchestrator.git.base_sync import rewrite_facts as _rewrite_facts
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteAttempt, _RewriteCandidate
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.workflow.auto_rebase import replay_evidence as _replay_evidence
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoverySnapshot,
+)
 
 # Why a push that landed could not be finished, in the operator's own terms.
 _UNROTATED = (
@@ -25,7 +25,7 @@ _UNROTATED = (
 
 
 def _recovered_candidate(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
 ) -> _RewriteCandidate:
     """The candidate `completed` stands for, read in the attempt's own terms.

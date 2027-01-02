@@ -7,10 +7,10 @@ What each member of its record holds, and which crash window it closes, is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempt_records as _attempt_records, state as _state
-from orchestrator.git.base_sync.models import _AutoRebaseContext
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import attempt_records as _attempt_records, state as _state
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 
 # Everything one auto-rebase attempt puts on the pinned comment, so the step
 # that ends it drops the whole record rather than the field it happens to

@@ -10,12 +10,21 @@ orchestrator writer can have moved one, and which steps land or ask here, are in
 """
 from __future__ import annotations
 
+import logging
+
 from github.Issue import Issue
 
-from orchestrator.git.base_sync import attempts as _attempts
-from orchestrator.git.base_sync.state import log
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState, last_synced
+from orchestrator.workflow.auto_rebase import attempts as _attempts
+from orchestrator.workflow.engine import (
+    pinned_commit as _commit,
+    pinned_commit_models as _commit_models,
+    report_commits as _commits,
+    verification_records as _evidence,
+)
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _lands_the_checkpoint(
@@ -40,7 +49,6 @@ def _lands_the_checkpoint(
     goes no further, so nothing behind it in this tick is owed that room, and a
     step staged on `state` itself is still on it.
     """
-    from orchestrator.workflow.engine import pinned_commit_models as _commit_models, report_commits as _commits
     stepped = staged or state
     write = _commits.ReportWrite(owned=_stepped_fields(state, stepped), decided_on=_decided_on())
     landed = _commits.ReportCommit(gh, issue, state).lands(stepped, write)
@@ -63,7 +71,6 @@ def _still_owns_the_attempt(gh: GitHubClient, issue: Issue, state: PinnedState, 
     of those records moved by no write of this road's: `state` is withheld
     from every whole-state write.
     """
-    from orchestrator.workflow.engine import pinned_commit as _commit
     guard = _confirmed(state)
     fresh = _commit.reread(gh, issue, guard)
     if isinstance(fresh, PinnedState):
@@ -83,20 +90,17 @@ def _still_owns_the_attempt(gh: GitHubClient, issue: Issue, state: PinnedState, 
 
 def _confirmed(state: PinnedState):
     """The guard over the reading `state` last confirmed, decided on the attempt and its evidence."""
-    from orchestrator.workflow.engine import pinned_commit_models as _commit_models
     reading = state.copied(state_data=last_synced(state))
     return _commit_models.PinnedCommit.capture(reading, prerequisites=_decided_on())
 
 
 def _decided_on() -> frozenset[str]:
     """The records every checkpoint is decided on: the whole attempt, and the verification evidence it guards."""
-    from orchestrator.workflow.engine import verification_records as _evidence
     return frozenset((*_attempts._ATTEMPT_KEYS, *_evidence.EVIDENCE_RECORDS))
 
 
 def _stepped_fields(state: PinnedState, stepped: PinnedState) -> frozenset[str]:
     """Every field `stepped` spells otherwise than `state`, one that either lacks included."""
-    from orchestrator.workflow.engine import pinned_commit_models as _commit_models
     return frozenset(
         field for field in state.state_data.keys() | stepped.state_data.keys()
         if _commit_models.spelled(state.state_data, field) != _commit_models.spelled(stepped.state_data, field)

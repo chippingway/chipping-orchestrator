@@ -9,10 +9,9 @@ that permission is settled, dropped, or left standing is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempts, checkpoints
-from orchestrator.git.base_sync.models import (
+from orchestrator.workflow.auto_rebase import attempts, checkpoints
+from orchestrator.workflow.auto_rebase.models import (
     _AutoRebaseContext,
-    _AutoRebaseRecoveryContext,
 )
 from orchestrator.workflow.stages.implementing import (
     late_approval_state as _late_approval_state,
@@ -25,7 +24,7 @@ from orchestrator.workflow.stages.implementing import (
 
 
 def _retires_the_terminal_handoff(
-    context: _AutoRebaseContext | _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     published: str,
 ) -> bool:
     """Settle or drop what an attempt owed a pull request that is over; whether the write ending it landed.
@@ -54,7 +53,7 @@ def _retires_the_terminal_handoff(
     )
     _transfer_telemetry._reports_a_settled_transfer(gate)
     rotation = _settles_or_drops(
-        gate, published, str(context.pending_pre_rebase_sha or ""),
+        gate, published, context.pending_pre_rebase_sha,
         context.pr_number,
     )
     _late_approval_state._forget_approval(context.state)

@@ -23,8 +23,7 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git import branch_transport
 from orchestrator.workflow.engine import rewrite_finish as _finish, rewrite_retry as _rewrite_retry
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome
-from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.workflow.auto_rebase import refresh_test_support as support
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures, refresh_test_support as support
 from tests.workflow.auto_rebase.gate_reads_support import (
     _gate_reads,
     _gate_switched_off,

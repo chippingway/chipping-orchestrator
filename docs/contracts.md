@@ -234,7 +234,7 @@ that depends on it until a read-back says what landed. Writer exclusion comes fr
 [pinned edits](../tests/github/test_pinned_state_edits.py),
 [accounting checkpoints](../tests/workflow/engine/test_usage_checkpoint.py),
 [captured report transfers](../tests/workflow/engine/test_completion_handoff.py),
-[rebase recovery writes](../tests/git/base_sync/test_persistence.py),
+[rebase recovery writes](../tests/workflow/auto_rebase/test_persistence.py),
 [rebase finish writes](../tests/workflow/engine/test_rewrite_finish_writes.py),
 [ready-ping recovery](../tests/workflow/stages/in_review/test_ready_ping_recovery.py),
 [unconfirmed corrections](../tests/workflow/stages/decomposition/test_correction_recovery_ticks.py).

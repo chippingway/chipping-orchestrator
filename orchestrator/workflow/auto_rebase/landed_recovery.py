@@ -9,10 +9,9 @@ landing has to show, and what parks one that does not, is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempts
-from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.git.verification.status import _WorktreeStatus
-from orchestrator.workflow.auto_rebase import transfer_publication as _transfer_publication
+from orchestrator.workflow.auto_rebase import attempts, transfer_publication as _transfer_publication
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 
 # Why a landed rewrite's route could not be finished, in the operator's own
@@ -61,7 +60,7 @@ _BOUND_BY_THEIR_PERMISSION = frozenset((_Handoff.OUTSTANDING, _Handoff.SETTLED))
 
 
 def _unfinishable(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     landed: str,
     carried: _Handoff,
     status: _WorktreeStatus,
@@ -88,7 +87,7 @@ def _unfinishable(
 
 
 def _vouched_landing(
-    context: _AutoRebaseRecoveryContext, landed: str, carried: _Handoff,
+    context: _AutoRebaseContext, landed: str, carried: _Handoff,
 ) -> bool:
     """Whether something this attempt wrote says the landed head is its own.
 
@@ -105,7 +104,7 @@ def _vouched_landing(
 
 
 def _unaccounted(
-    context: _AutoRebaseRecoveryContext, landed: str, carried: _Handoff,
+    context: _AutoRebaseContext, landed: str, carried: _Handoff,
 ) -> str:
     """Why the record does not account for this landing, or "".
 

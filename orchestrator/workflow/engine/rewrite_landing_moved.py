@@ -20,22 +20,19 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from orchestrator.git.base_sync import (
-    checkpoints as _checkpoints,
-    state as _base_sync_state,
-)
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
 from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite, _PushOutcome
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import (
+    checkpoints as _checkpoints,
     recovery_push as _recovery_push,
     replay_evidence as _replay_evidence,
+    state as _base_sync_state,
+)
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.workflow.engine import (
     report_commits as _commits,
@@ -53,7 +50,7 @@ _RELEASED = "in the write that releases its attempt behind the reset that took t
 _CHECKOUT_GONE = "in the write that parks its attempt, the checkout it was captured on gone"
 
 
-def abandons_over_the_reset(context: _AutoRebaseContext | _AutoRebaseRecoveryContext, why: str = _RELEASED) -> None:
+def abandons_over_the_reset(context: _AutoRebaseContext, why: str = _RELEASED) -> None:
     """Stage the abandonment of what a finish captured for the landed head on `context`'s state.
 
     A reset that landed took the checkout off that head, which is movement under the
@@ -79,7 +76,7 @@ def abandons_over_the_reset(context: _AutoRebaseContext | _AutoRebaseRecoveryCon
         context.state.set(_base_sync_state._PENDING_REWRITE_BASE, None)
 
 
-def abandons_off_the_landing(context: _AutoRebaseRecoveryContext, snapshot: _AutoRebaseRecoverySnapshot) -> bool:
+def abandons_off_the_landing(context: _AutoRebaseContext, snapshot: _AutoRebaseRecoverySnapshot) -> bool:
     """Abandon the transaction a finish captured for the landed head where `snapshot` reads a head off it; may it go on.
 
     A head the snapshot holds as "" is one nobody read, which
@@ -101,12 +98,12 @@ def abandons_off_the_landing(context: _AutoRebaseRecoveryContext, snapshot: _Aut
     return False
 
 
-def abandons(context: _AutoRebaseRecoveryContext, why: str = _evidence_proof.LEFT_THE_LANDING.refusal) -> bool:
+def abandons(context: _AutoRebaseContext, why: str = _evidence_proof.LEFT_THE_LANDING.refusal) -> bool:
     """Abandon what a finish of the attempt captured, over movement already read; whether it is known to be gone.
 
     `why` is that movement, logged. The abandonment is staged on a copy of the
     tick's state (`abandons_over_the_reset`) and landed as the attempt's checkpoint
-    (`git/base_sync/checkpoints._lands_the_checkpoint`). Nothing is read again for
+    (`auto_rebase/checkpoints._lands_the_checkpoint`). Nothing is read again for
     the movement and nothing is routed, and nothing is written where no such
     transaction is recorded, which answers True. False where that write was refused,
     with nothing written, or never confirmed, when it may have landed.
@@ -120,7 +117,7 @@ def abandons(context: _AutoRebaseRecoveryContext, why: str = _evidence_proof.LEF
     )
 
 
-def abandons_unproved(context: _AutoRebaseRecoveryContext) -> bool:
+def abandons_unproved(context: _AutoRebaseContext) -> bool:
     """Prove the transaction a finish captured for the landed head before a park keeps it, abandoning it where it moved.
 
     Whether the park may go on, over the checkout as it reads now and the branch the
@@ -149,7 +146,7 @@ def abandons_unproved(context: _AutoRebaseRecoveryContext) -> bool:
     return proves_captured(context, _AutoRebaseRecoverySnapshot(branch=branch, local_head=""))
 
 
-def proves_captured(context: _AutoRebaseRecoveryContext, snapshot: _AutoRebaseRecoverySnapshot) -> bool:
+def proves_captured(context: _AutoRebaseContext, snapshot: _AutoRebaseRecoverySnapshot) -> bool:
     """Prove the transaction a finish captured for the landed head, abandoning it where it moved; may a park go on.
 
     Over the landing as `snapshot` read it, a checkout with no head read
@@ -170,7 +167,7 @@ def proves_captured(context: _AutoRebaseRecoveryContext, snapshot: _AutoRebaseRe
     return moved is None or abandons(context, moved.refusal)
 
 
-def _finish(context: _AutoRebaseRecoveryContext, head: str, snapshot: _AutoRebaseRecoverySnapshot) -> LandedFinish:
+def _finish(context: _AutoRebaseContext, head: str, snapshot: _AutoRebaseRecoverySnapshot) -> LandedFinish:
     """The finish of `head`'s landing as `snapshot` read it, over the checkout read now."""
     read = _recovery_push._recovered_candidate(context, snapshot)
     return LandedFinish(

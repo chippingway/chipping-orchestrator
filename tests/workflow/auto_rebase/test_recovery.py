@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a recovery's reset-and-park keeps, on the `persistence` owner.
 
-The order an interrupted rebase is routed in is the workflow's
+The order an interrupted rebase is routed in is the engine's
 (`workflow/engine/rewrite_recovery.py`), and held beside it; the tail every
 road that cannot finish ends in is this package's.
 """
@@ -15,9 +15,9 @@ from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands as _commands
-from orchestrator.git.base_sync import persistence
-from tests.git.base_sync import base_sync_helpers as fixtures
+from orchestrator.workflow.auto_rebase import persistence
 from tests.support.checkout_identity import stated_identity
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 
 # The commit an approval owes a push for, which the rollback would abandon.
 _ABANDONED_SHA = "ab5e0000" * 5

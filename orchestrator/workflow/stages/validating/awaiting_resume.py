@@ -15,8 +15,8 @@ spends, is in `docs/state-machine.md#_handle_validating-label-workflowvalidating
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,

@@ -21,7 +21,6 @@ from pathlib import Path
 
 from github.Issue import Issue
 
-from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
 from orchestrator.github import (
     client as _client,
     labels as _labels,
@@ -29,6 +28,7 @@ from orchestrator.github import (
 )
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import frozen as _frozen
+from orchestrator.workflow.auto_rebase.state import _PENDING_PUSH_SHA
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.base_sync")

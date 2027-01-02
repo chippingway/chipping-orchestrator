@@ -2064,8 +2064,8 @@ leaves it unwritten ([step 4](#_handle_documenting-label-workflowdocumenting)).
   attempt -- the abort or a rollback whose reset did not land, an issue relabelled out of the stages the refresh
   drives, whether the refresh or the dispatcher's hold answers it, a landing made for another publication than the
   issue records or one its record does not account for -- keeps it for the reply that finishes it once the issue is
-  put right, so the git
-  owner has the transaction proved again before each such park (`git/base_sync/persistence._proves_before_the_park`,
+  put right, so the transaction is proved again before each such park
+  (`workflow/auto_rebase/persistence._proves_before_the_park`,
   over `rewrite_landing_moved.abandons_unproved`), on readings no failed fetch is needed for, and abandoned where
   anything it rests on moved, a configuration or a pull request repointed among the reasons: putting that back before
   the reply revives nothing, while one that still proves is kept for that finish; a checkout gone from disk abandons
@@ -2075,9 +2075,9 @@ leaves it unwritten ([step 4](#_handle_documenting-label-workflowdocumenting)).
   reconciliation off whatever transaction the comment still carries. A reset that lands --
   every road's, and the abort over a snapshot nobody could take or a checkout whose lag against base could not be
   counted (`rewrite_recovery.answers_an_unreadable_checkout`) -- is movement, so the transaction is abandoned on the
-  state the park writes (`git/base_sync/persistence.py`), in the one write that releases the attempt or not at all; a
-  reset that failed keeps both, save a transaction the snapshot already read the landing move under. Publishing and
-  settling the recorded transaction is the finish's own, under the anchor (the bullet above). Evidence a finish
+  state the park writes (`workflow/auto_rebase/persistence.py`), in the one write that releases the attempt or not at
+  all; a reset that failed keeps both, save a transaction the snapshot already read the landing move under. Publishing
+  and settling the recorded transaction is the finish's own, under the anchor (the bullet above). Evidence a finish
   already settled for the head is held to none of these: no recovery road retires it over a landed reset or before a
   park that keeps the attempt. The recovery reads the attempt and its evidence once the issue writer claim is taken
   -- by the base refresh before it reads the issue, or by the dispatch whose anchor hold answers it -- and holds it
@@ -2085,8 +2085,8 @@ leaves it unwritten ([step 4](#_handle_documenting-label-workflowdocumenting)).
   each park, each clear, its abandonment of a captured transaction (`rewrite_landing_moved`), and its record of a
   gate's hold lands through the tick-state guarded commit over the reading the tick last confirmed, carrying what the
   tick staged since -- a gate's records, a reply recorded read -- once, and decided on the attempt and
-  its evidence (`git/base_sync/checkpoints._lands_the_checkpoint`); the abandonment acts on the movement already read
-  and reads nothing again for it. A reset, every road off a completed comparison -- the retry's gate and push, the
+  its evidence (`workflow/auto_rebase/checkpoints._lands_the_checkpoint`); the abandonment acts on the movement already
+  read and reads nothing again for it. A reset, every road off a completed comparison -- the retry's gate and push, the
   landed road's transfer report and finish -- and the end of a merged or closed pull request's handoff are taken only
   once the comment, read afresh, still spells the attempt and its evidence as the tick last confirmed them
   (`checkpoints._still_owns_the_attempt`), since each opens on an effect or a whole-state write no guarded commit

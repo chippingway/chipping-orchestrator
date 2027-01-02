@@ -10,24 +10,26 @@ words only why it parks.
 """
 from __future__ import annotations
 
+import logging
 import subprocess
 from types import MappingProxyType
 
 from github.Issue import Issue
 
 from orchestrator.git import commands
-from orchestrator.git.base_sync import attempts, checkout_proof, checkpoints
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseRecoveryContext,
-)
-from orchestrator.git.base_sync.state import (
-    _AUTO_REBASE_PARK_REASONS,
-    _ERROR_SNIPPET_LEN,
-    log,
-)
+from orchestrator.git.base_sync import checkout_proof
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import attempts, checkpoints, models as _models, state as _state
+from orchestrator.workflow.engine import guards as _guards, rewrite_landing_moved as _landing_moved
+from orchestrator.workflow.stages.implementing import (
+    late_approval_reading as _late_approval_reading,
+    late_approval_state as _late_approval_state,
+    late_records,
+    late_transfer,
+)
+
+log = logging.getLogger("orchestrator.base_sync")
 
 # The drop is said as what the park's write will make durable, since the notice
 # goes out ahead of that write and cannot see whether it lands.
@@ -75,8 +77,7 @@ def _park_auto_rebase_failure(
     recovery branch keys off the same set to decide whether a new
     human comment on this issue is the "retry now" signal.
     """
-    from orchestrator.workflow.engine import guards as _guards
-    assert reason in _AUTO_REBASE_PARK_REASONS, (
+    assert reason in _state._AUTO_REBASE_PARK_REASONS, (
         f"_park_auto_rebase_failure called with reason={reason!r}, "
         f"which is not in _AUTO_REBASE_PARK_REASONS"
     )
@@ -85,7 +86,7 @@ def _park_auto_rebase_failure(
 
 
 def _reset_clear_and_park(
-    context: _AutoRebaseContext | _AutoRebaseRecoveryContext,
+    context: _models._AutoRebaseContext,
     reset_sha: str,
     *,
     message: str,
@@ -148,21 +149,20 @@ def _reset_outcome(reset_sha: str, reset: subprocess.CompletedProcess, cleaned: 
     short = reset_sha[:8]
     if restored:
         return _RESET.format(sha=short, cleaned=said)
-    error = (reset.stderr or "").strip()[:_ERROR_SNIPPET_LEN]
+    error = (reset.stderr or "").strip()[:_state._ERROR_SNIPPET_LEN]
     return _UNRESET.format(sha=short, error=error, cleaned=said)
 
 
-def _proves_before_the_park(context: _AutoRebaseContext | _AutoRebaseRecoveryContext) -> bool:
-    """Whether a recovery park that keeps the attempt may go on, once the workflow answered for what a finish captured.
+def _proves_before_the_park(context: _models._AutoRebaseContext) -> bool:
+    """Whether a park that keeps the attempt may go on, once what an earlier finish captured for it is proved again.
 
     Asked before the park and not behind the reply, by which time what moved may be
     back. True is no proof where the checkout is gone: what was captured is then
     abandoned on `context.state`, for the park's own write to land.
-    False parks nothing, and the next tick's recovery asks again. A refresh's
-    own context, ahead of any recovery, has captured nothing to prove.
+    False parks nothing, and the next tick's recovery asks again. An attempt
+    the refresh itself is making has captured nothing to prove.
     """
-    proves = context.proves_before_a_park if isinstance(context, _AutoRebaseRecoveryContext) else None
-    if proves is None or proves(context):
+    if not context.recovering or _landing_moved.abandons_unproved(context):
         return True
     log.warning(
         "issue=#%d auto-rebase recovery: holding rather than parking, since the verification evidence "
@@ -172,27 +172,20 @@ def _proves_before_the_park(context: _AutoRebaseContext | _AutoRebaseRecoveryCon
     return False
 
 
-def _releases_over_the_reset(context: _AutoRebaseContext | _AutoRebaseRecoveryContext, reset_sha: str) -> None:
+def _releases_over_the_reset(context: _models._AutoRebaseContext, reset_sha: str) -> None:
     """Drop the attempt a landed reset abandoned, and what the reset took the branch off.
 
-    What a recovery owes over the reset is staged first
-    (`_AutoRebaseRecoveryContext.settles_over_a_reset`), so it lands in the park's
+    What a finish captured for a recovered attempt is abandoned first, staged
+    (`rewrite_landing_moved.abandons_over_the_reset`), so it lands in the park's
     one write beside the attempt's release, or neither does.
 
     An approval naming anything but `reset_sha`, and the permission
     `late_transfer._abandoned_authorization` takes, are for a commit the branch no
     longer stands on, so no push is left to pay either.
     """
-    settles = context.settles_over_a_reset if isinstance(context, _AutoRebaseRecoveryContext) else None
-    if settles is not None:
-        settles()
+    if context.recovering:
+        _landing_moved.abandons_over_the_reset(context)
     attempts._clears_the_attempt(context.state)
-    from orchestrator.workflow.stages.implementing import (
-        late_approval_reading as _late_approval_reading,
-        late_approval_state as _late_approval_state,
-        late_records,
-        late_transfer,
-    )
     if _late_approval_reading._approved_commit(context.state) != reset_sha:
         _late_approval_state._forget_approval(context.state)
     late_transfer._abandoned_authorization(
@@ -205,7 +198,7 @@ def _releases_over_the_reset(context: _AutoRebaseContext | _AutoRebaseRecoveryCo
 
 
 def _resets(
-    context: _AutoRebaseContext | _AutoRebaseRecoveryContext, reset_sha: str,
+    context: _models._AutoRebaseContext, reset_sha: str,
 ) -> subprocess.CompletedProcess | None:
     """Hard-reset `context`'s checkout to `reset_sha`; git's answer, logged where it failed.
 

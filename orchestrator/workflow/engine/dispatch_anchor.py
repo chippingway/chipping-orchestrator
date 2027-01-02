@@ -18,13 +18,11 @@ import logging
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github import labels as _labels
 from orchestrator.github.client import GitHubClient
-from orchestrator.workflow.auto_rebase import recovery_holds as _recovery_holds
+from orchestrator.workflow.auto_rebase import recovery_holds as _recovery_holds, state as _base_sync_state
 from orchestrator.workflow.engine import rewrite_takeover as _takeover
 from orchestrator.workflow.engine.completion_recovery import capture_holds_the_tick
-from orchestrator.workflow.engine.rewrite_landing_moved import abandons_unproved
 from orchestrator.workflow.stages.decomposition import late_relabel as _late_relabel
 
 log = logging.getLogger("orchestrator.workflow")
@@ -87,5 +85,5 @@ def _anchor_holds_the_tick(
         "unpublished replay",
         spec.slug, issue.number, label,
     )
-    _recovery_holds._answers_a_held_anchor(held, abandons_unproved)
+    _recovery_holds._answers_a_held_anchor(held)
     return True

@@ -32,11 +32,9 @@ The direction is read twice, because deferring an import weakens where it
 lands but not whether it should be there. At module scope -- a class body
 included, since that runs on the import too -- nothing may point up at all:
 that is what decides whether a package can be loaded and what it costs. Over
-every scope, the reaches that remain are the ones declared below, each a git
-owner parking the issue it runs for through the workflow's guard owner, or
-reading a record the workflow defines, for a responsibility this layer still
-holds. A hop absent from that list fails wherever it is written, and a hop on
-it fails if it is bound at module scope after all.
+every scope nothing may either, past the two readings named above, and no list
+exempts a module: an owner that needs a decision the layer above it makes moves
+up beside that decision, or is handed the answer.
 
 One edge inside a layer is read the same way: the analytics read side is named
 only by itself and the dashboard that draws it, at any scope, so no workflow
@@ -51,7 +49,6 @@ a page or a parser.
 from __future__ import annotations
 
 import unittest
-from types import MappingProxyType
 
 from tests.repository.import_test_support import (
     every_import,
@@ -62,7 +59,6 @@ from tests.repository.layout_test_support import (
     PACKAGE,
     PACKAGE_ROOT,
     dotted_name,
-    module_path,
     python_files,
 )
 
@@ -111,55 +107,6 @@ _INSTALL_FACTS = tuple(
 )
 
 _INSTALL_FACT_READER = f"{PACKAGE}.config"
-
-_BASE_SYNC = f"{PACKAGE}.git.base_sync"
-
-_LATE_RECORDS = f"{PACKAGE}.workflow.stages.implementing.late_records"
-
-_LATE_TRANSFER = f"{PACKAGE}.workflow.stages.implementing.late_transfer"
-
-# Every upward reach made inside a call, declared per module, and each one a
-# responsibility the workflow has not taken over. A base sync runs under a
-# git-layer owner but reports to the issue it was started for: a failed
-# auto-rebase parks through the workflow's guard owner. All of them sit above
-# this layer, so the import waits for the call that needs it -- at module
-# scope it would be a cycle, since the workflow imports base sync back. Which
-# branches a refresh may touch, the start of a rebase, the handoff of a
-# conflicted one, the evidence its transfer permit is granted on and the asking
-# of that permit, how far an interrupted transfer got and what the attempt's
-# record vouches for, the publication, the end of an attempt whose pull request is
-# over, what a recovery clears, refuses, and parks over, and every finish of
-# what landed -- the ordinary one, the recovery's retry, and a push the
-# recovery found already landed -- are the workflow's own, so nothing here
-# enters the size gate or the finish from below: the debt a landing leaves, its
-# notice, its event, and its route are reached from nowhere in this layer.
-#
-# The rebase is also a rewrite of whatever the branch stood on, so the transfer
-# seam is reached from one place: the reset-and-park tail, which drops the
-# permission and the approval its rollback will never spend.
-#
-# Every auto-rebase park, and a recovery's clear, abandonment, or record of a
-# gate's hold, lands as the attempt's checkpoint through the tick-state guarded
-# commit, decided on the attempt and the verification evidence it guards, and
-# the reset a park's tail makes is asked first whether the comment still reads
-# them so: the commit, its fresh reading, and its outcomes are the workflow's,
-# and so are the names of the evidence records, which a second spelling here
-# could let drift from their owner's.
-_CALL_TIME_HOPS = MappingProxyType({
-    f"{_BASE_SYNC}.checkpoints": (
-        f"{PACKAGE}.workflow.engine.pinned_commit",
-        f"{PACKAGE}.workflow.engine.pinned_commit_models",
-        f"{PACKAGE}.workflow.engine.report_commits",
-        f"{PACKAGE}.workflow.engine.verification_records",
-    ),
-    f"{_BASE_SYNC}.persistence": (
-        f"{PACKAGE}.workflow.engine.guards",
-        f"{PACKAGE}.workflow.stages.implementing.late_approval_reading",
-        f"{PACKAGE}.workflow.stages.implementing.late_approval_state",
-        _LATE_RECORDS,
-        _LATE_TRANSFER,
-    ),
-})
 
 
 def _reads_the_vocabulary(module: str, target: str) -> bool:
@@ -218,9 +165,7 @@ class DependencyDirectionTest(unittest.TestCase):
         # single declared exception, so the check doubles as the guard that the
         # exception stays within its named owners and two readers: an engine or stage
         # module bound below the workflow fails here, and so does a third
-        # domain reaching for the vocabulary. The declared call-time hops fail
-        # here too -- binding one at module scope is the cycle it is deferred
-        # to avoid.
+        # domain reaching for the vocabulary.
         for module in python_files(PACKAGE_ROOT):
             name = dotted_name(module, PACKAGE_ROOT)
             for target in _in_package(module_scope_imports(module)):
@@ -234,27 +179,16 @@ class DependencyDirectionTest(unittest.TestCase):
         # A function body is not an escape hatch: an owner that reaches over
         # the layer above it inside a call still puts that layer's decisions in
         # its own, and the deferral only hides the edge from the import graph.
-        # The hops that do exist are declared per module, so a new one is an
-        # edit here with the reason beside it.
+        # The vocabulary and the install facts are the only upward reads
+        # declared, each by the exact owner, and nothing exempts a module.
         for module in python_files(PACKAGE_ROOT):
             name = dotted_name(module, PACKAGE_ROOT)
-            allowed = _CALL_TIME_HOPS.get(name, ())
             for target in _in_package(every_import(module)):
                 with self.subTest(module=name, imported=target):
                     self.assertFalse(
-                        _points_up(name, target) and target not in allowed,
+                        _points_up(name, target),
                         f"{name} reaches {target} in the layer above it",
                     )
-
-    def test_every_declared_hop_is_made(self) -> None:
-        # The other direction: a hop left on the list after its call site is
-        # gone is an exemption nothing needs, and the next upward reach from
-        # that module would inherit it.
-        for name, targets in _CALL_TIME_HOPS.items():
-            reached = every_import(module_path(name, PACKAGE_ROOT))
-            for target in targets:
-                with self.subTest(module=name, imported=target):
-                    self.assertIn(target, reached)
 
     def test_no_import_is_relative(self) -> None:
         # A relative import names its target by position rather than by owner,

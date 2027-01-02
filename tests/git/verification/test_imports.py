@@ -42,8 +42,8 @@ _RESULT_OWNERS = tuple(
 # the agent models' usage parser in with them, so an allowlist would not
 # describe their graph. What they still owe is the direction of the dependency,
 # checked as a prefix so every owner under the workflow and base-sync packages
-# is covered too. Base sync is the sharpest of those: its snapshot and
-# publication owners call these very probes, so one read back the other way
+# is covered too. Base sync is the sharpest of those: its rewrite readings and
+# its pre-PR rebase call these very probes, so one read back the other way
 # would close the loop.
 _FORBIDDEN_PREFIXES = (
     "orchestrator.cli",

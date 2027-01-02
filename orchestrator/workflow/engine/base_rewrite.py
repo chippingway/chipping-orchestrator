@@ -19,14 +19,9 @@ from __future__ import annotations
 
 from github.PullRequest import PullRequest
 
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseRequest,
-)
-from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
 from orchestrator.workflow.auto_rebase import eligibility, refresh_selection, startup
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.engine import (
-    rewrite_landing_moved as _landing_moved,
     rewrite_publication as _rewrite_publication,
     rewrite_recovery as _rewrite_recovery,
     rewrite_replies as _rewrite_replies,
@@ -94,7 +89,7 @@ def _answers_an_anchor_under_a_park(context: _AutoRebaseContext) -> None:
         _rewrite_recovery.decides(context, None)
 
 
-def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
+def _sync_unreadable_pr_worktree(context: _AutoRebaseContext) -> None:
     """Answer an anchor over a checkout whose lag against base cannot be read.
 
     Asked on the same gates, in the same order, as `_sync_pr_worktree_to_base`. Only the step
@@ -102,8 +97,7 @@ def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
     fetched and nothing is classified: the recovery answers it directly
     (`rewrite_recovery.answers_an_unreadable_checkout`).
     """
-    context = request.to_context(_PENDING_PUSH_SHA)
-    if not eligibility._auto_rebase_label_is_eligible(context, _landing_moved.abandons_unproved):
+    if not eligibility._auto_rebase_label_is_eligible(context):
         return
     retry = eligibility._auto_rebase_retry_decision(context)
     if eligibility._open_auto_rebase_pr(context) is None:
@@ -112,7 +106,7 @@ def _sync_unreadable_pr_worktree(request: _AutoRebaseRequest) -> None:
         _rewrite_recovery.answers_an_unreadable_checkout(context, retry.consumed_comment_id)
 
 
-def _sync_pr_worktree_to_base(request: _AutoRebaseRequest) -> None:
+def _sync_pr_worktree_to_base(context: _AutoRebaseContext) -> None:
     """Answer the anchor a PR-having worktree carries, and rebase one that is behind base.
 
     The rebase and its push are one route since a local-only rebase without a
@@ -137,8 +131,7 @@ def _sync_pr_worktree_to_base(request: _AutoRebaseRequest) -> None:
     route are left untouched too, so the next handler that resumes that route
     still finds them.
     """
-    context = request.to_context(_PENDING_PUSH_SHA)
-    if not eligibility._auto_rebase_label_is_eligible(context, _landing_moved.abandons_unproved):
+    if not eligibility._auto_rebase_label_is_eligible(context):
         return
 
     retry = eligibility._auto_rebase_retry_decision(context)
