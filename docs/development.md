@@ -503,17 +503,21 @@ How the image's pieces relate to the lock:
   requirements file that pins it and every package it needs to one version and lists the SHA-256 of each artifact PyPI
   publishes for them, so pip refuses a package the file leaves unpinned and an artifact it does not hash. The
   `Dockerfile` copies `poetry-requirements.txt` in alone and installs Poetry 2.5.1 from it into an environment of its
-  own. After the sync, `build.sh` adds PyInstaller 6.10.0 from `pyinstaller-requirements.txt` to the checkout's
-  `.venv/`, and in coverage builds coverage.py 6.3.2 from `coverage-requirements.txt`. That coverage.py publishes no
-  CPython 3.12 wheel, so its sdist is built with `--no-build-isolation` against the setuptools PyInstaller's set
-  installed rather than one an isolated build would fetch unhashed. None of the three is a dependency of the
-  published package. The Ubuntu packages CPython is built against come from the base image's archive.
+  own. Those CPython and Poetry steps ran when the [shared toolchain image](#the-shared-toolchain-image) was built; the
+  build above copies what they made from that image, pinned by digest and pulled from `ghcr.io`. After the sync,
+  `build.sh` adds PyInstaller 6.10.0 from `pyinstaller-requirements.txt` to the checkout's `.venv/`, and in coverage
+  builds coverage.py 6.3.2 from `coverage-requirements.txt`. That coverage.py publishes no CPython 3.12 wheel, so its
+  sdist is built with `--no-build-isolation` against the setuptools PyInstaller's set installed rather than one an
+  isolated build would fetch unhashed. None of the three is a dependency of the published package. The Ubuntu packages
+  CPython is built against come from the base image's archive.
 - **Not used.** The base image's own Python 3.11 and Atheris, which are older than this project supports.
 
 To move the base image or CPython, change its pin in the `Dockerfile`, rebuild, and run the commands above; for
 CPython, take the new release's SHA-256 from python.org, and move the `--python` constraint below with its minor
 version. Those two pins and `poetry-requirements.txt` are also the inputs of the
-[shared toolchain image](#the-shared-toolchain-image), whose steps a change to any of them follows.
+[shared toolchain image](#the-shared-toolchain-image), whose steps a change to any of them follows: set the `toolchain`
+line to `FROM recipe AS toolchain` before rebuilding, or the build still copies the CPython and Poetry of the image
+pinned there.
 
 To move a tool, or to take its dependencies' newer releases, regenerate all three requirements files: Poetry
 resolves them together in a scratch project under the 14-day release hold `poetry.toml` sets, and exports each tool's
