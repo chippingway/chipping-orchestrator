@@ -19,12 +19,12 @@ from unittest.mock import patch
 from orchestrator.git import branch_transport
 from orchestrator.workflow.auto_rebase import recovery_holds
 from orchestrator.workflow.engine import base_refresh
-from tests.git.base_sync import recovery_git_support as fixtures
-from tests.git.base_sync.vouched_replay_git_support import (
-    VouchedReplayGitFixtureMixin,
-)
 from tests.support import writer_claim_processes as _processes
 from tests.support.writer_claims import claimable
+from tests.workflow.auto_rebase import recovery_git_support as fixtures
+from tests.workflow.auto_rebase.vouched_replay_git_support import (
+    VouchedReplayGitFixtureMixin,
+)
 
 # A stage the refresh does not drive, which an operator can relabel onto.
 RESOLVING = "workflow:resolving_conflict"

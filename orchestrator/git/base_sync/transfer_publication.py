@@ -155,7 +155,7 @@ def _rolled_back_publication(
     beside it, which says the same thing for a replay no permit ever licensed.
     False says only that neither says so, since a push can land and lose its
     receipt. What a retry could do to a rollback is
-    `replay_checkout_parks._park_announced_recovery`'s to say.
+    `workflow/auto_rebase/replay_checkout_parks._park_announced_recovery`'s to say.
     """
     if carried == _transfer_values._Handoff.SETTLED:
         return True

@@ -135,11 +135,11 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # branches a refresh may touch, the start of a rebase, the handoff of a
 # conflicted one, the evidence its transfer permit is granted on and the asking
 # of that permit, the publication, the end of an attempt whose pull request is
-# over, and every finish of what landed -- the ordinary one, the recovery's
-# retry, and a push the recovery found already landed -- are the workflow's
-# own, so nothing here enters the size gate or the finish from below: the debt
-# a landing leaves, its notice, its event, and its route are reached from
-# nowhere in this layer.
+# over, what a recovery clears, refuses, and parks over, and every finish of
+# what landed -- the ordinary one, the recovery's retry, and a push the
+# recovery found already landed -- are the workflow's own, so nothing here
+# enters the size gate or the finish from below: the debt a landing leaves, its
+# notice, its event, and its route are reached from nowhere in this layer.
 #
 # The rebase is also a rewrite of whatever the branch stood on, so the transfer
 # seam is reached from two places: the owners that classify how far an
@@ -154,11 +154,6 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # them so: the commit, its fresh reading, and its outcomes are the workflow's,
 # and so are the names of the evidence records, which a second spelling here
 # could let drift from their owner's.
-#
-# The stranded park asks a human to put a label back, which a live
-# adjudication's own guard undoes, so it reads that guard's answer for whether
-# one holds the label rather than spelling what makes an adjudication live a
-# second time.
 _CALL_TIME_HOPS = MappingProxyType({
     f"{_BASE_SYNC}.checkpoints": (
         f"{PACKAGE}.workflow.engine.pinned_commit",
@@ -172,9 +167,6 @@ _CALL_TIME_HOPS = MappingProxyType({
         f"{PACKAGE}.workflow.stages.implementing.late_approval_state",
         _LATE_RECORDS,
         _LATE_TRANSFER,
-    ),
-    f"{_BASE_SYNC}.replay_publication_parks": (
-        f"{PACKAGE}.workflow.stages.decomposition.late_relabel",
     ),
     f"{_BASE_SYNC}.transfers": (_EXEMPTION, _REWRITES, _REWRITE_VALUES),
     f"{_BASE_SYNC}.transfer_values": (_REWRITE_VALUES,),

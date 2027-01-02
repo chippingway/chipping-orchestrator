@@ -5,8 +5,8 @@
 The road an unpublished checkout takes is chosen by the workflow's recovery
 coordinator (`workflow/engine/rewrite_recovery.py`) over the git owners'
 readings, so `_assert_selects` routes a comparison through it and every
-terminal it can reach -- the git owners' refusals and parks, and the
-workflow's own retry -- is watched on the owner that defines it.
+terminal it can reach -- the `workflow/auto_rebase` parks, and the engine's own
+retry -- is watched on the owner that defines it.
 """
 from __future__ import annotations
 
@@ -14,15 +14,15 @@ import contextlib
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import (
+from orchestrator.git.base_sync import transfers
+from orchestrator.git.measurement.models import FrozenCommit, MeasurementFailure
+from orchestrator.git.verification import status as _worktree_status
+from orchestrator.workflow.auto_rebase import (
     outcomes,
     replay_checkout_parks as _replay_checkout_parks,
     replay_publication_parks as _replay_publication_parks,
     replay_transfer_parks as _replay_transfer_parks,
-    transfers,
 )
-from orchestrator.git.measurement.models import FrozenCommit, MeasurementFailure
-from orchestrator.git.verification import status as _worktree_status
 from orchestrator.workflow.engine import (
     rewrite_recovery as _rewrite_recovery,
     rewrite_retry as _rewrite_retry,

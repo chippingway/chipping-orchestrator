@@ -16,9 +16,9 @@ from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_approval_state as _late_approval_state,
 )
-from tests.git.base_sync import recovery_git_support as fixtures
-from tests.git.base_sync.recovery_git_support import RecoveryGitFixtureMixin
-from tests.git.base_sync.vouched_replay_git_support import (
+from tests.workflow.auto_rebase import recovery_git_support as fixtures
+from tests.workflow.auto_rebase.recovery_git_support import RecoveryGitFixtureMixin
+from tests.workflow.auto_rebase.vouched_replay_git_support import (
     VouchedReplayGitFixtureMixin,
 )
 

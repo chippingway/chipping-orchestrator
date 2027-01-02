@@ -8,16 +8,18 @@ each stands now, not how it came to stand there: a rewrite nobody pushed and one
 pushed and then rolled back onto the anchor read alike.
 A remote head that could not be read -- a failed fetch, a failed
 or empty `rev-parse` -- resolves to the same fail-closed answer: the guarded
-rollback onto the anchor (`persistence._reset_clear_and_park`). A recovery that
-guessed instead would push or finish over a PR head it never saw. What a recovery
+rollback onto the anchor (`git/base_sync/persistence._reset_clear_and_park`). A
+recovery that guessed instead would push or finish over a PR head it never saw.
+The fetch and both head readings are `git/base_sync/fetched_branch`'s. What a recovery
 decides on these readings is in `docs/state-machine.md#pinned-state` ("Pinned
 state").
 """
 from __future__ import annotations
 
+import logging
+
 from orchestrator import config
-from orchestrator.git import branch_transport, commands
-from orchestrator.git.base_sync import attempts, checkpoints, persistence
+from orchestrator.git.base_sync import attempts, checkpoints, fetched_branch as _fetched_branch, persistence
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
@@ -25,11 +27,11 @@ from orchestrator.git.base_sync.models import (
 from orchestrator.git.base_sync.state import (
     _ERROR_SNIPPET_LEN,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
-    log,
 )
 from orchestrator.git.publication import probes as publication_probes
-from orchestrator.git.verification import probes as verification_probes
 from orchestrator.git.worktrees import naming as _naming
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _abort_recovery_unverified(
@@ -74,28 +76,26 @@ def _clear_ineligible_recovery(
 def _fetch_recovery_snapshot(
     context: _AutoRebaseRecoveryContext,
 ) -> _AutoRebaseRecoverySnapshot | None:
-    """Fetch the PR branch and capture the local recovery head."""
+    """Fetch the PR branch and capture the local recovery head.
+
+    Only a fetch that failed ends the recovery here. A local head git would not
+    name is carried as none, for the comparison to answer.
+    """
     spec = context.spec
     branch = _naming._resolve_branch_name(
         context.state, spec, context.issue.number,
     )
-    fetch_result = branch_transport._authed_fetch(
-        spec,
-        f"+refs/heads/{branch}:refs/remotes/"
-        f"{spec.remote_name}/{branch}",
-        cwd=context.worktree,
-    )
-    if fetch_result.returncode != 0:
-        fetch_error = (fetch_result.stderr or "").strip()
+    local = _fetched_branch._checkout_head_past_the_fetch(spec, context.worktree, branch)
+    if not local.fetched:
         log.warning(
             "issue=#%d auto-rebase recovery fetch of %s/%s failed: %s; "
             "aborting recovery and parking awaiting human",
             context.issue.number,
             spec.remote_name,
             branch,
-            fetch_error,
+            local.error,
         )
-        error_snippet = fetch_error[:_ERROR_SNIPPET_LEN]
+        error_snippet = local.error[:_ERROR_SNIPPET_LEN]
         _abort_recovery_unverified(
             context,
             f"the fetch of `{spec.remote_name}/{branch}` "
@@ -103,10 +103,7 @@ def _fetch_recovery_snapshot(
             f"head failed (`{error_snippet}`).",
         )
         return None
-    return _AutoRebaseRecoverySnapshot(
-        branch=branch,
-        local_head=verification_probes._head_sha(context.worktree) or "",
-    )
+    return _AutoRebaseRecoverySnapshot(branch=branch, local_head=local.sha or "")
 
 
 def _clear_unchanged_recovery(
@@ -135,7 +132,7 @@ def _clear_unchanged_recovery(
 def _clears(context: _AutoRebaseRecoveryContext) -> bool:
     """Land the clear of `context`'s attempt as the attempt's checkpoint; whether it landed.
 
-    Staged on a copy of the tick's state (`checkpoints._lands_the_checkpoint`),
+    Staged on a copy of the tick's state (`git/base_sync/checkpoints._lands_the_checkpoint`),
     so the tick's state drops the attempt only once the comment has: a clear
     refused or never confirmed leaves that state carrying the attempt the
     comment still carries, or may, withheld from any whole-state write.
@@ -152,21 +149,17 @@ def _read_remote_recovery_head(
     branch: str,
 ) -> str | None:
     """Read the freshly fetched remote PR head, or ask for the guarded rollback and answer None."""
-    spec = context.spec
-    remote_ref = f"refs/remotes/{spec.remote_name}/{branch}"
-    remote_head_result = commands._git_hardened(
-        "rev-parse", remote_ref, cwd=context.worktree,
-    )
-    if remote_head_result.returncode != 0:
-        remote_error = (remote_head_result.stderr or "").strip()
+    remote_ref = _fetched_branch._tracking_ref(context.spec, branch)
+    remote = _fetched_branch._fetched_remote_head(context.spec, context.worktree, branch)
+    if remote.sha is None:
         log.warning(
             "issue=#%d auto-rebase recovery: rev-parse of %s failed "
             "after fetch: %s; aborting recovery and parking awaiting human",
             context.issue.number,
             remote_ref,
-            remote_error,
+            remote.error,
         )
-        remote_error = remote_error[:_ERROR_SNIPPET_LEN]
+        remote_error = remote.error[:_ERROR_SNIPPET_LEN]
         _abort_recovery_unverified(
             context,
             f"`git rev-parse {remote_ref}` failed after the fetch "
@@ -174,9 +167,8 @@ def _read_remote_recovery_head(
             "needed for the equality check could not be read.",
         )
         return None
-    remote_head = (remote_head_result.stdout or "").strip()
-    if remote_head:
-        return remote_head
+    if remote.sha:
+        return remote.sha
     log.warning(
         "issue=#%d auto-rebase recovery: rev-parse of %s returned "
         "no SHA; aborting recovery and parking awaiting human",

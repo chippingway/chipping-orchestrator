@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The order the workflow routes an interrupted rebase in, and what its decision leaves the tick.
 
-Every road the recovery can take ends on a git owner -- a clear, or a park --
-or on one of the workflow's own: the retry, or the finish of a push already
+Every road the recovery can take ends on an `auto_rebase/` owner -- a clear, or a
+park -- or on one of the engine's own: the retry, or the finish of a push already
 landed. Each is watched on the owner that defines it, and the cases pin which
 one a reading selects, and which readings are never taken on the way there.
 """
@@ -15,12 +15,12 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import (
+from orchestrator.git.verification import probes as _probes
+from orchestrator.workflow.auto_rebase import (
     outcomes,
     replay_publication_parks as _replay_publication_parks,
     snapshot,
 )
-from orchestrator.git.verification import probes as _probes
 from orchestrator.workflow.engine import (
     rewrite_landed as _rewrite_landed,
     rewrite_recovery as _rewrite_recovery,

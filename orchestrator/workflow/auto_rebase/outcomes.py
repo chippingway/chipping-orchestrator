@@ -7,16 +7,18 @@ The failure modes, and the reasons they park under, are in
 """
 from __future__ import annotations
 
+import logging
+
 from orchestrator import config
-from orchestrator.git.base_sync import persistence, recovery_notices as _recovery_notices, snapshot
+from orchestrator.git.base_sync import persistence
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import (
-    _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
-    log,
-)
+from orchestrator.git.base_sync.state import _REASON_AUTO_BASE_REBASE_PUSH_FAILED
+from orchestrator.workflow.auto_rebase import recovery_notices as _recovery_notices, snapshot
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _reject_unknown_recovery_comparison(

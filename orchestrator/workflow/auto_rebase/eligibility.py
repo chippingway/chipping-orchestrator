@@ -4,9 +4,9 @@
 
 Each gate is a reason to leave the worktree as it stands. Two of them also hand
 on a pinned anchor, since no recovery is reached past them: the label's to
-`git/base_sync/replay_cleanup`, to clear or park, and the pull request's, where
-that pull request is over, to `terminal_handoff`, to end. The order the gates are
-asked in is the coordinator's (`engine/base_rewrite.py`), and what they protect is in
+`replay_cleanup`, to clear or park, and the pull request's, where that pull request
+is over, to `terminal_handoff`, to end. The order the gates are asked in is the
+coordinator's (`engine/base_rewrite.py`), and what they protect is in
 `docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
@@ -17,10 +17,7 @@ from dataclasses import replace
 
 from github.PullRequest import PullRequest
 
-from orchestrator.git.base_sync import (
-    recovery,
-    replay_cleanup as _replay_cleanup,
-)
+from orchestrator.git.base_sync import recovery
 from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseDecision,
@@ -33,7 +30,7 @@ from orchestrator.git.base_sync.state import (
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.comments import filter_trusted
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.auto_rebase import terminal_handoff as _terminal_handoff
+from orchestrator.workflow.auto_rebase import replay_cleanup as _replay_cleanup, terminal_handoff as _terminal_handoff
 
 log = logging.getLogger("orchestrator.base_sync")
 

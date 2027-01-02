@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import unittest
 
-from tests.git.base_sync import recovery_git_support as fixtures
-from tests.git.base_sync.vouched_replay_git_support import VouchedReplayGitFixtureMixin
+from tests.workflow.auto_rebase import recovery_git_support as fixtures
+from tests.workflow.auto_rebase.vouched_replay_git_support import VouchedReplayGitFixtureMixin
 
 RELABEL_ONLY = "crash_recovery_relabel_only"
 

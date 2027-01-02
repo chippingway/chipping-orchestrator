@@ -1,9 +1,9 @@
 # Workflow modules
 
 This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that decide which
-branches the base refresh may touch and that start, license, and refuse the rebase of a published one, the `engine/`
-owners one tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages the
-label dispatch routes into. It is split out of
+branches the base refresh may touch, start, license, and refuse the rebase of a published one, and clear or park an
+interrupted one, the `engine/` owners one tick is composed of, the `late_split/` domain the late size gate is defined
+by, and the stage subpackages the label dispatch routes into. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
@@ -92,9 +92,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
   transition_guard.py       the same-label allowance and off/warn/enforce write guard, with strict rejection details and
                             the literal `orchestrator.state_machine` channel operators filter on
   auto_rebase/              which branches the base refresh may touch, and one attempt at rebasing a published branch:
-                            its gates and anchor, the conflict handoff and refusals ahead of its push, and the evidence
-                            an exemption's transfer onto the replay is granted on, with the permit a recovery asks over
-                            it
+                            its gates and anchor, the conflict handoff and refusals ahead of its push, the evidence an
+                            exemption's transfer onto the replay is granted on, with the permit a recovery asks over it,
+                            and the clear or the park an interrupted one's recovery takes short of a landing
     refresh_selection.py    which discovered directories name an issue, whether that issue reads at all, and the order
                             the refusals that end a sync before any rewrite are asked in
     frozen.py               which records and parks hold a checkout still; when each does, and what ends it, is under
@@ -113,8 +113,25 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the pending attempt to vouch for its actual checkout before reconstructing a grant
     transfer_permits.py     freeze the current publication entry and ask its transfer permit ahead of the engine's retry
                             of a recovered replay or the leased no-op that receipts a landed one
+    snapshot.py             where an interrupted attempt's checkout and remote stand, with the divergence counts between
+                            them, the abort an unreadable fetch or remote head takes, and the two clears -- an
+                            ineligible label's and an unmoved head's
     terminal_handoff.py     the end of an attempt whose PR merged or closed: the attempt and its debt dropped and its
                             permission settled or dropped, in one write landed as the attempt's checkpoint
+    replay_cleanup.py       the clear-or-park decision for an ineligible label or a checkout back on the anchor
+    replay_refusals.py      the ordered preflight before a replay retry: foreign publication, announcement, rollback,
+                            unvouched transfer, and unclaimed checkout. Every refusal stays ahead of publication
+    outcomes.py             ordinary recovery's unknown-comparison, diverged, dirty, and failed-push parks
+    replay_transfer_parks.py
+                            permit and transfer refusals: reset an unlicensed replay through the guarded rollback, or
+                            retain a push that landed without the verdict's rotation for human reconciliation
+    replay_checkout_parks.py
+                            guarded rollback for unrecorded work, an out-of-band remote rollback, an announced
+                            publication the remote lost, or an undone rebase whose abandoned bookkeeping must be retired
+    replay_publication_parks.py
+                            keep the checkout and pinned evidence when the issue's publication or label changed, or when
+                            the anchor carries none of its attempt's terms (`_park_termless_recovery`)
+    recovery_notices.py     how a recovery's park notices name the commits they are about
     recovery_holds.py       what no recovery road reaches: the reset and park over a checkout whose base lag cannot be
                             counted, and the dispatch hold -- whether a standing anchor keeps a stage handler back
   engine/                   what every stage is driven by
@@ -1525,12 +1542,22 @@ workflow/                   publishes labels, transition guards, and the lazy pe
   recovery that took the anchor down.
 - **The gates and the start.** The coordinator asks `eligibility` ahead of `startup`, and a clean rebase goes on to the
   engine's publication, which ends an attempt it refuses through `guards`. `eligibility` hands an anchor under a label
-  the refresh does not drive to `git/base_sync/replay_cleanup.py`, and one whose pull request is over to
-  `terminal_handoff`.
+  the refresh does not drive to `replay_cleanup`, and one whose pull request is over to `terminal_handoff`.
 - **A transfer's evidence and permit.** The engine's publication and its retry take the rewrite they hand the size gate
   from `transfer_evidence`, and the retry and the recovery of a push already landed ask `transfer_permits` ahead of that
   gate. The contexts both are handed, and the handoff values the evidence is decided on, are `git/base_sync`'s.
+- **The recovery.** The engine's recovery coordinator (`engine/rewrite_recovery.py`) asks `replay_cleanup` before any
+  comparison, `snapshot` for the comparison, and `replay_refusals` before a retry. `snapshot` decides over the heads
+  `git/base_sync/fetched_branch.py` reads: a failed fetch, or a remote head that failed to resolve or named no commit,
+  ends in its own abort, while a local head git would not name goes on to the comparison as none. The parks are kept
+  apart by what they are about: `outcomes` for the comparison and the push, `replay_checkout_parks` for the checkout
+  and a rollback, `replay_publication_parks` for whose publication or label the attempt is, and
+  `replay_transfer_parks` for the permission. The coordinator, the retry (`engine/rewrite_retry.py`), and the recovery
+  of a push already landed (`engine/rewrite_landed.py`) take theirs from those four, and every one of them parks
+  through `git/base_sync/persistence.py`, which makes the guarded reset where the park asks for one.
+  `replay_publication_parks` reads `stages/decomposition/late_relabel.py`'s answer for whether a live adjudication
+  holds the label, so its stranded park never asks for a label back that guard restores.
 - **Held anchors.** `recovery_holds` reads the refusals the dispatch hold releases for off `refresh_selection` and
-  `frozen`, and answers a held anchor through `git/base_sync/replay_cleanup.py` and `replay_publication_parks.py`. The
-  dispatcher reaches it through `engine/dispatch_anchor.py`, and the recovery through `engine/rewrite_recovery.py` over
-  a checkout whose base lag cannot be counted.
+  `frozen`, and answers a held anchor through `replay_cleanup` and `replay_publication_parks`. The dispatcher
+  reaches it through `engine/dispatch_anchor.py`, and the recovery through `engine/rewrite_recovery.py` over a checkout
+  whose base lag cannot be counted.

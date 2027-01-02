@@ -4,20 +4,14 @@
 
 from __future__ import annotations
 
-import contextlib
 import unittest
-from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 from orchestrator import config
-from orchestrator.git.base_sync import replay_cleanup as _replay_cleanup
-from orchestrator.git.verification import status as _worktree_status
 from orchestrator.workflow.auto_rebase import eligibility, terminal_handoff as _terminal_handoff
 from tests.git.base_sync import base_sync_helpers as fixtures
-
-RECOVER = "_answers_an_ineligible_label"
-
-DIRTY_FILES = "_worktree_dirty_files"
+from tests.git.base_sync.sync_test_support import _patch_base_sync
+from tests.workflow.auto_rebase.park_assertions import _assert_untouched
 
 # Every label the refresh drives a PR-having worktree through.
 DETOUR_LABELS = ("workflow:validating", "workflow:documenting", "in_review", "workflow:fixing")
@@ -47,78 +41,73 @@ LEFTOVERS = ("scratch.py",)
 # A merged PR and a closed-without-merge one are both terminal here.
 TERMINAL_PR_STATES = ((True, "closed"), (False, "closed"))
 
-_OWNERS = MappingProxyType(
-    {
-        DIRTY_FILES: _worktree_status,
-        RECOVER: _replay_cleanup,
-    },
+# Where the checkout stands under a label the refresh leaves alone, beside the
+# anchor and the park's reason the comment then carries, and whether each notice
+# posted names that label.
+_ANSWERED_ANCHORS = (
+    (fixtures.PRE_REBASE_SHA, (None, None, [])),
+    (fixtures.RECOVERED_SHA, (fixtures.PRE_REBASE_SHA, "auto_base_rebase_failed", [True])),
 )
 
 
-def _handled() -> MagicMock:
-    """A recovery-road stub reporting that it answered the anchor."""
-    return MagicMock(return_value=True)
-
-
-@contextlib.contextmanager
-def _patched(**collaborators):
-    """Patch the named collaborators on the owner each one lives on."""
-    with contextlib.ExitStack() as stack:
-        for name, replacement in collaborators.items():
-            stack.enter_context(
-                patch.object(_OWNERS[name], name, replacement),
-            )
-        yield
+def _anchored_context(**overrides):
+    """A rebase context over an attempt that pinned its anchor and the terms it was made under."""
+    return fixtures._sync_context(
+        pending_auto_base_rebase_push_sha=fixtures.PRE_REBASE_SHA,
+        pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA,
+        **overrides,
+    )
 
 
 class LabelEligibilityTest(unittest.TestCase):
     """Only the refresh-driven labels pass, and no anchor outlives one."""
 
     def test_every_detour_label_is_eligible(self) -> None:
-        recover = _handled()
-        for label in DETOUR_LABELS:
-            with self.subTest(label=label), _patched(**{RECOVER: recover}):
-                self.assertTrue(
-                    eligibility._auto_rebase_label_is_eligible(
-                        fixtures._sync_context(label=label),
-                    ),
-                )
         # An eligible label stays on the normal flow, so the anchor it may
         # carry is settled by the rebase itself.
-        recover.assert_not_called()
+        for label in DETOUR_LABELS:
+            with self.subTest(label=label):
+                self._answers_untouched(_anchored_context(label=label), eligible=True)
 
     def test_ignored_label_settles_a_pinned_anchor(self) -> None:
-        context = fixtures._sync_context(
-            label=IGNORED_LABEL,
-            pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA,
-        )
-        recover = _handled()
-
-        with _patched(**{RECOVER: recover}):
-            self.assertFalse(
-                eligibility._auto_rebase_label_is_eligible(context),
-            )
-
         # The issue left the detour carrying a recovery target, and no later
         # tick reaches this branch again -- so the anchor is resolved here, on
-        # the road that fetches and publishes nothing.
-        resumed = recover.call_args.args[0]
-        self.assertEqual(resumed.pending_pre_rebase_sha, fixtures.PRE_REBASE_SHA)
-        self.assertEqual(resumed.label, IGNORED_LABEL)
+        # the road that fetches nothing: dropped under a checkout still on it,
+        # and kept under a park over one that moved.
+        for head, left in _ANSWERED_ANCHORS:
+            with self.subTest(head=head):
+                self.assertEqual(self._settled(head), left)
 
     def test_ignored_label_skips_recovery(self) -> None:
-        recover = _handled()
-
-        with _patched(**{RECOVER: recover}):
-            self.assertFalse(
-                eligibility._auto_rebase_label_is_eligible(
-                    fixtures._sync_context(label=IGNORED_LABEL),
-                ),
-            )
-
         # With no anchor pinned there is nothing to finalize, so the gate
-        # rejects the label without spending a network hop on it.
-        recover.assert_not_called()
+        # rejects the label without asking git or writing anything.
+        self._answers_untouched(fixtures._sync_context(label=IGNORED_LABEL), eligible=False)
+
+    def _settled(self, head: str) -> tuple:
+        """What the gate leaves of an anchor under the ignored label, the checkout standing on `head`."""
+        context = _anchored_context(label=IGNORED_LABEL)
+        fetch = MagicMock()
+
+        with _patch_base_sync(fetch=fetch, head_sha=MagicMock(return_value=head)):
+            self.assertFalse(eligibility._auto_rebase_label_is_eligible(context))
+
+        fetch.assert_not_called()
+        pinned = context.gh.pinned_data(fixtures.ISSUE)
+        return (
+            pinned.get(fixtures.KEY_PENDING_PUSH_SHA),
+            pinned.get(fixtures.KEY_PARK_REASON),
+            [f"`{IGNORED_LABEL}`" in notice for _issue, notice in context.gh.posted_comments],
+        )
+
+    def _answers_untouched(self, context, *, eligible: bool) -> None:
+        """Ask the gate over `context`, which it answers off the label alone."""
+        hardened = MagicMock()
+
+        with _patch_base_sync(hardened=hardened):
+            self.assertIs(eligibility._auto_rebase_label_is_eligible(context), eligible)
+
+        hardened.assert_not_called()
+        _assert_untouched(self, context.gh)
 
 
 class RetryDecisionTest(unittest.TestCase):
@@ -210,7 +199,7 @@ class OpenPrTest(unittest.TestCase):
     def test_unreadable_pr_leaves_state_alone(self) -> None:
         # No PR is registered, so the read raises. A half-known PR state is
         # not grounds for touching the anchor: the next tick retries from it.
-        context = self._anchored_context()
+        context = _anchored_context()
 
         self.assertIsNone(eligibility._open_auto_rebase_pr(context))
         self.assertEqual(
@@ -223,7 +212,7 @@ class OpenPrTest(unittest.TestCase):
     def test_terminal_pr_clears_a_pinned_anchor(self) -> None:
         for merged, pr_state in TERMINAL_PR_STATES:
             with self.subTest(merged=merged):
-                context = self._anchored_context()
+                context = _anchored_context()
                 fixtures._add_pr(
                     context.gh, merged=merged, pr_state=pr_state,
                 )
@@ -254,7 +243,7 @@ class OpenPrTest(unittest.TestCase):
         # The anchor is the least of what an attempt leaves: the debt and the
         # permission beside it are ended too, from the head the pull request
         # ended on, since that head may be the rewrite the permission names.
-        context = self._anchored_context()
+        context = _anchored_context()
         merged, pr_state = TERMINAL_PR_STATES[0]
         fixtures._add_pr(context.gh, merged=merged, pr_state=pr_state)
         pull_request = context.gh.pulls[fixtures.PR_NUMBER]
@@ -265,12 +254,6 @@ class OpenPrTest(unittest.TestCase):
 
         retired.assert_called_once_with(context, pull_request.head.sha)
 
-    def _anchored_context(self):
-        return fixtures._sync_context(
-            pending_auto_base_rebase_push_sha=fixtures.PRE_REBASE_SHA,
-            pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA,
-        )
-
 
 class NormalStartTest(unittest.TestCase):
     """A rebase starts only on a clean worktree that is behind base."""
@@ -280,7 +263,7 @@ class NormalStartTest(unittest.TestCase):
         # the reviewer would vote on a tree the PR head does not carry.
         dirty = MagicMock(return_value=list(LEFTOVERS))
 
-        with _patched(**{DIRTY_FILES: dirty}):
+        with _patch_base_sync(dirty=dirty):
             self.assertFalse(
                 eligibility._normal_auto_rebase_can_start(
                     fixtures._sync_context(),
@@ -291,7 +274,7 @@ class NormalStartTest(unittest.TestCase):
         for behind, expected in ((0, False), (fixtures.BEHIND_BY, True)):
             with (
                 self.subTest(behind=behind),
-                _patched(**{DIRTY_FILES: MagicMock(return_value=[])}),
+                _patch_base_sync(dirty=MagicMock(return_value=[])),
             ):
                 self.assertEqual(
                     eligibility._normal_auto_rebase_can_start(

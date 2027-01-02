@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import (
+from orchestrator.workflow.auto_rebase import (
     replay_checkout_parks as _replay_checkout_parks,
     replay_cleanup as _replay_cleanup,
     snapshot,

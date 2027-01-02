@@ -714,8 +714,11 @@ Two paths depending on whether the issue records a PR (`pr_number`), not on whet
   which orders the gates (`workflow/auto_rebase/eligibility.py`) and the anchored rebase
   (`workflow/auto_rebase/startup.py`) and hands a pinned anchor to the workflow's recovery coordinator
   (`workflow/engine/rewrite_recovery.py`) — reached even when the checkout is no longer behind base, so a pinned
-  anchor's recovery is still answered. The recovery asks its readings, refusals, and parks of the git owners in the
-  order they have always been asked; a replay its crash kept off the pull request is retried by the workflow
+  anchor's recovery is still answered. Where its road compares heads, the recovery fetches the branch and reads the
+  checkout's and the remote's through git (`git/base_sync/fetched_branch.py`), and a fetch or a remote head that could
+  not be read asks for the guarded reset and a park (`workflow/auto_rebase/snapshot.py`). Its clears, refusals, and
+  parks are `workflow/auto_rebase/`'s, over the evidence the git owners read off the attempt; a replay its crash kept
+  off the pull request is retried by the workflow
   (`workflow/engine/rewrite_retry.py`) exactly as the publication below publishes a clean rebase -- the candidate
   reading, the gate, the exact-candidate push under the anchor's lease, and the finish -- with the transfer permit
   (`workflow/auto_rebase/transfer_permits.py`) asked first where a transfer is the only voucher, and a push the

@@ -12,17 +12,19 @@ these parks keep, and what the stranded one asks for, is in
 """
 from __future__ import annotations
 
+import logging
+
 from orchestrator import config
 from orchestrator.git.base_sync import persistence
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import (
-    _REASON_AUTO_BASE_REBASE_FAILED,
-    log,
-)
+from orchestrator.git.base_sync.state import _REASON_AUTO_BASE_REBASE_FAILED
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.stages.decomposition import late_relabel as _late_relabel
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_foreign_publication_recovery(
@@ -42,8 +44,8 @@ def _park_foreign_publication_recovery(
     this tick cannot say, and putting the checkout back onto the anchor would
     throw the replay away to settle a question about the pull request rather
     than about the commit. The attempt stays pinned with it, and whether the park
-    may go on is asked first, for the reason `persistence._proves_before_the_park`
-    gives.
+    may go on is asked first, for the reason
+    `git/base_sync/persistence._proves_before_the_park` gives.
     """
     if not persistence._proves_before_the_park(context):
         return True
@@ -95,7 +97,6 @@ def _stranded_notice(context: _AutoRebaseRecoveryContext) -> str:
     Under a live adjudication the label is the adjudication's, so the notice asks
     for the two records to be reconciled instead of for the label back.
     """
-    from orchestrator.workflow.stages.decomposition import late_relabel as _late_relabel
     if _late_relabel._adjudicating(context.state):
         return (
             f"{config.HITL_MENTIONS} this issue's committed candidate is "
@@ -136,14 +137,13 @@ def _park_stranded_recovery(context: _AutoRebaseRecoveryContext) -> bool:
     replay and the head the branch would go back to, so the replay stops being
     attributable to anything; the permission and its debt outlive the attempt
     they were granted for, and with no anchor beside it that debt freezes the
-    branch (`workflow/auto_rebase/frozen._claimed_by`); and a decomposition tick
+    branch (`frozen._claimed_by`); and a decomposition tick
     reading an issue with no attempt in flight is free to put another agent on
     a change a human already ruled on.
 
     So nothing is reset and the attempt is kept, the recovery context asked first
-    whether the park may go on (`persistence._proves_before_the_park`). The
-    reset cannot run here for
-    the same reason the classification cannot: this tick does not know whether
+    whether the park may go on (`git/base_sync/persistence._proves_before_the_park`).
+    The reset cannot run here for the same reason the classification cannot: this tick does not know whether
     the hand that moved the label also moved the checkout, and a hard reset
     onto the anchor would answer that by discarding it.
 

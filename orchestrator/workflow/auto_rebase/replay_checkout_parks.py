@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Ask for the rollback onto the anchor when a replay's checkout or remote contradicts its record.
 
-When it resets and parks is `persistence._reset_clear_and_park`'s to say. The road
-that reaches these is in `docs/state-machine.md#base-refresh` ("Base refresh").
+When it resets and parks is `git/base_sync/persistence._reset_clear_and_park`'s to say.
+The road that reaches these is in `docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
+import logging
+
 from orchestrator import config
-from orchestrator.git.base_sync import persistence, recovery_notices as _recovery_notices
+from orchestrator.git.base_sync import persistence
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
@@ -16,8 +18,10 @@ from orchestrator.git.base_sync.models import (
 from orchestrator.git.base_sync.state import (
     _REASON_AUTO_BASE_REBASE_FAILED,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
-    log,
 )
+from orchestrator.workflow.auto_rebase import recovery_notices as _recovery_notices
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_rolled_back_recovery(

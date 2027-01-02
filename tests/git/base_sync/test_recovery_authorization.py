@@ -43,13 +43,13 @@ from orchestrator.workflow.stages.implementing import (
     late_publication_state as _late_publication_state,
 )
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.base_sync import recovery_git_support as fixtures
-from tests.git.base_sync.recovery_entry_support import resumed
-from tests.git.base_sync.vouched_replay_git_support import (
+from tests.support.authorization import _authorize
+from tests.workflow.auto_rebase import recovery_git_support as fixtures
+from tests.workflow.auto_rebase.recovery_entry_support import resumed
+from tests.workflow.auto_rebase.vouched_replay_git_support import (
     KEY_PENDING_REWRITE_SHA,
     VouchedReplayGitFixtureMixin,
 )
-from tests.support.authorization import _authorize
 
 # The events a second reading of this change would leave, and the label it
 # would hand the issue to.

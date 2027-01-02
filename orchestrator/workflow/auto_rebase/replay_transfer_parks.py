@@ -3,15 +3,17 @@
 """Refuse a recovered replay nothing licenses, or a landed head whose route cannot be finished.
 
 For an unlicensed replay the rollback onto the anchor is asked for, on the
-conditions `persistence._reset_clear_and_park` gives. A head the pull request
-already carries keeps its checkout and its attempt for reconciliation. The
-recovery that ends in either is in `docs/state-machine.md#base-refresh` ("Base
-refresh").
+conditions `git/base_sync/persistence._reset_clear_and_park` gives. A head the
+pull request already carries keeps its checkout and its attempt for
+reconciliation. The recovery that ends in either is in
+`docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
 
+import logging
+
 from orchestrator import config
-from orchestrator.git.base_sync import persistence, recovery_notices as _recovery_notices
+from orchestrator.git.base_sync import persistence
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
@@ -19,8 +21,10 @@ from orchestrator.git.base_sync.models import (
 from orchestrator.git.base_sync.state import (
     _REASON_AUTO_BASE_REBASE_FAILED,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
-    log,
 )
+from orchestrator.workflow.auto_rebase import recovery_notices as _recovery_notices
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_unfinished_recovery(
@@ -33,14 +37,14 @@ def _park_unfinished_recovery(
     This tick read the pull request on the checkout's head, or pushed that head
     itself, and may not finish the route behind it. `detail` is the reason, and it
     is the operator's whole starting point: that nothing shows this attempt
-    published the head is one of them (`landed_recovery._unfinishable`).
+    published the head is one of them (`git/base_sync/landed_recovery._unfinishable`).
 
     HEAD is deliberately left alone. Every other park here asks for a reset onto
     the pre-rebase anchor; here a reset could take the checkout off work the pull
     request has and hand the next reader a branch behind it.
 
     The attempt stays pinned with it, and whether the park may go on is asked
-    first, for the reason `persistence._proves_before_the_park` gives.
+    first, for the reason `git/base_sync/persistence._proves_before_the_park` gives.
     """
     if not persistence._proves_before_the_park(context):
         return True
@@ -77,14 +81,14 @@ def _park_unvouched_recovery(
     """Ask for the guarded rollback rather than publish past a claim nobody can vouch for.
 
     The comment claims an exemption, a transfer, or a debt nobody can tie to this
-    attempt (`transfers._carried_by`), and the checkout is standing on a head the
-    remote is not on.
+    attempt (`git/base_sync/transfers._carried_by`), and the checkout is standing
+    on a head the remote is not on.
 
     The road behind this refusal could reach the ordinary cumulative gate, whose
     reading is no answer for an adjudicated change
-    (`workflow/auto_rebase/transfer_permits._permits_the_publication`) and whose
-    own write would replace a debt somebody else is owed
-    (`transfer_publication._foreign_debt`).
+    (`transfer_permits._permits_the_publication`) and whose own write would
+    replace a debt somebody else is owed
+    (`git/base_sync/transfer_publication._foreign_debt`).
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
@@ -121,8 +125,7 @@ def _park_refused_permit_recovery(
 ) -> bool:
     """Ask for the guarded rollback when the permit for an unpushed replay refuses.
 
-    Why it is not measured instead is
-    `workflow/auto_rebase/transfer_permits._permits_the_publication`'s.
+    Why it is not measured instead is `transfer_permits._permits_the_publication`'s.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
@@ -159,10 +162,10 @@ def _park_unproven_replay_recovery(
 
     The attempt died between `git rebase` and the write that names what it
     produced, and the evidence a permit would prove the replay by will not
-    assemble (`workflow/auto_rebase/transfer_evidence._reconstructed`). There is
-    nothing left to prove the head by, and the road behind this one is the
-    ordinary cumulative reading, which answers a different question: a count
-    says how big a change is, never whose it is.
+    assemble (`transfer_evidence._reconstructed`). There is nothing left to
+    prove the head by, and the road behind this one is the ordinary cumulative
+    reading, which answers a different question: a count says how big a change
+    is, never whose it is.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(

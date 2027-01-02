@@ -9,8 +9,8 @@ the pinned record the way a crash, a rollback, or a hand edit leaves them.
 """
 from __future__ import annotations
 
-from tests.git.base_sync import recovery_git_support as fixtures
 from tests.support.git import run_git
+from tests.workflow.auto_rebase import recovery_git_support as fixtures
 
 KEY_PENDING_REWRITE_SHA = "pending_auto_base_rebase_rewrite_sha"
 
