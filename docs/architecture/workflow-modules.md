@@ -1570,11 +1570,13 @@ workflow/                   publishes labels, transition guards, and the lazy pe
   retry. The retry (`engine/rewrite_retry.py`) and the recovery of a push already landed (`engine/rewrite_landed.py`)
   read their candidate through `recovery_push`, which reads the checkout through `git/base_sync/rewrite_facts.py`; that
   landed road asks `replay_evidence` whether the attempt was made for this publication and `landed_recovery` why the
-  landing may not be finished. `snapshot` decides over the heads
-  `git/base_sync/fetched_branch.py` reads: a failed fetch, or a remote head that failed to resolve or named no commit,
-  ends in its own abort, while a local head git would not name goes on to the comparison as none. The parks are kept
-  apart by what they are about: `outcomes` for the comparison and the push, `replay_checkout_parks` for the checkout
-  and a rollback, `replay_publication_parks` for whose publication or label the attempt is, and
+  landing may not be finished. The helpers for evidence an earlier finish captured (`engine/rewrite_landing_moved.py`)
+  read the landing they prove again through `recovery_push` too, and they and the finish's recovery road
+  (`engine/rewrite_finish.py`) read the issue's label as a stage through `replay_evidence`. `snapshot` decides over the
+  heads `git/base_sync/fetched_branch.py` reads: a failed fetch, or a remote head that failed to resolve or named no
+  commit, ends in its own abort, while a local head git would not name goes on to the comparison as none. The parks are
+  kept apart by what they are about: `outcomes` for the comparison and the push, `replay_checkout_parks` for the
+  checkout and a rollback, `replay_publication_parks` for whose publication or label the attempt is, and
   `replay_transfer_parks` for the permission. The coordinator, the retry, and the landed road take theirs from those
   four, and every one of them parks through `git/base_sync/persistence.py`, which makes the guarded reset where the
   park asks for one.
