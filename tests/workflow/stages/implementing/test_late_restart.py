@@ -16,9 +16,9 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.implementing import (
-    late_command as _command,
     state as _state,
 )
 from tests.workflow.fixtures import MEASURED_CANDIDATE_SHA
@@ -70,7 +70,7 @@ class RestartedParkTest(support._ConsentCase, unittest.TestCase):
         pinned = self._pinned()
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_notice_that_never_landed_is_still_owed(self) -> None:

@@ -20,11 +20,11 @@ from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
 from orchestrator.workflow import transitions as _transitions
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_gate_models as _late_gate_models,
-    late_measurement_state as _late_measurement_state,
     late_park_notices as _late_park_notices,
     late_push as _push,
     late_records as _records,
@@ -171,7 +171,7 @@ def _moved_stage_debt(
         "publishes onto none; refusing to publish or to run its stage",
         gate.issue.number, label,
     )
-    if gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_MEASUREMENT_FAILED:
         return True
     _late_park_notices._parked(
         gate, _records._reportable(gate, _late_state.read_late_generation(
@@ -288,7 +288,7 @@ def _unreachable_debt(gate: _late_gate_models._Gate, unpayable: str) -> bool:
     checkout an operator has to restore. A park already standing for the same
     reading is left exactly as it is.
     """
-    if gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_MEASUREMENT_FAILED:
         log.warning(
             "issue=#%d still owes a push it cannot make (%s); holding the "
             "tick without a second notice",

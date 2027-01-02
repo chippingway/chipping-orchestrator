@@ -17,14 +17,11 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
-from orchestrator.agents import runner as _agent_runner
-from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.labels import PAUSED_LABEL
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
     report_delivery as _report_delivery,
 )
-from orchestrator.workflow.stages.implementing import resume as _implementing_resume, resume_request as _resume_request
 from tests.support.fakes import (
     FakeComment,
     FakeGitHubClient,
@@ -32,9 +29,10 @@ from tests.support.fakes import (
     FakeUser,
     make_issue,
 )
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import (
-    _FAKE_WT,
-    _TEST_SPEC,
     LABEL_IMPLEMENTING,
     Launched,
     _agent,
@@ -42,14 +40,12 @@ from tests.workflow.fixtures import (
     _reported,
     accounted,
 )
-from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 GET_ISSUE = "get_issue"
 AWAITING_HUMAN = "awaiting_human"
 PARK_REASON = "park_reason"
 POISONED_RESUME_ISSUE = 720
 RECOVERY_ISSUE = 710
-RETRY_ISSUE = 740
 HUMAN_REPLY_ID = 1100
 ACTION_COMMENT_ID = 900
 
@@ -286,69 +282,3 @@ class ImplementingLivePauseRecoveryTest(unittest.TestCase, _held.HeldCaptureTick
             ),
             ([], [], True, _report_delivery.UNDELIVERABLE_REPORT),
         )
-
-
-class ImplementingLivePauseRetryWindowTest(unittest.TestCase, _PatchedWorkflowMixin):
-    def test_retry_pause_stops_before_persistence(self) -> None:
-        # The first resume trips a poisoned Claude session marker, so the helper
-        # drops the session and retries once as a fresh spawn. An operator
-        # applies `paused` DURING that retry -- the pre-retry fetch was still
-        # clean -- so the second run has its own live-pause window. The guard
-        # must re-check after the retry and stop before persisting the fresh
-        # session id, clearing `awaiting_human`, or reporting a publishable
-        # result.
-        gh = FakeGitHubClient()
-        issue = make_issue(RETRY_ISSUE, label=LABEL_IMPLEMENTING)
-        gh.add_issue(issue)
-        gh.seed_state(
-            RETRY_ISSUE,
-            dev_agent="claude",
-            dev_session_id="poisoned-sess",
-            awaiting_human=True,
-            silent_park_count=0,
-        )
-        self._state = gh.read_pinned_state(issue)
-
-        self._run_agent = MagicMock(
-            side_effect=[
-                _agent(
-                    session_id="",
-                    last_message="",
-                    stderr="No conversation found with session ID poisoned-sess",
-                ),
-                _agent(session_id="fresh-sess", last_message="done"),
-            ]
-        )
-
-        # First fetch (before the retry) is clean so the first-run guard passes;
-        # the second fetch (after the retry) sees the label.
-        unpaused = make_issue(RETRY_ISSUE, label=LABEL_IMPLEMENTING)
-        get_issue_mock = MagicMock(side_effect=[unpaused, _paused_view(RETRY_ISSUE)])
-        with (
-            patch.object(gh, GET_ISSUE, get_issue_mock),
-            patch.object(
-                _worktree_creation, "_ensure_worktree", return_value=_FAKE_WT,
-            ),
-            patch.object(_agent_runner, "run_agent", self._run_agent),
-        ):
-            _, _, paused = _implementing_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
-                gh,
-                _TEST_SPEC,
-                issue,
-                self._state,
-                "go",
-            ))
-
-        # Both runs happened -- the poisoned resume and one bounded fresh retry
-        # -- and only then did the guard fire, on the SECOND run's fetch.
-        self.assertEqual(
-            [agent_call.kwargs["options"].resume_session_id for agent_call in self._run_agent.call_args_list],
-            ["poisoned-sess", None],
-        )
-        self.assertEqual(get_issue_mock.call_count, 2)
-        self.assertTrue(paused)
-        # The retry's fresh session id is NOT persisted (the poisoned id was
-        # dropped and left cleared) and the park is NOT cleared, so the caller
-        # returns leaving durable state untouched.
-        self.assertIsNone(self._state.get("dev_session_id"))
-        self.assertTrue(self._state.get(AWAITING_HUMAN))

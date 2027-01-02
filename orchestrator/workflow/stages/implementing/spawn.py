@@ -31,6 +31,14 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    completion_roads as _completion_roads,
+    developer_run as _developer_run,
+    resume_batch as _resume_batch,
+    session as _session,
+    session_read as _session_read,
+    state as _dev_state,
+)
 from orchestrator.workflow.engine import (
     decomposition_prompts as _decomposition_prompts,
     prompt_context as _prompt_context,
@@ -43,15 +51,10 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
-    developer_run as _developer_run,
     drift_preflight as _drift_preflight,
     models as _models,
-    resume_batch as _resume_batch,
-    session as _session,
-    session_read as _session_read,
     state as _state,
 )
-from orchestrator.workflow.stages.implementing.completion_roads import RoadCheckout, implementation_road
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -61,7 +64,7 @@ def _spawn_implementer(
     spec: config.RepoSpec,
     issue: Issue,
     state: _pinned_state.PinnedState,
-    checkout: RoadCheckout,
+    checkout: _completion_roads.RoadCheckout,
 ) -> _models._SpawnedRun | None:
     if not _charge_fresh_spawn(gh, issue, state):
         gh.write_pinned_state(issue, state)
@@ -79,9 +82,9 @@ def _spawn_implementer(
             config.default_repo_specs(),
             split_rationale=_decomposition_prompts._handed_split_rationale(state),
         ), delivered.requirements_revision),
-        launch=_developer_run._DevLaunch.for_session(state, _state._IMPLEMENTING_STAGE, session, None),
+        launch=_developer_run._DevLaunch.for_session(state, _dev_state._IMPLEMENTING_STAGE, session, None),
         extra_args=session.extra_args,
-        completion=implementation_road(state, delivered, checkout),
+        completion=_completion_roads.implementation_road(state, delivered, checkout),
     ))
     _session._persist_dev_session_after_run(state, agent_result, fresh_spawn=True)
     if agent_result.invoked:
@@ -101,7 +104,7 @@ def _charge_fresh_spawn(
     """
     granted = _retry_ledger._grant_is_unspent(state)
     if not _retry_budget._charge_or_park(
-        gh, issue, state, stage=_state._IMPLEMENTING_STAGE,
+        gh, issue, state, stage=_dev_state._IMPLEMENTING_STAGE,
     ):
         return False
     if granted:
@@ -176,7 +179,9 @@ def _prepare_active_dev_run(
             _session_read._recovered_dev_result(state), before_sha, False, worktree,
             recovered=True,
         )
-    checkout = RoadCheckout(worktree, _naming._resolve_branch_name(state, spec, issue.number), before_sha)
+    checkout = _completion_roads.RoadCheckout(
+        worktree, _naming._resolve_branch_name(state, spec, issue.number), before_sha,
+    )
     spawned = _spawn_implementer(gh, spec, issue, state, checkout)
     if spawned is None:
         return None

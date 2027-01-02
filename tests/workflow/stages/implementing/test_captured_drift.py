@@ -25,9 +25,11 @@ from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.workflow.engine import content_hash as _content_hash, report_redelivery as _report_redelivery
 from tests.support.fakes import FakeComment, FakeLabel, FakeUser
 from tests.workflow import captured_fixes as _fixes
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import AGENT_RUN_WRITES, Launched, _agent, _reported, accounted
 from tests.workflow.git_owners import seam_patch
-from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 _SESSION = "dev-sess"
 _BASELINE = "user_content_hash"

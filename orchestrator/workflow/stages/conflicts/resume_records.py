@@ -13,12 +13,12 @@ from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session.captured_report import parks_beside_the_capture
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
 )
 from orchestrator.workflow.stages.conflicts import models as _models, state as _state
-from orchestrator.workflow.stages.implementing.captured_report import parks_beside_the_capture
 
 _ANOTHER_HEAD_PARK = (
     "{mentions} the developer report this issue saved for PR #{pr} describes "

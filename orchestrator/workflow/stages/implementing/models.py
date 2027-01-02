@@ -3,9 +3,7 @@
 """The frozen records one implementing tick hands between its owners.
 
 `_PreparedDevRun` carries `before_sha` -- the pre-agent HEAD -- from whoever started the run to whoever disposes
-it, for the reason in `docs/state-machine.md#_handle_implementing-label-workflowimplementing`. `_DevResumePlan`
-freezes the locked session (`engine/locked_session.LockedSession`: spec, backend, args, and session id) together
-with the fresh-spawn decision, so a resume cannot half-rotate a session.
+it, for the reason in `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
 from __future__ import annotations
 
@@ -14,7 +12,6 @@ from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
-from orchestrator.workflow.engine.locked_session import LockedSession
 
 # What one fresh spawn answers with: the run, whether the tick is held behind
 # it, and the record of the conversation its prompt quoted.
@@ -101,10 +98,3 @@ class _PRWork(_AgentWork):
     # The commit the push named, which the pull request has to stand on still as the bookkeeping records it:
     # `docs/state-machine.md#the-size-gate-on-a-published-pull-request-every-push-onto-an-open-pr`.
     delivered_sha: str = ""
-
-
-@dataclass(frozen=True)
-class _DevResumePlan:
-    session: LockedSession
-    fresh_spawn: bool
-    resume_count: int

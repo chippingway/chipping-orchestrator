@@ -14,6 +14,12 @@ from __future__ import annotations
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    completion_roads as _completion_roads,
+    resume as _dev_resume,
+    resume_request as _dev_resume_request,
+    worktree as _dev_worktree,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     conversation_prompts as _conversation_prompts,
@@ -34,13 +40,7 @@ from orchestrator.workflow.stages.fixing import (
     requirements as _requirements,
     roads as _roads,
 )
-from orchestrator.workflow.stages.implementing import (
-    completion_roads as _completion_roads,
-    late_gate_models as _late_gate_models,
-    resume as _dev_resume,
-    resume_request as _dev_resume_request,
-    worktree as _dev_worktree,
-)
+from orchestrator.workflow.stages.implementing import late_gate_models as _late_gate_models
 from orchestrator.workflow.stages.validating import (
     fix_disposition as _fix_disposition,
     models as _validating_models,

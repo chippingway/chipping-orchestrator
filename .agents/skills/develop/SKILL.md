@@ -152,8 +152,14 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
 - Tests patch the owner. `tests/workflow/git_owners.py` records which git module defines each seam
   (`GIT_SEAM_OWNERS`, `seam_patch`) and `tests/workflow/patch_context.py` installs every hermetic mock
   on that table plus the agent runner, raising rather than falling back when a name has no owner.
-- Stage-private helpers stay in the stage package that owns them. Shared helpers are read from their defining
-  owner; copying or re-exporting one creates a second patch target that can drift from the running call.
+- Stage-private helpers stay in the stage package that owns them. A module several stages import belongs in a
+  package below the stages, which imports none of them: the developer session, which the stages that launch a
+  developer share, is `workflow/dev_session/` (`question` and `discussion` run sessions of their own). The edges
+  `tests/workflow/stages/test_imports.py` lists are the only ones along which one stage package may import another,
+  so when a stage needs an edge that is not listed, move the module down instead of listing it, and take an edge off
+  the list once no import is left along it.
+- Shared helpers are read from their defining owner; copying or re-exporting one creates a second patch target that
+  can drift from the running call.
 - Each owner declares its own `log = logging.getLogger("orchestrator.workflow")` with the channel spelled
   literally (`workflow/transition_guard.py` owns `orchestrator.state_machine`, and the `workflow/auto_rebase/` owners
   report on `orchestrator.base_sync`). Operator filters select on those names, so never derive one from `__name__`;

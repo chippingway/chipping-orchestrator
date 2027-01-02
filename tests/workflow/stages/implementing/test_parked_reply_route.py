@@ -19,16 +19,16 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import resume_batch as _resume_batch, state as _dev_state
 from orchestrator.workflow.engine import messages as _messages
-from orchestrator.workflow.stages.implementing import (
-    resume_batch as _resume_batch,
-    state as _state,
+from orchestrator.workflow.stages.implementing import state as _state
+from tests.workflow.dev_session import (
+    resume_batch_test_support as _support,
 )
 from tests.workflow.fixtures import _agent
 from tests.workflow.stages.implementing import (
     late_consent_case as _consent_case,
     late_consent_payloads as _consent_payloads,
-    resume_batch_test_support as _support,
 )
 
 _RUN_AGENT = "run_agent"
@@ -42,7 +42,7 @@ _RETRIED = "Resuming after a session/usage limit"
 
 # The locked session a resume continues.
 _SESSION = MappingProxyType({
-    _state._DEV_AGENT: "claude", _state._DEV_SESSION_ID: "dev-sess",
+    _dev_state._DEV_AGENT: "claude", _dev_state._DEV_SESSION_ID: "dev-sess",
 })
 
 # The replies a question park is answered with, and the one of them that must

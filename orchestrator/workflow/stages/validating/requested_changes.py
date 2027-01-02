@@ -20,6 +20,7 @@ from orchestrator.agents import provider_failures as _provider_failures
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import resume as _dev_resume, resume_request as _dev_resume_request
 from orchestrator.workflow.engine import (
     agent_diagnostics as _agent_diagnostics,
     comments as _comments,
@@ -29,11 +30,6 @@ from orchestrator.workflow.engine import (
     report_records as _records,
     review_verdict_records as _verdict_records,
     usage as _usage,
-)
-from orchestrator.workflow.stages.implementing import (
-    late_gate_models as _late_gate_models,
-    resume as _dev_resume,
-    resume_request as _dev_resume_request,
 )
 from orchestrator.workflow.stages.validating import (
     feedback_posts as _feedback_posts,
@@ -184,7 +180,7 @@ def _run_requested_fix(
     `resume` is what the request's handoff adds: `owed`, the launch it owes
     once, and `findings`, what the fix prompt delivers of the request. A resume
     that came back held answers paused
-    (`implementing/resume._resume_dev_with_text`).
+    (`dev_session/resume._resume_dev_with_text`).
     """
     before_sha = _verification_probes._head_sha(context.wt)
     spends = _rounds._spends_a_requested_round(context.round_n).fields + _SETTLES_THE_ROUND
@@ -251,7 +247,7 @@ def _finish_requested_fix(
             _answers(context, handed)
         return
     if outcome == _state._OUTCOME_PUSHED:
-        _late_gate_models._spend(context.state, owed)
+        _rounds._bump_review_round(context.state, owed)
     context.gh.set_workflow_label(context.issue, WorkflowLabel.VALIDATING)
     if _answers(context, handed):
         _report_settlement._settles_the_report(

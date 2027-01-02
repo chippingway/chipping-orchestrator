@@ -169,8 +169,12 @@ label parsing on `workflow/label_reading.py`, the graph on `workflow/transitions
   reintroduced call-time hop through the package initializer.
 - Test patches target the module the call site names. Flag a test that patches anything else — including
   the workflow package — since a mock left there intercepts nothing.
-- Stage-private helpers stay in the stage package that owns them. Shared helpers are read from their defining
-  owner; copying or re-exporting one creates a second patch target that can drift from the running call.
+- Stage-private helpers stay in the stage package that owns them, and a module several stages import belongs in a
+  package below them that imports no stage, as the developer session does in `workflow/dev_session/`. Flag an edge
+  added to the list in `tests/workflow/stages/test_imports.py`: the ones listed are the only stage-to-stage imports
+  allowed to stay, and a module a new one would reach moves down instead.
+- Shared helpers are read from their defining owner; copying or re-exporting one creates a second patch target that
+  can drift from the running call.
 - Workflow owners declare `log = logging.getLogger("orchestrator.workflow")` with the channel spelled literally;
   `workflow/transition_guard.py` owns `orchestrator.state_machine`, and the `workflow/auto_rebase/` owners report on
   `orchestrator.base_sync`. Operator filters select on those names, and `tests/workflow/test_imports.py` checks them.

@@ -17,13 +17,10 @@ from orchestrator.github import (
 )
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import state as _base_sync_state
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import rewrite_takeover_parks as _takeover_parks
 from orchestrator.workflow.late_split import (
     models as _late_models,
-)
-from orchestrator.workflow.stages.implementing import (
-    late_command as _command,
-    late_measurement_state as _late_measurement_state,
 )
 
 
@@ -48,7 +45,7 @@ def _retire_spent_park(state: _pinned_state.PinnedState) -> None:
     adjudicated candidate takes when nobody has authorized it
     (`_retire_authorized_park`).
     """
-    if state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_MEASUREMENT_FAILED:
         state.clear_park()
 
 
@@ -63,7 +60,7 @@ def _retire_authorized_park(state: _pinned_state.PinnedState) -> None:
     stands behind would publish on the next poll under nobody's authority at
     all.
     """
-    if state.get(_pinned_keys.PARK_REASON) == _command.PARK_UNAUTHORIZED_EXEMPTION:
+    if state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION:
         state.clear_park()
 
 
@@ -81,7 +78,7 @@ def _retire_settled_park(
     """
     if not recorded.split_has_settled:
         return False
-    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) != _reserved_replies.PARK_MEASUREMENT_FAILED:
         return False
     _retire_spent_park(state)
     return True

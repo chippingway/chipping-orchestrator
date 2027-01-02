@@ -24,6 +24,7 @@ from github.Issue import Issue
 from orchestrator.agents.models import AgentResult
 from orchestrator.config import models as _config_models
 from orchestrator.github import client as _client, pinned_state as _pinned_state
+from orchestrator.workflow.dev_session import resume_batch as _resume_batch
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_fields as _delivery_fields,
@@ -33,7 +34,6 @@ from orchestrator.workflow.engine import (
     review_subjects as _review_subjects,
     review_verification_models as _verification_models,
 )
-from orchestrator.workflow.stages.implementing import resume_batch as _resume_batch
 from orchestrator.workflow.stages.validating import state as _state
 from orchestrator.workflow.state import WorkflowLabel
 

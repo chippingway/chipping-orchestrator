@@ -18,6 +18,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.dev_session.captured_report import captured_source
 from orchestrator.workflow.late_split import state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
@@ -30,7 +31,6 @@ from orchestrator.workflow.stages.implementing import (
     late_transfer as _transfer,
     late_verdict as _verdict_owner,
 )
-from orchestrator.workflow.stages.implementing.captured_report import captured_source
 from orchestrator.workflow.stages.implementing.late_gate_models import _HELD, _REFUSED, _Gate, _GateVerdict
 from orchestrator.workflow.stages.implementing.models import _AgentWork, _RecoveredWork
 

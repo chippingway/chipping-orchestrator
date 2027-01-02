@@ -14,9 +14,8 @@ from orchestrator.git.measurement.models import (
     MeasurementFailure,
 )
 from orchestrator.github import pinned_state as _pinned_state, pinned_wire_format as _pinned_wire_format
-from orchestrator.workflow.late_split import state as _late_state
+from orchestrator.workflow.late_split import phases as _phases, state as _late_state
 from orchestrator.workflow.late_split.models import LateGeneration
-from orchestrator.workflow.late_split.phases import LatePhase
 from orchestrator.workflow.stages.implementing import (
     late_consent_state as _consent_state,
     late_gate_models as _late_gate_models,
@@ -174,7 +173,7 @@ def measured() -> LateGeneration:
         base_sha=MEASURED_BASE_SHA,
         threshold=THRESHOLD,
         additions=OVERSIZED_ADDITIONS,
-        phase=LatePhase.MEASURING,
+        phase=_phases.LatePhase.MEASURING,
     )
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 from types import MappingProxyType
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.late_split import (
     state as _late_state,
 )
@@ -88,7 +89,7 @@ def _held(gate: _late_gate_models._Gate, receipt: str) -> None:
     exists to close.
     """
     gate.state.set(_pinned_keys.AWAITING_HUMAN, True)
-    gate.state.set(_pinned_keys.PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION)
+    gate.state.set(_pinned_keys.PARK_REASON, _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION)
     gate.state.set(_state._HELD_RECEIPT, receipt)
     gate.gh.write_pinned_state(gate.issue, gate.state)
 
@@ -107,7 +108,7 @@ def _stands_over(
     the pair before attempting its write; why that comparison is enough is in
     `docs/state-machine.md#pinned-state` ("HITL park").
     """
-    if gate.state.get(_pinned_keys.PARK_REASON) != _command.PARK_UNAUTHORIZED_EXEMPTION:
+    if gate.state.get(_pinned_keys.PARK_REASON) != _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION:
         return False
     if not gate.state.get(_pinned_keys.AWAITING_HUMAN):
         return False

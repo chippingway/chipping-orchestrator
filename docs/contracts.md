@@ -86,10 +86,10 @@ recovered from their own pinned record alone, never from a log or analytics
 **Specs:** [state](architecture.md#design-constraints), [restarts](configuration/operations.md#what-survives-a-restart).
 
 **Checks:** [pinned state](../tests/github/test_pinned_state.py),
-[quota recovery](../tests/workflow/stages/implementing/test_quota_retirement_host.py),
+[quota recovery](../tests/workflow/dev_session/test_quota_retirement_host.py),
 [completion captures](../tests/workflow/engine/test_completion_checkpoint.py),
 [capture recovery](../tests/workflow/engine/test_completion_recovery.py),
-[captured attempts](../tests/workflow/stages/implementing/test_captured_attempts.py),
+[captured attempts](../tests/workflow/dev_session/test_captured_attempts.py),
 [captured fixes](../tests/workflow/stages/validating/test_captured_fixes.py),
 [correction recovery](../tests/workflow/stages/decomposition/test_correction_recovery.py),
 [recovered corrections](../tests/workflow/stages/decomposition/test_correction_recovery_ticks.py).
@@ -334,7 +334,7 @@ round.
 [readiness](../tests/workflow/stages/in_review/test_readiness_proof.py),
 [final documentation](../tests/workflow/engine/test_final_docs_proof.py),
 [final-head runs](../tests/workflow/stages/documenting/test_final_verification.py),
-[recorded attempt revisions](../tests/workflow/stages/implementing/test_captured_attempts.py).
+[recorded attempt revisions](../tests/workflow/dev_session/test_captured_attempts.py).
 
 ## C-10: Pauses and parks
 
@@ -473,10 +473,10 @@ developer session; no other pinned field is resumed, converted, or cleared as on
 [plain backends](workflow/command-specs.md#plain-backend-specs),
 [correction resumes](state-machine/labels-and-state.md#pinned-state).
 
-**Checks:** [session pins](../tests/workflow/stages/implementing/test_full_spec_dev.py),
-[session reads](../tests/workflow/stages/implementing/test_full_spec_reader.py),
+**Checks:** [session pins](../tests/workflow/dev_session/test_full_spec_dev.py),
+[session reads](../tests/workflow/dev_session/test_full_spec_reader.py),
 [every role's pinned command](../tests/workflow/engine/test_locked_session.py),
-[retirements](../tests/workflow/stages/implementing/test_rotation.py),
+[retirements](../tests/workflow/dev_session/test_rotation.py),
 [decomposer resumes](../tests/workflow/stages/decomposition/test_full_spec.py),
 [correction resumes](../tests/workflow/stages/decomposition/test_correction_eligibility.py),
 [fresh reviewers](../tests/workflow/stages/implementing/test_full_spec_reviewer.py).
@@ -503,7 +503,7 @@ accounting](state-machine/labels-and-state.md#the-agent-run-circuit)).
 **Checks:** [charging](../tests/workflow/engine/test_run_circuit.py),
 [usage counter floor](../tests/workflow/engine/test_run_ledger.py),
 [replacement starts](../tests/workflow/stages/validating/test_review_launch_hold.py),
-[reserved developer charges](../tests/workflow/stages/implementing/test_launch_identity.py),
+[reserved developer charges](../tests/workflow/dev_session/test_launch_identity.py),
 [accounting once](../tests/workflow/engine/test_invocation_identity.py),
 [correction launches](../tests/workflow/stages/decomposition/test_correction_launch.py),
 [correction retries](../tests/workflow/stages/decomposition/test_correction_launch_holds.py),

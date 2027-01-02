@@ -15,10 +15,10 @@ import logging
 
 from orchestrator.github import pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.late_split import models as _late_models, state as _late_state
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
-    late_measurement_state as _late_measurement_state,
     late_park_retirement as _late_park_retirement,
     state as _state,
 )
@@ -84,7 +84,7 @@ def _unbound_park(
     """
     if not generation.candidate_sha:
         return
-    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) != _reserved_replies.PARK_MEASUREMENT_FAILED:
         return
     if _late_state.read_late_generation(state).candidate_sha == (
         generation.candidate_sha

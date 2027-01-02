@@ -41,12 +41,12 @@ from typing import NamedTuple
 
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import resume_batch as _resume_batch
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_records as _records,
     review_subjects as _review_subjects,
 )
-from orchestrator.workflow.stages.implementing import resume_batch as _resume_batch
 from orchestrator.workflow.stages.validating import (
     models as _models,
     review_comment as _review_comment,

@@ -12,6 +12,13 @@ from __future__ import annotations
 import logging
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    drift_road as _drift_road,
+    resume as _dev_resume,
+    resume_batch as _resume_batch,
+    resume_request as _dev_resume_request,
+    worktree as _dev_worktree,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -23,13 +30,6 @@ from orchestrator.workflow.engine import (
     usage as _usage,
 )
 from orchestrator.workflow.engine.delivery_records import PromptDeliverySnapshot
-from orchestrator.workflow.stages.implementing import (
-    drift_road as _drift_road,
-    resume as _dev_resume,
-    resume_batch as _resume_batch,
-    resume_request as _dev_resume_request,
-    worktree as _dev_worktree,
-)
 from orchestrator.workflow.stages.in_review import (
     feedback as _feedback,
     models as _models,

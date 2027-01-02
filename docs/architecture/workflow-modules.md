@@ -2,8 +2,9 @@
 
 This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that decide which
 branches the base refresh may touch, start, license, and refuse the rebase of a published one, and account for, clear,
-or park an interrupted one, the `engine/` owners one tick is composed of, the `late_split/` domain the late size gate is
-defined by, and the stage subpackages the label dispatch routes into. It is split out of
+or park an interrupted one, the `dev_session/` owners of the developer session several stages share, the `engine/`
+owners one tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages
+the label dispatch routes into. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
@@ -40,26 +41,34 @@ see, and is called out as such.
 - **No stage reaches the dispatch guards.** `dispatch_guards.py`, `dispatch_anchor.py`, `dispatch_closure.py`,
   `run_limit_dispatch.py`, `cleanup_observation.py`, and `contended_closes.py` run only under the dispatcher, so they
   import the stage owners they call at module scope and read each member off its module when they call it.
-  `tests/workflow/test_imports.py` reads every import statement under `stages/` and fails on one naming any of the
-  six, or an `engine/` or `auto_rebase/` owner whose own imports lead to one.
+  `tests/workflow/test_imports.py` reads every import statement under `stages/` and `dev_session/`, whose owners the
+  stages import, and fails on one naming any of the six, or an `engine/` or `auto_rebase/` owner whose own imports lead
+  to one.
 - **The engine's owners import one way.** No module under `engine/` or `auto_rebase/` reaches itself back through the
   owners of the two packages its import statements name, whether the statement sits at module scope or inside a
   function: a helper whose call closes a ring moves to the owner the call ends on. `tests/workflow/test_imports.py`
   reads every import statement in the two packages' modules and fails on a cycle; an owner loaded by name through
   `importlib`, and a ring closed through a module of another workflow package, are outside what it reads.
-- **The hand-off stages import one way.** Of the four stage packages a branch is handed between — `implementing/`,
-  `validating/`, `fixing/`, and `conflicts/` — no two import each other, at any scope. What two of them both need sits
-  below them: the retirement of a counted conflict round's handed claim on `auto_rebase/handed_claim.py`, beside its
-  one key, and the wording of a failed verify run on `engine/verify_failure_notices.py`. That owner names no stage,
-  and neither does `engine/rewrite_finish_notices.py`, which words a landed rewrite's failed verification through it.
-  `tests/workflow/stages/test_imports.py` reads every import statement in the four packages and fails on a pair, and
-  `tests/workflow/test_imports.py` holds the two notice owners to naming no stage owner.
+- **The shared developer session names no stage.** No module under `dev_session/` imports a stage package, at any scope,
+  so every stage may import it. What it needs of the size gate's two parks that only their own roads may answer, the
+  park reasons and the two reservations, is on `dev_session/reserved_replies.py`. The gate names both reasons from
+  there and asks the measurement reservation too; the authorization command it reads off the thread itself.
+  `tests/workflow/dev_session/test_imports.py` reads every import statement in the package. What it loads through the
+  engine is outside that check: some engine owners import a stage's pinned keys at module scope.
+- **The stage packages import one way, along listed edges.** `_STAGE_EDGES` in `tests/workflow/stages/test_imports.py`
+  is the whole list of which stage package imports which, and no stage reaches itself back along it. That test reads
+  every import statement in every stage package, at any scope, and fails on an edge the list leaves out, on a listed
+  edge no import is left along, and on a ring. What several stages need sits below them: the developer session on
+  `dev_session/`, the retirement of a counted conflict round's handed claim on `auto_rebase/handed_claim.py`, beside
+  its one key, and the wording of a failed verify run on `engine/verify_failure_notices.py`. That owner names no stage,
+  and neither does `engine/rewrite_finish_notices.py`, which words a landed rewrite's failed verification through it;
+  `tests/workflow/test_imports.py` holds the two to that.
 - **A stage reads what an attempt left without the route.** The stages name an attempt's keys and park reasons off
   `auto_rebase/state.py` and the handed claim off `auto_rebase/handed_claim.py`.
-  `tests/workflow/auto_rebase/test_imports.py` reads which `auto_rebase/` owners the stages name off their source, and
-  holds a fresh import of each to loading no engine or stage module and none of the owners an attempt is started,
-  licensed, refused, and parked through, and `state.py` to the label vocabulary alone.
-- **Operator log channels, spelled literally.** The engine, `late_split/`, and stage owners report on
+  `tests/workflow/auto_rebase/test_imports.py` reads which `auto_rebase/` owners the stages and `dev_session/` name off
+  their source, and holds a fresh import of each to loading no engine or stage module and none of the owners an attempt
+  is started, licensed, refused, and parked through, and `state.py` to the label vocabulary alone.
+- **Operator log channels, spelled literally.** The engine, `dev_session/`, `late_split/`, and stage owners report on
   `orchestrator.workflow`, `workflow/transition_guard.py` on `orchestrator.state_machine`, and
   `engine/base_refresh.py` and the `auto_rebase/` owners on `orchestrator.base_sync`, the channel of every git
   base-sync owner a refresh route runs through — save a refused pinned record, which the refresh says on
@@ -69,15 +78,18 @@ see, and is called out as such.
   `orchestrator.workflow_drift`, `orchestrator.workflow_messages`, and the export and dependency manifests — resolve
   to nothing: `tests/repository/test_package_layout.py` holds the package root to an exact inventory, and its
   repo-wide naming rule keeps the `workflow_` family from returning one level down.
-- **A borrowed helper keeps its owner (convention).** Stage-private helpers stay in the stage that owns them, and
-  what more than one stage reaches for stays where it is defined with the borrower naming that owner — fixing's quiet
-  window imports `_comment_created_at` from `in_review/watermarks.py`. No check enforces this one; what keeps it is
-  that a second copy of a shared helper would drift from the owner and from the tests aimed at it.
+- **A module several stages import sits below them (convention).** A stage package keeps what is its own. A module
+  several stages import belongs in a package below the stages, as the developer session does in `dev_session/`. It may
+  stay in a stage package only where its importers reach it along the edges listed above — fixing's quiet window
+  imports `_comment_created_at` from `in_review/watermarks.py` — so a stage that would need a new edge moves the module
+  down instead of listing one. Wherever it sits, each borrower names the module that defines it. The edges are checked;
+  that a shared module moves down, and that nobody copies it, is not: a second copy would drift from the owner and from
+  the tests aimed at it.
 
 ## The map
 
-`auto_rebase/`, `engine/`, `late_split/`, and every stage package publish nothing, so naming one costs no owner behind
-it. Each stage package is listed with the labels its handlers answer for: eight own one label each, and
+`auto_rebase/`, `dev_session/`, `engine/`, `late_split/`, and every stage package publish nothing, so naming one costs
+no owner behind it. Each stage package is listed with the labels its handlers answer for: eight own one label each, and
 `decomposition/` owns four — `run.py` for `workflow:decomposing`, `blocked.py` for both `workflow:ready` and
 `workflow:blocked` (the `workflow:ready` handler reading the claimed record and handing it to `ready.py`), and
 `umbrella.py` for `workflow:umbrella`. That is twelve of the dispatch table's thirteen targets; the thirteenth is the
@@ -162,6 +174,55 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             counted, and the dispatch hold -- whether a standing anchor keeps a stage handler back
     models.py               the one context an attempt is threaded through in, and the frozen snapshots and decisions
     state.py                the pinned-state keys, park reasons, and refresh detour labels
+  dev_session/              the developer session every stage that launches a developer shares: how the pinned
+                            conversation is read, resumed, rotated, and retired, the checkout and the frozen replies a
+                            resume is handed, the run each attempt goes through, and the parks a run that published
+                            nothing takes. It imports no stage package
+    session.py              the command pin every developer launch takes, the four session retirements, the plan of the
+                            session a resume opens with, the post-run persistence, and the fresh-spawn prompt
+    session_read.py         the locked session read (`dev_agent` and `dev_session_id` only), the pinned conversation id
+                            read, the result a recovered worktree stands in for, and the stale / overflow / quota
+                            classifiers
+    session_retirement.py
+                            the record of a developer conversation retired as failed (`dev_session_retirement`): the
+                            retirement that records it, the pin a fresh spawn's id goes through, and its guarded commit
+    quota_retirement.py     the trigger that record is retired by live: an exhausted account quota on a developer
+                            attempt's normalized failure record
+    quota_record.py         the host record beside the issue's writer claim: armed before an Antigravity launch, settled
+                            by its return, and resolved to the conversation a quota stop retires
+    resume.py               the two resume entry points: the generic one every stage owning a dev session hands one
+                            typed request, and the human-reply one handed its caller's frozen batch
+    resume_batch.py         the frozen reply batch every `implementing` and `validating` awaiting-human resume reads,
+                            cut from one whole-thread fetch, and its settlement after the run
+    parked_replies.py       the one cut of a parked thread's fresh replies the batch above and the command roads share,
+                            less a bare `/orchestrator add-agent-runs`
+    reserved_replies.py     which replies only the size gate's authorization or measurement park may consume, with the
+                            two park reasons: what the batch above leaves alone and the gate's own roads answer
+    resume_request.py       the typed request one resume is handed, frozen before a run is built: the issue, the pinned
+                            state, the text, and its options as named fields
+    fresh_retry.py          checkpoints the failed session's removal and any replacement a handed request owes
+    execution.py            one resume, the command its plan locked pinned to `dev_agent` before its first attempt, its
+                            poisoned-session retry, and what each attempt is allowed to persist
+    developer_run.py        the coordinated developer run every attempt goes through, its bounded AGY command-recovery
+                            coordinator, and the identity an attempt is charged under (`_DevLaunch`)
+    worktree.py             the checkout a resume runs in -- its branch resolved first, a standing checkout proven the
+                            issue's own, restored when reaped -- and the read-only admission of it (`_admitted_resume`)
+    completion_roads.py     what a report-producing implementing road freezes before its launch, the prompt it hands
+                            each attempt (`asked`), and the capture an attempt on it earns
+    captured_report.py      the run's own pending capture handed to the report delivery or withdrawn ahead of a park,
+                            and the commit a capture is about (`captured_source`, `pending_source`)
+    drift_road.py           what a requirements-drift resume freezes before its launch, on whichever stage it runs: the
+                            `requirements_drift` road over one frozen reading (`DriftReading`)
+    captured_rereads.py     the admission a recovery owner has read again immediately before its capture is handed to
+                            the delivery or withdrawn beside a park (`rereads`)
+    park_correlation.py     the bounded payload the two parks below report beside their reason: the caller's route, the
+                            session and exit status off the result, and the pinned counters
+    checkout_parks.py       dirty and unreadable checkout refusals, operator messages, and staged park events
+    parks.py                classify session limits, unfinished commands, transient provider failures, real questions,
+                            and silent exits; retryable failures keep their reason and streak, a question clears both
+    models.py               the plan one resume runs on (`_DevResumePlan`), frozen before its first attempt
+    state.py                the pinned-state keys, park reasons, and CLI marker tuples the owners here share, and the
+                            label a developer report is recorded under where its road names no other
   engine/                   what every stage is driven by
     agent_diagnostics.py    what a park comment and a WARNING say about a run that left no usable message: its stderr,
                             exit code, and the provider's own words for a quota or usage-limit stop
@@ -1186,49 +1247,14 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             still owes
       spawn.py              awaiting-human vs active, the restorer the checkout comes back from, the recovered-worktree
                             shortcut and the certified baseline it stands down for, and the retry-gated fresh spawn
-      session.py            the command pin every developer launch takes, the four session retirements, the plan of the
-                            session a resume opens with, the post-run persistence, and the fresh-spawn prompt
-      session_read.py       the locked session read (`dev_agent` and `dev_session_id` only), the pinned conversation id
-                            read, the result a recovered worktree stands in for, and the stale / overflow / quota
-                            classifiers
-      session_retirement.py
-                            the record of a developer conversation retired as failed (`dev_session_retirement`): the
-                            retirement that records it, the pin a fresh spawn's id goes through, and its guarded commit
-      quota_retirement.py   the trigger that record is retired by live: an exhausted account quota on a developer
-                            attempt's normalized failure record
-      quota_record.py       the host record beside the issue's writer claim: armed before an Antigravity launch, settled
-                            by its return, and resolved to the conversation a quota stop retires
-      resume.py             the two resume entry points: the generic one every stage owning a dev session hands one
-                            typed request, and the human-reply one handed its caller's frozen batch
-      resume_batch.py       the frozen reply batch every `implementing` and `validating` awaiting-human resume reads,
-                            cut from one whole-thread fetch, and its settlement after the run
-      parked_replies.py     the one cut of a parked thread's fresh replies the batch above and the command roads share,
-                            less a bare `/orchestrator add-agent-runs`
-      resume_request.py     the typed request one resume is handed, frozen before a run is built: the issue, the pinned
-                            state, the text, and its options as named fields
-      fresh_retry.py        checkpoints the failed session's removal and any replacement a handed request owes
-      execution.py          one resume, the command its plan locked pinned to `dev_agent` before its first attempt, its
-                            poisoned-session retry, and what each attempt is allowed to persist
-      developer_run.py      the coordinated developer run every attempt goes through, its bounded AGY command-recovery
-                            coordinator, and the identity an attempt is charged under (`_DevLaunch`)
-      worktree.py           the checkout a resume runs in -- its branch resolved first, a standing checkout proven the
-                            issue's own, restored when reaped -- and the read-only admission of it (`_admitted_resume`)
       disposition.py        run-output attribution, inherited floors, timeout parks and their recovery, and agent-result
                             settlement
-      completion_roads.py   what a report-producing implementing road freezes before its launch, the prompt it hands
-                            each attempt (`asked`), and the capture an attempt on it earns
-      captured_report.py    the run's own pending capture handed to the report delivery or withdrawn ahead of a park,
-                            and the commit a capture is about (`captured_source`, `pending_source`)
       captured_completion.py
                             the owner the dispatcher's recovery hands an applicable capture of the first implementation
                             or an implementing resume to, and what every other road's owner settles its run through:
                             the session, the agent action's stamp, and the rebuilt result (`settled_run`)
-      drift_road.py         what a requirements-drift resume freezes before its launch, on whichever stage it runs: the
-                            `requirements_drift` road over one frozen reading (`DriftReading`)
       captured_drift.py     the shared staging every stage's recovery of a drift capture opens with (`settled_resume`),
                             the reading reduced to its revision (`frozen_reading`), and this stage's own recovery
-      captured_rereads.py   the admission a recovery owner has read again immediately before its capture is handed to
-                            the delivery or withdrawn beside a park (`rereads`)
       candidate_recovery.py
                             exact-commit recovery for approved and frozen work, timeout-commit evidence, and publication
                             through a proved clean tree and the size gate
@@ -1372,11 +1398,6 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             issue and carrying the attribution line stands, and any other is held for a human
       handoff.py            the one write and the one relabel to `workflow:validating` a finished publication is handed
                             on by: the park reasons spent, the pull request and branch recorded, and the counters reset
-      park_correlation.py   the bounded payload the two parks below report beside their reason: the caller's route, the
-                            session and exit status off the result, and the pinned counters
-      checkout_parks.py     dirty and unreadable checkout refusals, operator messages, and staged park events
-      parks.py              classify session limits, unfinished commands, transient provider failures, real questions,
-                            and silent exits; retryable failures keep their reason and streak, a question clears both
       drift.py              a body edit mid-implementation: the resume it earns and the `ACK:` that answers it
       drift_disposition.py  what that resume's run is made into: a commit, or the commits an owed report covers,
                             published, a timeout parked, and an `ACK:` or a question answered in words; the `ACK:`
@@ -1404,8 +1425,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             stands on its baseline, and the marker that makes its own re-anchor recoverable
       models.py             the frozen records the owners hand each other, including what a fresh spawn quoted and what
                             a requirements edit leaves the rest of the tick
-      state.py              the pinned-state keys and CLI marker tuples they share, the label a report this stage
-                            delivers records as its route, and the two retry bounds
+      state.py              the pinned-state keys and park reasons they share, and how many measurement misses the size
+                            gate retries quietly before it parks
     in_review/              `in_review`
       handler.py            the order one tick asks its questions in, and the missing-`pr_number` park
       feedback.py           the four surfaces scanned before the drift check, their author filters, and the park that

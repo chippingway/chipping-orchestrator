@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finish a captured requirements-drift resume on `validating` the recovery admitted, with no developer run.
 
-Two roads leave one here (`implementing/drift_road`): the body edit this
+Two roads leave one here (`dev_session/drift_road`): the body edit this
 stage resumes the developer on (`drift`), and the reply it reads as the rest
 of a drift resume -- over a park that edit left unanswered, or a report the
 issue owes (`awaiting_resume`). Both are finished by the body edit's own
@@ -23,11 +23,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import captured_rereads as _rereads
 from orchestrator.workflow.engine import completion_recovery_models as _recovery_models
-from orchestrator.workflow.stages.implementing import (
-    captured_drift as _captured_drift,
-    captured_rereads as _rereads,
-)
+from orchestrator.workflow.stages.implementing import captured_drift as _captured_drift
 from orchestrator.workflow.stages.validating import drift as _drift, drift_models as _drift_models, rounds as _rounds
 
 

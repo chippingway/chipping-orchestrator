@@ -16,6 +16,7 @@ import logging
 from orchestrator import config
 from orchestrator.git.measurement import fingerprint as _fingerprint
 from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
@@ -130,7 +131,7 @@ def _parked_for_authorization(
             threshold=generation.threshold,
             candidate=generation.candidate_sha,
         ) + _decided_by(gate, generation.candidate_sha) + f"\n\n{receipt}",
-        reason=_command.PARK_UNAUTHORIZED_EXEMPTION,
+        reason=_reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         keep_reason=True,
         bounded=True,
     )

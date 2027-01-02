@@ -19,12 +19,12 @@ import logging
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.settings import agent_backends as _agent_backends
+from orchestrator.workflow.dev_session import session_read as _session_read
 from orchestrator.workflow.engine import pinned_commit as _pinned_commit, pinned_commit_models as _commit_models
 from orchestrator.workflow.stages.documenting import (
     models as _models,
     state as _state,
 )
-from orchestrator.workflow.stages.implementing import session_read as _session_read
 
 log = logging.getLogger("orchestrator.workflow")
 

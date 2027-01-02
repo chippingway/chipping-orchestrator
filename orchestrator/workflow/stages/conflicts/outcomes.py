@@ -17,6 +17,12 @@ from orchestrator.git.base_sync import pre_pr as _base_sync_pre_pr
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    checkout_parks as _checkout_parks,
+    parks as _dev_parks,
+    session_read as _session_read,
+)
+from orchestrator.workflow.dev_session.captured_report import withdraws_the_capture
 from orchestrator.workflow.engine import guards as _guards, messages as _messages
 from orchestrator.workflow.stages.conflicts import (
     models as _models,
@@ -24,14 +30,10 @@ from orchestrator.workflow.stages.conflicts import (
     transitions as _transitions,
 )
 from orchestrator.workflow.stages.implementing import (
-    checkout_parks as _checkout_parks,
     late_gate_models as _late_gate_models,
     late_push as _late_push,
     late_records as _late_records,
-    parks as _dev_parks,
-    session_read as _session_read,
 )
-from orchestrator.workflow.stages.implementing.captured_report import withdraws_the_capture
 
 
 def _post_conflict_resolution_result(
@@ -125,7 +127,7 @@ def _parks_an_unfinished_rebase(
 
     A report the drift road captured as its run returned is handed to
     nobody by this park, so the capture is withdrawn ahead of it
-    (`implementing/captured_report.withdraws_the_capture`); a withdrawal that
+    (`dev_session/captured_report.withdraws_the_capture`); a withdrawal that
     does not settle parks nothing and holds the tick, its state withheld.
     """
     if not _base_sync_pre_pr._rebase_in_progress(run.worktree):

@@ -26,8 +26,10 @@ from orchestrator.workflow.engine import completion_handoff as _handoff
 from orchestrator.workflow.stages.implementing import disposition as _disposition
 from tests.support.fakes import FakeComment, FakeUser
 from tests.workflow import captured_drifts as _drifts, fix_reports as _fix_world, git_owners as _git_owners
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import Launched, _agent, _reported
-from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 _SESSION = "dev-sess"
 

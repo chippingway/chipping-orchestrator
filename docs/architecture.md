@@ -33,7 +33,7 @@ GitHub Issues are the orchestrator's task tracker and durable state surface. The
 internal database: workflow labels expose the current stage, and the pinned JSON comment holds the per-issue state that
 the next tick needs. This keeps progress visible to humans on github.com and lets the process restart without
 reconstructing hidden local state. The exception is the quota retirement record
-(`workflow/stages/implementing/quota_record.py`) beside each issue's writer claim on the host: every Antigravity
+(`workflow/dev_session/quota_record.py`) beside each issue's writer claim on the host: every Antigravity
 developer launch arms it before it runs, and every developer launch reads it first, since a retirement the pinned
 comment has not yet taken is owed from it. Each change to it is flushed to the host's disk before anything a later
 launch rests on goes on, so a restart -- a host crash included -- on the same host keeps it, while another host, or a
@@ -116,9 +116,9 @@ The map is split by area, and each page below is where the owners of the package
   `skills/`.
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
   owners, the `auto_rebase/` owners that decide which branches the base refresh may touch, start, license, and refuse
-  the rebase of a published one, and account for, clear, or park an interrupted one, the `engine/` owners one tick is
-  composed of, the `late_split/` domain the late size gate is defined by, and the nine stage subpackages the label
-  dispatch routes into.
+  the rebase of a published one, and account for, clear, or park an interrupted one, the `dev_session/` owners of the
+  developer session several stages share, the `engine/` owners one tick is composed of, the `late_split/` domain the
+  late size gate is defined by, and the nine stage subpackages the label dispatch routes into.
 - [`architecture/observability-modules.md`](architecture/observability-modules.md) — `observability/`: the analytics
   sink and everything downstream of it, the usage parser, the Streamlit analytics page, and the file-backed
   trajectory viewer, together with the two `streamlit run` targets under `apps/` that compose the pages.
@@ -212,10 +212,12 @@ orchestrator/
                         which branches the base refresh may touch, start,
                         license, and refuse the rebase of a published one, and
                         account for, clear, or park an interrupted one, the
-                        `engine/` owners one tick is composed of, the
-                        `late_split/` domain a late generation is recorded and
-                        reported by, and nine stage subpackages holding the
-                        twelve labelled handlers the dispatch routes into
+                        `dev_session/` owners of the developer session
+                        several stages share, the `engine/` owners one tick is
+                        composed of, the `late_split/` domain a late
+                        generation is recorded and reported by, and nine stage
+                        subpackages holding the twelve labelled handlers the
+                        dispatch routes into
   git/                  local git: execution, locks, and authenticated
                         transport, under the worktree lifecycle, the read-only
                         inventory of the checkouts and branches it leaves --
@@ -685,7 +687,7 @@ the request's fingerprint and the session id do not. It is what usage accounting
 ([The agent-run circuit](state-machine/labels-and-state.md#the-agent-run-circuit)), and stays `None` for a result
 no charged process produced. A captured developer completion is bound to it too
 (`workflow/engine/completion_checkpoint.py`, taken as each attempt on a report-producing road returns by
-`workflow/stages/implementing/completion_roads.py`, and decided ahead of every stage handler by
+`workflow/dev_session/completion_roads.py`, and decided ahead of every stage handler by
 `completion_recovery.py`): the comment and cycle its charge was taken on, and the ordinal
 that refuses a capture of an older return once a later one resolved; a return carrying unfinished steps or a terminal
 failure is never captured as a completed report. `unaccounted` (default `False`) is set by `_run_agent_tracked`
@@ -764,10 +766,10 @@ lock, and the resume mechanic are documented in
   read from the complete diagnostic, so a wrapped message keeps it: the whole terminal error, the decoded strings of
   the structured payload, or an `error:` line with the lines continuing it up to a blank line or the next
   diagnostic, where only the opening line decides the verdict. The shared question park
-  (`workflow/stages/implementing/parks.py`) takes the session-limit park on the quota verdict, asked through
+  (`workflow/dev_session/parks.py`) takes the session-limit park on the quota verdict, asked through
   `session_read.py`'s quota classifier, and `workflow/engine/agent_diagnostics.py` reads `quota_reset` and
   `process_exit_code` for the notices it renders. The developer run coordinator
-  (`workflow/stages/implementing/developer_run.py`) asks the same verdict of every attempt as it returns, through
+  (`workflow/dev_session/developer_run.py`) asks the same verdict of every attempt as it returns, through
   `quota_retirement.py`: the conversation the quota stopped is retired for good (`dev_session_retirement`) before the
   result is handed back, and earns no AGY command continuation.
 - **Input**: prompt string; optional resume session id; timeout (`AGENT_TIMEOUT` / `REVIEW_TIMEOUT`).

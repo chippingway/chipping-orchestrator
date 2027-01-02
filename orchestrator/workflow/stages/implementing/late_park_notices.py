@@ -18,6 +18,7 @@ from types import MappingProxyType
 
 from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies, state as _dev_state
 from orchestrator.workflow.engine import (
     guards as _guards,
 )
@@ -28,8 +29,6 @@ from orchestrator.workflow.late_split import (
 )
 from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
-    late_measurement_state as _late_measurement_state,
-    state as _state,
 )
 
 log = logging.getLogger("orchestrator.workflow")
@@ -136,7 +135,7 @@ def _parked(
     _emit(gate, generation, _events.measurement_failure_event(failure, detail))
     _guards._park_awaiting_human(
         gate.gh, gate.issue, gate.state, message,
-        reason=_late_measurement_state.PARK_MEASUREMENT_FAILED,
+        reason=_reserved_replies.PARK_MEASUREMENT_FAILED,
         keep_reason=True,
         bounded=True,
     )
@@ -152,7 +151,7 @@ def _already_parked(gate: _late_gate_models._Gate) -> bool:
     the notice reached the thread, and a park whose write did not land is not
     seen and the next tick announces again.
     """
-    return gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED
+    return gate.state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_MEASUREMENT_FAILED
 
 
 def _emit(
@@ -161,7 +160,7 @@ def _emit(
     event: _events.LateEvent,
 ) -> None:
     """Report one late event under the frozen entry's stage, or `implementing` without one."""
-    stage = _state._IMPLEMENTING_STAGE
+    stage = _dev_state._IMPLEMENTING_STAGE
     if gate.entry is not None:
         stage = gate.entry.stage
     _telemetry.emit_late_event(gate.gh, event, generation, stage=stage)

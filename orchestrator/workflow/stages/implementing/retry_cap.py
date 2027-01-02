@@ -17,10 +17,8 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session as _session
 from orchestrator.workflow.engine import retry_hold as _retry_hold
-from orchestrator.workflow.stages.implementing import (
-    session as _session,
-)
 
 
 def _park_owns_the_tick(

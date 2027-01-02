@@ -21,6 +21,7 @@ from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow import transitions as _transitions
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.late_split import (
     keys as _late_keys,
     rewrite_reading as _rewrite_reading,
@@ -30,7 +31,6 @@ from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_gate_models as _late_gate_models,
-    late_measurement_state as _late_measurement_state,
     late_park_notices as _late_park_notices,
     late_records as _records,
     state as _state,
@@ -349,7 +349,7 @@ def _parks_the_damage(gate: _late_gate_models._Gate, refusal: str) -> bool:
     repair is behind it; a park standing for the same reading is left exactly
     as it is.
     """
-    if gate.state.get(_pinned_keys.PARK_REASON) == _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if gate.state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_MEASUREMENT_FAILED:
         log.warning(
             "issue=#%d still carries a record nothing can read (%s); holding "
             "the tick without a second notice",

@@ -25,7 +25,7 @@ guard for the first, and the owner's own tests for each channel of the second, s
   than the reverse. That is also what makes every surface safe to truncate, rotate, or delete. Nor does a workflow
   module import `dashboard/`, `trajectory_viewer/`, or the vocabulary the usage parsers share, `usage/protocol.py`, at
   any scope: `tests/repository/test_layering.py` holds those three imports out with no exceptions. The `AGY` name that
-  `implementing/developer_run.py` and `documenting/failed_pass.py` compare a backend with is imported from
+  `dev_session/developer_run.py` and `documenting/failed_pass.py` compare a backend with is imported from
   `settings/agent_backends.py`.
 - **An initializer binds nothing, with two declared exceptions.** Importing one owner must not charge the importer
   for its siblings: the recording path runs inside every tracked agent run, and a binding would put the query owners

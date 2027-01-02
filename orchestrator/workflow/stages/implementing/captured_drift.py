@@ -13,6 +13,7 @@ from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import captured_rereads as _rereads
 from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
     delivery_records as _delivery_records,
@@ -21,7 +22,6 @@ from orchestrator.workflow.engine import (
 )
 from orchestrator.workflow.stages.implementing import (
     captured_completion as _captured_completion,
-    captured_rereads as _rereads,
     drift_disposition as _drift_disposition,
 )
 from orchestrator.workflow.stages.implementing.drift_models import _ImplementingDriftRun

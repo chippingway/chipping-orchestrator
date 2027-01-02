@@ -542,7 +542,7 @@ Every road meets the refusal ahead of its first mutating step. A stage handler r
 or reuses a checkout, charges or launches an agent, posts a resume notice, or pushes, and the dispatcher catches the
 refusal around the handler as it catches `RecordRefused`: the handler is abandoned with nothing past that point done,
 and the next tick refuses again. The resume roads resolve whether or not the checkout is still on disk
-(`implementing/worktree._ensure_resume_worktree`), the read-only relabel guard resolves before it takes or clears a
+(`dev_session/worktree._ensure_resume_worktree`), the read-only relabel guard resolves before it takes or clears a
 park, the fixing stage's no-feedback bounce resolves before it answers for a checkout that is gone, a reviewer's
 change-request handoff — in the tick its reviewer returned or recovered by a later validating or fixing tick —
 resolves before it posts feedback, writes a cleared feedback anchor back, records or drops the handoff, parks its
@@ -574,7 +574,7 @@ park's publication before any of them reads the tree or clears a park, a pre-ses
 work or announces anything, the discussion stage's checkout reading before it parks or publishes, `in_review`'s
 feedback scan before it records anything, a report refresh before its receipt refusals, the resume roads before any
 session is resumed in one — a body edit's resume before its notice, and a change-request handoff and its recovery before
-everything that branch question guards (`implementing/worktree._admitted_resume`) — a resumed question or discussion
+everything that branch question guards (`dev_session/worktree._admitted_resume`) — a resumed question or discussion
 round before its agent runs, the conflict stage before it works in one, an accepted plan handoff before it writes or
 spends its marker and before the move that resets the tree, an interrupted squash's recovery before it parks, resets,
 or recommits anything, a settled squash handoff before it settles, drops, or spends its record on the move to
@@ -2168,7 +2168,7 @@ The keys that matter for the state machine fall into a few groups:
   return a report-producing road finished, so a later tick can hand its report to the transaction above instead of
   asking an agent to write it again. The implementing stage's shared developer coordinator takes one as the first
   implementation or an implementing resume -- a human reply's, or an `/orchestrator continue` retry's -- returns, an
-  ordinary unpaused return included (`stages/implementing/completion_roads.py`), and the run's own disposition hands
+  ordinary unpaused return included (`dev_session/completion_roads.py`), and the run's own disposition hands
   it on; so it does as the developer a reviewer's change request hands its fix to returns, on the `requested_changes`
   road under `workflow:fixing` -- the run the request's handoff launches (`stages/validating/fix_road.py`), frozen
   over the request as handed, `pr_number`, and `pending_fix_reviewer_comment_id`, and the resume a reply or a
@@ -2180,7 +2180,7 @@ The keys that matter for the state machine fall into a few groups:
   (`stages/fixing/roads.py`), frozen over `pending_fix_at`, the `pending_fix_*_ids` lists, `pr_number`, the
   code-publication receipt, and the pull request's three readers, its `watermarks` the batch its prompt quoted and its
   `spends` the reset round and cleared bookmarks; and so it does as a requirements-drift resume returns, on the
-  `requirements_drift` road (`stages/implementing/drift_road.py`) -- the body edit `implementing`, `validating`,
+  `requirements_drift` road (`dev_session/drift_road.py`) -- the body edit `implementing`, `validating`,
   `in_review`, or `resolving_conflict` resumes the session on, the reply `validating` reads as the rest of a drift
   park or an owed report, and the reply a conflict park owing a report is answered with -- frozen over `pr_number`,
   the code-publication receipt (save on `resolving_conflict`, whose lease names the head instead), the settled
@@ -2289,7 +2289,7 @@ The keys that matter for the state machine fall into a few groups:
   alone and never from a log, analytics, a native session, a trajectory, or a host record: applicable, it is handed,
   admitted, to the owner of its road -- the implementing stage's for the first implementation and its resumes, which
   finishes it with no developer run, the capture handed on or withdrawn only once its admission reads again behind the
-  strict edit's walk to the comment (`stages/implementing/captured_rereads.py`), a reply or continue answering a
+  strict edit's walk to the comment (`dev_session/captured_rereads.py`), a reply or continue answering a
   requirements-drift park included; the fixing stage's for a reviewer's change request's `requested_changes` road
   (`stages/fixing/captured_fixes.py`), which finishes the direct round through `requested_changes._finish_requested_fix`
   and a parked round's resume through its own roads, each only once its reviewed subject reads again, with no developer
@@ -2301,7 +2301,7 @@ The keys that matter for the state machine fall into a few groups:
   reading's watermarks, which record the baseline -- and finishes it through that stage's own drift disposition, on
   the round it counts, resets, or hands on and, on `resolving_conflict`, the frozen lease, the capture handed on or
   withdrawn only once its admission reads again behind every request that disposition took, the strict edit's walk
-  to the comment last, right before the edit goes out (`stages/implementing/captured_rereads.py`,
+  to the comment last, right before the edit goes out (`dev_session/captured_rereads.py`,
   `github/edit_questions.py`); the validating stage's for a `report_refresh` capture
   (`stages/validating/captured_refresh.py`), which -- for a refresh entered over a proved squash or docs lineage --
   proves that lineage again and re-reads the approved report where it settled first, a refutation retiring the
@@ -2597,13 +2597,13 @@ The keys that matter for the state machine fall into a few groups:
   ahead of the generic continue
   classifier, since a content-free `/orchestrator continue` on it means "take the reading again" rather than the
   guidance a park needing a real answer would be refused for. While it stands, a fresh batch of nothing but bare
-  continues is that road's alone (`late_measurement_reply._reserved_for_the_measurement_park`), and both roads
+  continues is that road's alone (`dev_session/reserved_replies._reserved_for_the_measurement_park`), and both roads
   behind it hand the whole tick back rather than spending one: the one batch they share is read after the road above
   it returned, so a
   command landing between the two reads is in that batch and in nobody else's — refused and consumed past its refusal
   by the classifier, or fed to a developer as guidance by the resume. Deferred entire, the next poll reads the same
   batch and re-measures the pair on it. The reservation is asked of the replies a resume would deliver
-  (`implementing/parked_replies.py`), since that is the read the retry itself takes: asked of any other batch, a tick
+  (`dev_session/parked_replies.py`), since that is the read the retry itself takes: asked of any other batch, a tick
   would defer what the road it deferred to then refuses. It is also the one of them a tick can retire with no
   answer at all, and under a label it is never taken on: a park standing over a record whose split has already
   become children is the
@@ -4551,7 +4551,7 @@ The keys that matter for the state machine fall into a few groups:
   starts at the mark instead, crosses our own comments, and stops at the first that is not. The bounded run-limit notice
   can follow such a comment, a reply a refused resume was handed, and a receipt follows the command it answered when
   that command is answered again after a lost write. The command is left unread with its receipt on the thread, and
-  later readers cut a bare one out: the `workflow:implementing` roads through `implementing/parked_replies.py` (so a
+  later readers cut a bare one out: the `workflow:implementing` roads through `dev_session/parked_replies.py` (so a
   later bare `/orchestrator continue` is still the retry or refusal it would be alone, and it is no last word on the
   authorization park), the frozen reply batch on both stages, the in_review seed walk at approval, and the in_review and
   fixing feedback scans.
@@ -4605,7 +4605,7 @@ that way is read fail-closed -- `null`, not an object, `session_ids` not a list 
 a string nor null, a `recovery_pending` that is not a boolean: every id it still names stays retired (a lone string in
 `session_ids` included), and recovery is owed whatever its flag says, until a write spells it readable again -- the pin
 clear a resume owed a fresh conversation makes, or the pin of the distinct conversation that recovers.
-Its lifecycle, all on `stages/implementing/session_retirement.py`:
+Its lifecycle, all on `dev_session/session_retirement.py`:
 
 - **Retired.** The retirement records the conversation's id -- or, where the failed run named none, the id
   `dev_session_id` holds, on the tick's state and on the reading its guarded commit lands over, so no pin is cleared
@@ -4621,14 +4621,14 @@ Its lifecycle, all on `stages/implementing/session_retirement.py`:
   on the tick's state as the comment now holds them, the rest of its staging left alone, so a write the tick does make
   keeps an id another road retired since it read. The record does not decide THAT a conversation failed: whatever
   retires one names the conversation and the reason. What retires one live is an Antigravity account quota
-  (`stages/implementing/quota_retirement.py`), asked as every developer attempt returns -- a first spawn, a resume,
+  (`dev_session/quota_retirement.py`), asked as every developer attempt returns -- a first spawn, a resume,
   and the AGY command continuation alike -- and landed through that guarded commit before the result is handed back,
   under the reason `agent_session_limit`: the conversation the failure names, or the one the attempt was launched to
   resume where it names none, or none at all for a fresh spawn that returned none -- the pinned id then -- which still
   owes the fresh one. A shutdown-sweep kill, a Claude quota notice, and every other failure retire nothing. Where that
   commit refuses or goes unanswered the tick is held as a live pause holds it -- its state withheld from the whole-state
   writer, so nothing goes out over the comment -- and the retirement is owed from a record the host keeps beside the
-  issue's writer claim (`stages/implementing/quota_record.py`), which a restarted poller reads too: every Antigravity
+  issue's writer claim (`dev_session/quota_record.py`), which a restarted poller reads too: every Antigravity
   launch arms it first, and is refused where the host will not take that, so a stop is owed on the host before it is
   known; its return settles it, or resolves it to the conversation a quota stopped. An arming nothing resolved, like a
   record that will not read, names no retirement a poller can land, so it holds every later launch until the poller
@@ -4816,7 +4816,7 @@ charge is written on, and the caller's own `PinnedState` — and the parameter i
 raises a `TypeError` before anything is charged or invoked rather than quietly spending runs nothing counts. Eight call
 sites pass one: the decomposer's fresh, resumed, and manifest-correction runs, the late adjudicator, the question round,
 the discussion round, the reviewer, and the developer, whose fresh and resumed launches share the one in
-`stages/implementing/developer_run.py`.
+`dev_session/developer_run.py`.
 [`tests/workflow/engine/test_spent_ledger_spawns.py`](../../tests/workflow/engine/test_spent_ledger_spawns.py) drives
 five of the stage handlers against a spent ledger -- decomposing, validating, question, discussion, and implementing --
 so one of those that spawned past the ledger is caught as a spawn that happened; the late adjudicator has a case of its
@@ -5077,8 +5077,8 @@ rather than preserving.
   They are durable because each tick decides from the pinned comment it reads, and a count held only in memory is lost
   to a restart or a crash, which would leave a permanently broken pair re-read without bound — and the ceiling a bounded
   retry is held to is `_MEASUREMENT_MISSES_BEFORE_PARK` (3), spelled on
-  [`orchestrator/workflow/stages/implementing/state.py`](../../orchestrator/workflow/stages/implementing/state.py)
-  beside the silent-park bound. Only the two steps that name the TRANSPORT are counted against it — `base_unreadable`
+  [`orchestrator/workflow/stages/implementing/state.py`](../../orchestrator/workflow/stages/implementing/state.py).
+  Only the two steps that name the TRANSPORT are counted against it — `base_unreadable`
   and `base_absent`, a remote that would not answer for the base branch and a fetch that did not bring the object back
   — because those are the ones that clear themselves. Misses 1 through 3 write the pair and the incremented count,
   emit the typed `late_failure`, log at WARNING and stop, with no `awaiting_human`, no `park_reason`, no comment and no

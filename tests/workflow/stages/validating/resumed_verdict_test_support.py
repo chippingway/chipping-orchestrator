@@ -25,12 +25,12 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import developer_run as _developer_run
 from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     run_ledger as _run_ledger,
     run_ledger_values as _run_ledger_values,
 )
-from orchestrator.workflow.stages.implementing import developer_run as _developer_run
 from orchestrator.workflow.stages.validating import handler as _validating
 from orchestrator.workflow.state import stage_name
 from tests.support.fakes import FakeComment, FakeUser

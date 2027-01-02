@@ -15,12 +15,12 @@ from __future__ import annotations
 
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
     completion_routes as _routes,
 )
-from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.stages.validating import models as _models
 from orchestrator.workflow.state import WorkflowLabel
 

@@ -16,12 +16,12 @@ import logging
 from collections.abc import Callable
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import state as _dev_state
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
     review_verdict_records as _verdict_records,
 )
-from orchestrator.workflow.stages.implementing import state as _implementing_state
 from orchestrator.workflow.stages.validating import (
     review_claims as _claims,
     review_comment as _review_comment,
@@ -36,7 +36,7 @@ from orchestrator.workflow.state import stage_name
 
 log = logging.getLogger("orchestrator.workflow")
 
-_PARK_EXECUTION_FAILED = _implementing_state._PARK_EXECUTION_FAILED
+_PARK_EXECUTION_FAILED = _dev_state._PARK_EXECUTION_FAILED
 
 # The park's write: the verdict it drops and the anchor it puts back go down beside its flags.
 PARK = _commits.ReportWrite(

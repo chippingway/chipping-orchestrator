@@ -11,11 +11,11 @@ from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import state as _base_sync_state
+from orchestrator.workflow.dev_session import worktree as _dev_worktree
 from orchestrator.workflow.engine import (
     comments as _comments,
     run_grant_request as _run_grant_request,
 )
-from orchestrator.workflow.stages.implementing import worktree as _dev_worktree
 from orchestrator.workflow.stages.in_review import (
     fixing_route as _fixing_route,
     models as _models,

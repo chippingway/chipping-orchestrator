@@ -8,22 +8,14 @@ from types import MappingProxyType
 from unittest import mock
 
 from orchestrator import config
-from orchestrator.agents import runner as _agent_runner
-from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.labels import BACKLOG_LABEL, PAUSED_LABEL
-from orchestrator.workflow.engine import (
-    retry_budget as _retry_budget,
-)
-from orchestrator.workflow.stages.implementing import (
-    resume as _implementing_resume,
-    resume_request as _resume_request,
-    retry_cap as _implementing_retry_cap,
-)
+from orchestrator.workflow.engine import retry_budget as _retry_budget
+from orchestrator.workflow.stages.implementing import retry_cap as _implementing_retry_cap
 from tests.support import fakes
 from tests.workflow import fixtures
+from tests.workflow.dev_session import session_test_support as _session_support
 from tests.workflow.stages import implementing_fixing_test_cases
 
-MagicMock = mock.MagicMock
 patch = mock.patch
 
 FakeComment = fakes.FakeComment
@@ -36,13 +28,10 @@ IssueScenario = implementing_fixing_test_cases.IssueScenario
 
 BACKEND_CLAUDE = fixtures.BACKEND_CLAUDE
 BACKEND_CODEX = fixtures.BACKEND_CODEX
-LABEL_DOCUMENTING = fixtures.LABEL_DOCUMENTING
 LABEL_DONE = fixtures.LABEL_DONE
 LABEL_IMPLEMENTING = fixtures.LABEL_IMPLEMENTING
-LABEL_RESOLVING_CONFLICT = fixtures.LABEL_RESOLVING_CONFLICT
 LABEL_VALIDATING = fixtures.LABEL_VALIDATING
 REVIEW_APPROVED_MESSAGE = fixtures.REVIEW_APPROVED_MESSAGE
-_FAKE_WT = fixtures._FAKE_WT
 _PatchedWorkflowMixin = fixtures._PatchedWorkflowMixin
 _TEST_SPEC = fixtures._TEST_SPEC
 _agent = fixtures._agent
@@ -51,53 +40,34 @@ _issue_branch = fixtures._issue_branch
 _open_pr_for = fixtures._open_pr_for
 _iso_hours_ago = fixtures._iso_hours_ago
 
-KEY_AWAITING_HUMAN = "awaiting_human"
-KEY_DEV_AGENT = "dev_agent"
-KEY_DEV_RESUME_COUNT = "dev_resume_count"
-KEY_DEV_SESSION_ID = "dev_session_id"
-KEY_LAST_ACTION_COMMENT_ID = "last_action_comment_id"
+KEY_AWAITING_HUMAN = _session_support.KEY_AWAITING_HUMAN
+KEY_DEV_AGENT = _session_support.KEY_DEV_AGENT
+KEY_DEV_SESSION_ID = _session_support.KEY_DEV_SESSION_ID
+KEY_LAST_ACTION_COMMENT_ID = _session_support.KEY_LAST_ACTION_COMMENT_ID
 KEY_PARK_REASON = "park_reason"
 KEY_RETRY_CAP_CONTINUED = "retry_cap_continued"
 KEY_RETRY_CAP_NOTICE = "retry_cap_notice"
 KEY_RETRY_CAP_STAGE = "retry_cap_stage"
 KEY_RETRY_COUNT = "retry_count"
-KEY_SILENT_PARK_COUNT = "silent_park_count"
 
 COMMENTS_AFTER = "comments_after"
-ENSURE_WORKTREE = "_ensure_worktree"
-RUN_AGENT = "run_agent"
+RUN_AGENT = _session_support.RUN_AGENT
 
-# The owners the checkout and the spawn answer on, so a sibling module patches
-# the module the stage calls.
-agent_runner = _agent_runner
-worktree_creation = _worktree_creation
 # The park handler the stage answers a spent budget with.
 retry_cap = _implementing_retry_cap
-RESUME_SESSION_ID = "resume_session_id"
+RESUME_SESSION_ID = _session_support.RESUME_SESSION_ID
 
-POISONED_SESSION = "poisoned-sess"
-FRESH_SESSION = "fresh-sess"
-LIVE_SESSION = "live-sess"
+POISONED_SESSION = _session_support.POISONED_SESSION
+FRESH_SESSION = _session_support.FRESH_SESSION
 UNREAD_SESSION = "sess-unread"
 
-IMPLEMENT_PROMPT_FRAGMENT = "implement the thing"
-FIX_PROMPT_FRAGMENT = "fix it"
-RESUME_PROMPT_FRAGMENT = "resuming work on GitHub issue"
-PROMPT_TOO_LONG_MESSAGE = "Prompt is too long"
-STALE_SESSION_STDERR = "Error: No conversation found with session ID: poisoned-sess\n"
-DEFAULT_SESSION = "sess-1"
-DEV_SESSION = "dev-sess"
-DONE_MESSAGE = _reported("done")
-OK_MESSAGE = _reported("ok")
-RESUME_TEXT = "go"
+RESUME_PROMPT_FRAGMENT = _session_support.RESUME_PROMPT_FRAGMENT
+STALE_SESSION_STDERR = _session_support.STALE_SESSION_STDERR
+DEFAULT_SESSION = _session_support.DEFAULT_SESSION
+DEV_SESSION = _session_support.DEV_SESSION
+DONE_MESSAGE = _session_support.DONE_MESSAGE
+OK_MESSAGE = _session_support.OK_MESSAGE
 
-SILENT_SESSION_ISSUE = 950
-STALE_SESSION_ISSUE = 960
-OVERFLOW_SESSION_ISSUE = 961
-PROACTIVE_SESSION_ISSUE = 962
-PREAMBLE_ISSUE = 963
-MISSING_SESSION_ISSUE = 964
-EMPTY_SESSION_RESULT_ISSUE = 965
 FRESH_BACKEND_ISSUE = 20
 REVIEW_BACKEND_ISSUE = 21
 DEV_FIX_BACKEND_ISSUE = 22
@@ -105,7 +75,6 @@ UNREAD_SESSION_ISSUE = 23
 HUMAN_REPLY_ID = 1100
 ACTION_COMMENT_ID = 900
 EXPIRED_WINDOW_HOURS = 25
-HIGH_RESUME_COUNT = 99
 RETRY_CAP_PARK_ISSUE = 10
 RETRY_CAP_TICKS = 3
 
@@ -119,9 +88,9 @@ PHASE_STANDING = "standing"
 
 PARK_RETRY_CAP = "retry_cap"
 STAGE_IMPLEMENTING = "implementing"
-CONTINUE_COMMAND = "/orchestrator continue"
-GUIDANCE_REPLY = "use sqlite for the cache"
-TRUSTED_AUTHOR = "geserdugarov"
+CONTINUE_COMMAND = _session_support.CONTINUE_COMMAND
+GUIDANCE_REPLY = _session_support.GUIDANCE_REPLY
+TRUSTED_AUTHOR = _session_support.TRUSTED_AUTHOR
 OUTSIDE_AUTHOR = "stranger"
 ALLOWED_AUTHORS = "ALLOWED_ISSUE_AUTHORS"
 # The two replies these scenarios are written out of: the operator's command,
@@ -132,9 +101,9 @@ RETRY_CAP_CONTINUE_ISSUE = 11
 # The two control labels that park an issue outside the state machine, so none
 # of this stage's handlers runs while one of them is on.
 HARD_SKIP_LABELS = (BACKLOG_LABEL, PAUSED_LABEL)
-CONTINUE_PR_NUMBER = 4711
-PARKED_WATERMARK = 9000
-FIRST_REPLY_ID = 9100
+CONTINUE_PR_NUMBER = _session_support.CONTINUE_PR_NUMBER
+PARKED_WATERMARK = _session_support.PARKED_WATERMARK
+FIRST_REPLY_ID = _session_support.FIRST_REPLY_ID
 GRANTED_ATTEMPTS = 1
 # The sentence a park took and an unreadable thread left unsaid.
 OWED_NOTICE = "hit retry cap (3/day) for implementing; manual intervention"
@@ -275,90 +244,3 @@ class _RetryCapContinueMixin(_RetryCapParkMixin):
         spawn.assert_called_once()
         self.assertIsNone(spawn.call_args.kwargs["options"].resume_session_id)
         return spawn
-
-
-class _SilentSessionFixtureMixin(_PatchedWorkflowMixin):
-    def _seeded_issue(self, *, silent_park_count: int):
-        gh = FakeGitHubClient()
-        issue = make_issue(SILENT_SESSION_ISSUE, label=LABEL_IMPLEMENTING)
-        gh.add_issue(issue)
-        gh.seed_state(
-            SILENT_SESSION_ISSUE,
-            dev_agent=BACKEND_CLAUDE,
-            dev_session_id=POISONED_SESSION,
-            silent_park_count=silent_park_count,
-        )
-        return gh, issue
-
-
-class _StaleSessionFixtureMixin(_PatchedWorkflowMixin):
-    def _seeded_issue(self, *, dev_agent: str = BACKEND_CLAUDE):
-        gh = FakeGitHubClient()
-        issue = make_issue(STALE_SESSION_ISSUE, label=LABEL_RESOLVING_CONFLICT)
-        gh.add_issue(issue)
-        gh.seed_state(
-            STALE_SESSION_ISSUE,
-            dev_agent=dev_agent,
-            dev_session_id=POISONED_SESSION,
-            silent_park_count=0,
-        )
-        return gh, issue
-
-
-class _OverflowSessionFixtureMixin(_PatchedWorkflowMixin):
-    def _seeded_issue(self, *, dev_agent: str = BACKEND_CLAUDE):
-        gh = FakeGitHubClient()
-        issue = make_issue(OVERFLOW_SESSION_ISSUE, label=LABEL_IMPLEMENTING)
-        gh.add_issue(issue)
-        gh.seed_state(
-            OVERFLOW_SESSION_ISSUE,
-            dev_agent=dev_agent,
-            dev_session_id=POISONED_SESSION,
-            silent_park_count=0,
-        )
-        return gh, issue
-
-
-class _ProactiveSessionFixtureMixin(_PatchedWorkflowMixin):
-    def _seeded_issue(
-        self,
-        *,
-        resume_count: int = 0,
-        dev_agent: str = BACKEND_CLAUDE,
-        sid: str | None = LIVE_SESSION,
-        **records,
-    ):
-        gh = FakeGitHubClient()
-        issue = make_issue(
-            PROACTIVE_SESSION_ISSUE,
-            label="in_review",
-            body=IMPLEMENT_PROMPT_FRAGMENT,
-        )
-        gh.add_issue(issue)
-        gh.seed_state(
-            PROACTIVE_SESSION_ISSUE,
-            dev_agent=dev_agent,
-            dev_session_id=sid,
-            silent_park_count=0,
-            dev_resume_count=resume_count,
-            **records,
-        )
-        return gh, issue
-
-    def _run_resume(self, gh, issue, *, fake_run, threshold):
-        state = gh.read_pinned_state(issue)
-        with (
-            patch.object(config, "DEV_SESSION_MAX_RESUMES", threshold),
-            patch.object(
-                _worktree_creation, ENSURE_WORKTREE, return_value=_FAKE_WT,
-            ),
-            patch.object(_agent_runner, RUN_AGENT, fake_run),
-        ):
-            _, agent_result, _ = _implementing_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
-                gh,
-                _TEST_SPEC,
-                issue,
-                state,
-                FIX_PROMPT_FRAGMENT,
-            ))
-        return state, agent_result

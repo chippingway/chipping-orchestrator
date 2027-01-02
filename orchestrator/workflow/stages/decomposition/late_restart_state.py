@@ -27,6 +27,7 @@ from orchestrator.github import (
     client as _client,
     pinned_state as _pinned_state,
 )
+from orchestrator.workflow.dev_session import session_retirement as _session_retirement, state as _dev_state
 from orchestrator.workflow.engine import (
     issue_usage as _issue_usage,
     run_ledger as _run_ledger,
@@ -41,10 +42,6 @@ from orchestrator.workflow.late_split import (
 )
 from orchestrator.workflow.late_split.models import LateGeneration
 from orchestrator.workflow.stages.decomposition import split_seeds as _split_seeds
-from orchestrator.workflow.stages.implementing import (
-    session_retirement as _session_retirement,
-    state as _dev_state,
-)
 from orchestrator.workflow.state import stage_name
 
 log = logging.getLogger("orchestrator.workflow")
@@ -90,7 +87,7 @@ _RETAINED_KEYS = (
     # The developer conversations a run showed to have FAILED. The pin and
     # `dev_agent` go with the cycle, but a backend can hand a retired id back
     # to the fresh cycle's first spawn, and only this record has the pin
-    # refuse it (`implementing/session_retirement.py`): dropped here, the
+    # refuse it (`dev_session/session_retirement.py`): dropped here, the
     # conversation retired for good would be pinned and resumed again.
     _dev_state._DEV_SESSION_RETIREMENT,
 )

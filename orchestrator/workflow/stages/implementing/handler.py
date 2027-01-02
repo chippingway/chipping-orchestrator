@@ -15,6 +15,7 @@ from github.Issue import Issue
 from orchestrator.config import models as _config_models
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session.resume_batch import _ReplyBatch
 from orchestrator.workflow.engine import (
     completion_recovery as _completion_recovery,
     drift as _engine_drift,
@@ -39,7 +40,6 @@ from orchestrator.workflow.stages.implementing import (
     read_only_relabel as _read_only_relabel,
     spawn as _spawn,
 )
-from orchestrator.workflow.stages.implementing.resume_batch import _ReplyBatch
 from orchestrator.workflow.stages.implementing.state import (
     _EDIT_OWED_BY_THE_SPAWN,
     _EDIT_OWNS_THE_TICK,

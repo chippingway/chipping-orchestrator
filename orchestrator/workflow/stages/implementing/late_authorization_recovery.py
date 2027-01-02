@@ -21,6 +21,7 @@ from orchestrator.git.worktrees import creation as _worktree_creation, naming as
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.stages.implementing import (
     checkout_recovery as _checkout_recovery,
     late_approval_reading as _late_approval_reading,
@@ -32,7 +33,7 @@ from orchestrator.workflow.stages.implementing import (
 log = logging.getLogger("orchestrator.workflow")
 
 
-_AUTHORIZATION_PARK = _late_command.PARK_UNAUTHORIZED_EXEMPTION
+_AUTHORIZATION_PARK = _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION
 
 
 def _try_recover_unauthorized_exemption_park(

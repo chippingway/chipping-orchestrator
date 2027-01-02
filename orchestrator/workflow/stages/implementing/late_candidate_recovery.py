@@ -22,6 +22,7 @@ from orchestrator.git.worktrees import creation as _worktree_creation, naming as
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session_read as _session_read
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
     checkout_recovery as _checkout_recovery,
@@ -29,7 +30,6 @@ from orchestrator.workflow.stages.implementing import (
     late_measurement_reply as _late_measurement_reply,
     late_park_state as _late_park_state,
     models as _models,
-    session_read as _session_read,
     state as _state,
 )
 

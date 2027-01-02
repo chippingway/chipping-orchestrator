@@ -381,12 +381,12 @@ Where the contract is carried:
 - **Whole** in the initial `_build_implement_prompt`, the automated-review `_build_fix_prompt`, the requirements-drift
   `_build_user_content_change_prompt`, the PR-feedback `_build_pr_comment_followup`, the human-reply resume
   `_build_human_reply_followup` (`_resume_developer_on_human_reply`, over the replies
-  `implementing/resume_batch.py` froze and recorded as delivered), the late revision's `_revision_prompt`
+  `dev_session/resume_batch.py` froze and recorded as delivered), the late revision's `_revision_prompt`
   (`decomposition/late_revision.py`), which resumes the developer against a human's guidance on an oversized
   candidate, `_DEVELOPER_CONTINUE_RETRY_PROMPT`, the retry a bare `/orchestrator continue` on a session-failure
   park resumes the developer on (`implementing/continue_command.py`, `validating/awaiting.py`), and
   `_DEVELOPER_AGY_RECOVERY_PROMPT`, the command recovery an initial AGY run that ended on an active command is resumed
-  on (`implementing/developer_run.py`). The resumes carry it whole because the transcript they continue may predate the
+  on (`dev_session/developer_run.py`). The resumes carry it whole because the transcript they continue may predate the
   contract or hold another stage's prompt. The fix and PR-feedback prompts have an item that asks only for report
   content answered in the report, with no commit for it — in the fix prompt, a missing explanation, rationale, or risk;
   the PR-feedback prompt sends a developer whose comments say a human published or updated the report to read it
@@ -401,7 +401,7 @@ Where the contract is carried:
   publication, and the receipt restriction are restated; and the outcome is the one the task below the preamble
   describes — that preamble also precedes tasks that close on markers of their own. Its conversation block is the
   caller's FROZEN, classified thread read wherever the caller holds one — the awaiting-human resumes and the explicit
-  `/orchestrator continue` retries (less the commands they consume) take it from `implementing/resume_batch.py`, and
+  `/orchestrator continue` retries (less the commands they consume) take it from `dev_session/resume_batch.py`, and
   the conflict stage's reply to a park that owes a report takes the frozen drift read its prompt is cut from, less a
   retry's commands too and with every reply past the watermark kept whole, its replies marked read by that read's
   record rather than ahead of it — so the preamble and the record of what the prompt delivered come off one reading

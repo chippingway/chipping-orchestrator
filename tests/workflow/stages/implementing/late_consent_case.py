@@ -9,7 +9,6 @@ answers off the same client rather than each spelling its own.
 """
 from __future__ import annotations
 
-from pathlib import Path
 from unittest.mock import patch
 
 from orchestrator.git.worktrees import paths as _worktree_paths
@@ -17,9 +16,9 @@ from orchestrator.github.pinned_state import (
     PinnedState,
 )
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import content_hash as _content_hash
 from orchestrator.workflow.stages.implementing import (
-    late_command as _command,
     late_gate_models as _late_gate_models,
 )
 from tests.support.fakes import FakeGitHubClient, make_issue
@@ -56,7 +55,7 @@ class _ParkedTickAssertions:
         pinned = self._pinned()
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def _assert_no_agent(self, mocks) -> None:
@@ -185,7 +184,7 @@ class _ParkedCase(
         """
         standing = {
             _pinned_keys.AWAITING_HUMAN: True,
-            _pinned_keys.PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.PARK_REASON: _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         } if parked else {}
         self.github.seed_state(_consent_payloads.ISSUE_NUMBER, **{
             _pinned_keys.LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
@@ -209,7 +208,7 @@ class _ParkedCase(
     def _pinned(self) -> dict:
         return self.github.pinned_data(_consent_payloads.ISSUE_NUMBER)
 
-    def _run_tick(self, worktree: Path = _consent_payloads.TEMP_WORKTREE_ROOT, **run_options):
+    def _run_tick(self, worktree=_consent_payloads.TEMP_WORKTREE_ROOT, **run_options):
         """Run one whole implementing tick over this parked issue.
 
         The seams the recovery hands its answer to are the real ones, which is

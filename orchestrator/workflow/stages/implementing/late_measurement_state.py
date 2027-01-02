@@ -17,6 +17,7 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
 )
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.late_split import (
     models as _late_models,
     state as _late_state,
@@ -25,8 +26,6 @@ from orchestrator.workflow.stages.implementing import (
     late_gate_models as _late_gate_models,
     state as _state,
 )
-
-PARK_MEASUREMENT_FAILED = "late_measurement_failed"
 
 # The steps a lost reading is retried quietly for, and the only two.
 _TRANSPORT_STEPS = frozenset((
@@ -52,7 +51,7 @@ def _stands_over(
         return bool(recorded.measurement_failure)
     if not gate.state.get(_pinned_keys.AWAITING_HUMAN):
         return False
-    return gate.state.get(_pinned_keys.PARK_REASON) == PARK_MEASUREMENT_FAILED
+    return gate.state.get(_pinned_keys.PARK_REASON) == _reserved_replies.PARK_MEASUREMENT_FAILED
 
 
 def _under_a_held_park(state: _pinned_state.PinnedState) -> bool:

@@ -7,10 +7,10 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator import config
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.stages.implementing import (
     continue_command as _continue_command,
     late_measurement_reply as _late_measurement_reply,
-    late_measurement_state as _late_measurement_state,
 )
 from tests.workflow.interleaving import _RacesPastTheStep
 from tests.workflow.stages.implementing import (
@@ -192,7 +192,7 @@ class LateGateContinueRaceTest(support._ParkedRetryCase, unittest.TestCase):
         """Run one tick with the retry landing the instant `step` returns."""
         self._seed(**{
             support.AWAITING_HUMAN: True,
-            support.PARK_REASON: _late_measurement_state.PARK_MEASUREMENT_FAILED,
+            support.PARK_REASON: _reserved_replies.PARK_MEASUREMENT_FAILED,
             support.LAST_ACTION_COMMENT_ID: support.PRIOR_ACTION_COMMENT_ID,
             **support.recorded_generation(),
         })

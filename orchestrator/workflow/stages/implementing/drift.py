@@ -13,6 +13,15 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    captured_report as _captured_report,
+    completion_roads as _completion_roads,
+    drift_road as _drift_road,
+    resume as _resume,
+    resume_request as _resume_request,
+    state as _dev_state,
+    worktree as _worktree,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -21,18 +30,12 @@ from orchestrator.workflow.engine import (
     usage as _usage,
 )
 from orchestrator.workflow.stages.implementing import (
-    captured_report as _captured_report,
-    completion_roads as _completion_roads,
     drift_disposition as _drift_disposition,
     drift_preflight as _drift_preflight,
-    drift_road as _drift_road,
     models as _models,
-    resume as _resume,
-    worktree as _worktree,
 )
 from orchestrator.workflow.stages.implementing.drift_models import _ImplementingDriftRun
-from orchestrator.workflow.stages.implementing.resume_request import _DevResumeRequest
-from orchestrator.workflow.stages.implementing.state import _DEV_AGENT, _EDIT_OWNS_THE_TICK
+from orchestrator.workflow.stages.implementing.state import _EDIT_OWNS_THE_TICK
 from orchestrator.workflow.state import WorkflowLabel
 
 
@@ -48,7 +51,7 @@ def _handle_user_content_drift(
     means: one whose `dev_agent` command is pinned is resumed on the edit and owns the tick, except beside an
     UNSPENT continuation. That edit, like one no command is pinned for, is the pre-session road's.
     """
-    if state.get(_DEV_AGENT) and not _retry_ledger._grant_is_unspent(state):
+    if state.get(_dev_state._DEV_AGENT) and not _retry_ledger._grant_is_unspent(state):
         _resume_dev_on_implementing_drift(gh, spec, issue, state)
         return _EDIT_OWNS_THE_TICK
     return _drift_preflight._handle_pre_session_drift(gh, spec, issue, state)
@@ -62,7 +65,7 @@ def _run_implementing_drift_resume(
     checkout: _completion_roads.RoadCheckout,
 ) -> _ImplementingDriftRun:
     answered = _drift_delivery._drift_resume_prompt(gh, issue, state)
-    resumed = _resume._resume_dev_with_text(_DevResumeRequest(
+    resumed = _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
         gh, spec, issue, state, answered.text,
         # What a fresh session behind this resume is re-grounded on too, so
         # it reads no newer thread than the record this tick settles.

@@ -17,6 +17,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import state as _dev_state
 from orchestrator.workflow.engine import (
     report_binding as _report_binding,
     report_delivery as _report_delivery,
@@ -36,8 +37,8 @@ from orchestrator.workflow.state import WorkflowLabel
 # The park reasons this write spends: what each was waiting for has happened.
 _SPENT_PARK_REASONS = frozenset((
     _state._AGENT_TIMEOUT,
-    _state._AGENT_SILENT,
-    _state._PARK_EXECUTION_FAILED,
+    _dev_state._AGENT_SILENT,
+    _dev_state._PARK_EXECUTION_FAILED,
     _report_delivery.UNDELIVERABLE_REPORT,
 ))
 
@@ -98,13 +99,13 @@ def _reset_implementing_counters(state: _pinned_state.PinnedState) -> None:
     # Published work ends the silent-park streak. A conversation retired as
     # failed stays retired, a quota stop that committed first included: its
     # record (`session_retirement`) is none of these counters.
-    state.set(_state._SILENT_PARK_COUNT, 0)
+    state.set(_dev_state._SILENT_PARK_COUNT, 0)
     # Left standing, a spent reason or watermark would mis-fire the timeout
     # recovery or a failed run's commit attribution on a later implementing hop,
     # and an undeliverable report's would read as a report still owed.
     if state.get(_pinned_keys.PARK_REASON) in _SPENT_PARK_REASONS:
         state.set(_pinned_keys.PARK_REASON, None)
-    state.set(_state._PRE_IMPLEMENT_SHA, None)
+    state.set(_dev_state._PRE_IMPLEMENT_SHA, None)
     # Left standing, the lease would pin the next publication to a head this
     # push has moved, and the debt would freeze the branch out of the base refresh.
     _late_approval_state._forget_approval(state)

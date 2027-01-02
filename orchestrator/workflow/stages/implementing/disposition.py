@@ -25,6 +25,8 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.dev_session import parks as _parks, session_read as _session_read, state as _dev_state
+from orchestrator.workflow.dev_session.captured_report import parks_beside_the_capture, pending_source
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_redelivery as _report_redelivery,
@@ -34,12 +36,9 @@ from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_park_state as _late_park_state,
     models as _models,
-    parks as _parks,
-    session_read as _session_read,
     state as _state,
     unreported_recovery as _unreported_recovery,
 )
-from orchestrator.workflow.stages.implementing.captured_report import parks_beside_the_capture, pending_source
 
 
 def _park_agent_timeout(
@@ -69,7 +68,7 @@ def _park_agent_timeout(
         keep_reason=True,
         bounded=True,
     )
-    state.set(_state._PRE_IMPLEMENT_SHA, parked.before_sha or "")
+    state.set(_dev_state._PRE_IMPLEMENT_SHA, parked.before_sha or "")
 
 
 def _try_recover_implementing_timeout_park(
@@ -91,7 +90,7 @@ def _try_recover_implementing_timeout_park(
     if wt is None or not _candidate_recovery._carries_a_late_commit(spec, state, wt):
         return _state._REASON_STUCK
     state.clear_park()
-    state.set(_state._PRE_IMPLEMENT_SHA, None)
+    state.set(_dev_state._PRE_IMPLEMENT_SHA, None)
     work = _models._AgentWork(_unreported_recovery._recovery_result(
         state,
         "(orchestrator recovery: publishing commit produced around the agent "

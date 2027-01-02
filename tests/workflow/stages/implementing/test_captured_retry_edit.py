@@ -18,8 +18,10 @@ import unittest
 from types import MappingProxyType
 
 from tests.support.fakes import FakeComment, FakeUser
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import _agent, _reported
-from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 _SESSION = "original-session"
 _COMMAND_ID = 1100

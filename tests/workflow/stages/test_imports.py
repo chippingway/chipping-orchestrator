@@ -4,9 +4,9 @@
 
 from __future__ import annotations
 
-import ast
 import pkgutil
 import unittest
+from graphlib import TopologicalSorter
 from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
@@ -14,6 +14,7 @@ from types import MappingProxyType
 from orchestrator.workflow import stages as _stages
 from orchestrator.workflow.engine import pickup as _pickup, stage_targets as _stage_targets
 from orchestrator.workflow.state import WorkflowLabel
+from tests.repository.import_test_support import every_import, names_any
 from tests.support.import_probes import probe_import
 
 _PACKAGE = "orchestrator.workflow.stages"
@@ -55,10 +56,24 @@ _HANDLER_TARGETS = MappingProxyType({
     WorkflowLabel.DISCUSSION: (f"{_PACKAGE}.discussion.handler", "_handle_discussion"),
 })
 
-# The stage packages a branch is handed between, no two of which may import
-# each other: a pair that does is one package split in two, which neither half
-# can load or move apart from.
-_HANDOFF_STAGES = frozenset(("implementing", "validating", "fixing", "conflicts"))
+# Every stage package that imports another, and the one it imports: the only such
+# edges allowed to stay, since what several stages need belongs in a package
+# below them all. An edge the source gained or lost is settled here by hand, so
+# neither goes unnoticed.
+_STAGE_EDGES = frozenset((
+    "conflicts -> implementing",
+    "conflicts -> validating",
+    "decomposition -> implementing",
+    "documenting -> implementing",
+    "documenting -> validating",
+    "fixing -> implementing",
+    "fixing -> in_review",
+    "fixing -> validating",
+    "implementing -> discussion",
+    "in_review -> implementing",
+    "in_review -> validating",
+    "validating -> implementing",
+))
 
 
 def _stage_packages() -> list[str]:
@@ -89,7 +104,7 @@ class LayeringTest(unittest.TestCase):
 
 
 class StagePackageDirectionTest(unittest.TestCase):
-    """The stage packages a branch is handed between depend one way.
+    """The stage packages import one another along the listed edges alone, and never in a ring.
 
     Read off the source at every scope, since a pair joined only inside a call
     can no more move apart than one joined at module scope. The layering check
@@ -97,35 +112,39 @@ class StagePackageDirectionTest(unittest.TestCase):
     the only spelling there is to read.
     """
 
-    def test_no_two_stage_packages_import_each_other(self) -> None:
-        reached = {stage: self._stages_named_by(stage) for stage in sorted(_HANDOFF_STAGES)}
-        self.assertTrue(any(reached.values()), msg="read no import between the stage packages")
-        for stage, named in reached.items():
-            for other in sorted(named):
-                with self.subTest(stage=stage, other=other):
-                    self.assertNotIn(stage, reached[other])
+    def test_every_stage_edge_is_listed(self) -> None:
+        edges: set[str] = set()
+        for stage, reached in self._graph().items():
+            edges.update(f"{stage} -> {named}" for named in reached)
+        for edge in sorted(edges | _STAGE_EDGES):
+            with self.subTest(edge=edge):
+                self.assertIn(edge, _STAGE_EDGES, msg="a stage imports another along an edge nobody listed")
+                self.assertIn(edge, edges, msg="no import is left along this listed edge")
+
+    def test_no_stage_reaches_itself_back(self) -> None:
+        # Stages that reach each other back, over however many packages, are one
+        # package split apart, which no part of it can load or move without.
+        # Resolving an order raises on a ring, naming the packages it runs through.
+        order = TopologicalSorter(self._graph()).static_order()
+        self.assertEqual(sorted(order), sorted(_stage_packages()))
+
+    def _graph(self) -> dict[str, frozenset[str]]:
+        """Each stage package, and the other ones its owners import from."""
+        return {stage: self._stages_named_by(stage) for stage in _stage_packages()}
 
     def _stages_named_by(self, stage: str) -> frozenset[str]:
-        """The other hand-off stages any owner of `stage` imports from, at any scope."""
-        sources = (Path(_stages.__file__).parent / stage).glob("*.py")
-        named = set().union(*(self._named_in(source) for source in sources))
-        return frozenset(
-            name.removeprefix(f"{_PACKAGE}.").partition(".")[0]
-            for name in named if name.startswith(f"{_PACKAGE}.")
-        ) & (_HANDOFF_STAGES - {stage})
+        """The other stage packages any owner of `stage` imports from, at any scope.
 
-    def _named_in(self, source: Path) -> frozenset[str]:
-        # `from stages import x` names its package by the name it takes out
-        # and `from stages.x import name` by the module, so both are kept.
-        named: set[str] = set()
-        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.ImportFrom):
-                module = node.module
-                named.add(module)
-                named.update(f"{module}.{alias.name}" for alias in node.names)
-            elif isinstance(node, ast.Import):
-                named.update(alias.name for alias in node.names)
-        return frozenset(named)
+        An import of the package above them loads its marker and no stage, so
+        it names none.
+        """
+        sources = (Path(_stages.__file__).parent / stage).rglob("*.py")
+        named = {target for source in sources for target in every_import(source)}
+        below = frozenset(
+            target.removeprefix(f"{_PACKAGE}.").partition(".")[0]
+            for target in named if names_any(target, (_PACKAGE,))
+        )
+        return below.intersection(_stage_packages()) - {stage}
 
 
 class OwnerTreeImportSiteTest(unittest.TestCase):
