@@ -29,12 +29,16 @@ from __future__ import annotations
 import unittest
 
 from orchestrator.git.base_sync import persistence as _persistence
-from tests.git.base_sync import journey_push_support as windows
-from tests.git.base_sync.journey_adjudication_support import _authorizes, replies
-from tests.git.base_sync.journey_assertions import ADJUDICATOR, KEY_REWRITE_DEBT, REVIEWER
-from tests.git.base_sync.journey_handoff_support import ADJUDICATED_TWICE, ChangedContributionJourney, spawned_roles
-from tests.git.base_sync.journey_push_support import crash_at
-from tests.git.base_sync.journey_stranded_support import PARK_STRANDED, STRANDED_NOTICE, StrandedJourney
+from tests.workflow.auto_rebase import journey_push_support as windows
+from tests.workflow.auto_rebase.journey_adjudication_support import _authorizes, replies
+from tests.workflow.auto_rebase.journey_assertions import ADJUDICATOR, KEY_REWRITE_DEBT, REVIEWER
+from tests.workflow.auto_rebase.journey_handoff_support import (
+    ADJUDICATED_TWICE,
+    ChangedContributionJourney,
+    spawned_roles,
+)
+from tests.workflow.auto_rebase.journey_push_support import crash_at
+from tests.workflow.auto_rebase.journey_stranded_support import PARK_STRANDED, STRANDED_NOTICE, StrandedJourney
 from tests.workflow.fixtures import LABEL_DECOMPOSING, LABEL_DOCUMENTING, LABEL_IN_REVIEW
 
 # The park a settlement takes over a pull request somebody moved.

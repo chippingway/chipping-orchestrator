@@ -8,14 +8,18 @@ Nothing is decided here: what a permit is granted on is in
 """
 from __future__ import annotations
 
+import logging
+
 from orchestrator.git.base_sync import transfer_values as _transfer_values
 from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseRecoveryContext,
     _PendingRewrite,
 )
-from orchestrator.git.base_sync.state import log
 from orchestrator.git.measurement import commits as measurement_commits
+from orchestrator.workflow.late_split import exemption_reading as _exemption_reading, rewrite_values as _rewrite_values
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _rewritten_by_the_rebase(
@@ -44,10 +48,6 @@ def _rewritten_by_the_rebase(
     head the force-push behind this is pinned to, and not always the commit the
     exemption names (`late_transfer._put_back`).
     """
-    from orchestrator.workflow.late_split import (
-        exemption_reading as _exemption_reading,
-        rewrite_values as _rewrite_values,
-    )
     identity = _exemption_reading.read_semantic_identity(context.state)
     if identity is None:
         return None

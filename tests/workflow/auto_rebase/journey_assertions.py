@@ -9,7 +9,7 @@ from orchestrator.workflow.late_split import (
     rewrite_values as _rewrite_values,
 )
 from orchestrator.workflow.stages.implementing import late_publication_state as _late_publication_state
-from tests.git.base_sync.exemption_git_support import ISSUE, events_of
+from tests.workflow.auto_rebase.exemption_git_support import ISSUE, events_of
 from tests.workflow.auto_rebase.real_git_test_support import PR_BRANCH, PR_NUMBER
 from tests.workflow.fixtures import LABEL_DECOMPOSING, LABEL_VALIDATING
 

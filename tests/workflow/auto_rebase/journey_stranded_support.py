@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from orchestrator.git.base_sync import persistence as _persistence
 from orchestrator.workflow.engine import comments as _comments, content_hash as _content_hash
-from tests.git.base_sync.journey_adjudication_support import replies
-from tests.git.base_sync.journey_handoff_support import ChangedContributionJourney
-from tests.git.base_sync.journey_push_support import BEFORE_THE_HANDOFF
+from tests.workflow.auto_rebase.journey_adjudication_support import replies
+from tests.workflow.auto_rebase.journey_handoff_support import ChangedContributionJourney
+from tests.workflow.auto_rebase.journey_push_support import BEFORE_THE_HANDOFF
 
 # The park an earlier build's dispatcher stranded a pair under, and what its
 # notice asked for: a reply, with anything in it.

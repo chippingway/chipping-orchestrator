@@ -36,7 +36,9 @@ from orchestrator.workflow.late_split import (
     rewrite_values as _rewrite_values,
 )
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.base_sync.exemption_test_support import (
+from tests.git.base_sync.sync_test_support import _diverged, _git_result
+from tests.workflow.auto_rebase import refresh_test_support as _support
+from tests.workflow.auto_rebase.exemption_test_support import (
     ACCEPTED_BASE_SHA,
     ACCEPTED_DIGEST,
     ACCEPTED_SHA,
@@ -45,8 +47,6 @@ from tests.git.base_sync.exemption_test_support import (
     adjudicated,
     readings,
 )
-from tests.git.base_sync.sync_test_support import _diverged, _git_result
-from tests.workflow.auto_rebase import refresh_test_support as _support
 from tests.workflow.auto_rebase.refresh_scenarios import (
     PUSH_PATCH,
     _clean_rebase_scenario,

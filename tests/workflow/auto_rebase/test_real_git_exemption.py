@@ -26,7 +26,8 @@ from orchestrator.workflow.late_split import (
     rewrite_reading as _rewrite_reading,
     rewrite_values as _rewrite_values,
 )
-from tests.git.base_sync.exemption_git_support import (
+from tests.support.git_sandbox import LocalTransport
+from tests.workflow.auto_rebase.exemption_git_support import (
     BASE_EDIT,
     FORGED_FILE,
     SHARED_FILE,
@@ -36,7 +37,6 @@ from tests.git.base_sync.exemption_git_support import (
     events_of,
     forged_base,
 )
-from tests.support.git_sandbox import LocalTransport
 from tests.workflow.fixtures import (
     LABEL_DECOMPOSING,
     LABEL_VALIDATING,

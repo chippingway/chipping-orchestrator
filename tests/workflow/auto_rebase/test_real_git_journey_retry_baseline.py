@@ -17,11 +17,11 @@ from __future__ import annotations
 
 import unittest
 
-from tests.git.base_sync.journey_adjudication_support import replies
-from tests.git.base_sync.journey_assertions import ADJUDICATOR
-from tests.git.base_sync.journey_handoff_support import spawned_roles
-from tests.git.base_sync.journey_push_support import AFTER_THE_HANDOFF, crash_at
-from tests.git.base_sync.journey_stranded_support import StrandedJourney, reads_a_bare_continue
+from tests.workflow.auto_rebase.journey_adjudication_support import replies
+from tests.workflow.auto_rebase.journey_assertions import ADJUDICATOR
+from tests.workflow.auto_rebase.journey_handoff_support import spawned_roles
+from tests.workflow.auto_rebase.journey_push_support import AFTER_THE_HANDOFF, crash_at
+from tests.workflow.auto_rebase.journey_stranded_support import StrandedJourney, reads_a_bare_continue
 from tests.workflow.engine.drift_test_support import continue_counting_hash
 
 # The park a late adjudication takes over requirements that moved under its candidate.

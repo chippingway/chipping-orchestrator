@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import unittest
 
-from tests.git.base_sync import journey_push_support as windows
-from tests.git.base_sync.journey_adjudication_support import adjudicates_once
-from tests.git.base_sync.journey_assertions import (
+from tests.workflow.auto_rebase import journey_push_support as windows
+from tests.workflow.auto_rebase.journey_adjudication_support import adjudicates_once
+from tests.workflow.auto_rebase.journey_assertions import (
     CLEAN_REBASE,
     KEY_PENDING_PUSH_SHA,
     KEY_PENDING_REWRITE_SHA,
@@ -23,7 +23,7 @@ from tests.git.base_sync.journey_assertions import (
     RECOVERY_RELABELLED,
     JourneyAssertions,
 )
-from tests.git.base_sync.journey_git_support import OversizedJourneyRealGitFixture
+from tests.workflow.auto_rebase.journey_git_support import OversizedJourneyRealGitFixture
 
 
 class _InterruptedJourney(JourneyAssertions, OversizedJourneyRealGitFixture):

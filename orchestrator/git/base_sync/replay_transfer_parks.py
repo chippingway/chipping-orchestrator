@@ -82,8 +82,9 @@ def _park_unvouched_recovery(
 
     The road behind this refusal could reach the ordinary cumulative gate, whose
     reading is no answer for an adjudicated change
-    (`transfer_permits._permits_the_publication`) and whose own write would
-    replace a debt somebody else is owed (`transfer_publication._foreign_debt`).
+    (`workflow/auto_rebase/transfer_permits._permits_the_publication`) and whose
+    own write would replace a debt somebody else is owed
+    (`transfer_publication._foreign_debt`).
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
@@ -120,7 +121,8 @@ def _park_refused_permit_recovery(
 ) -> bool:
     """Ask for the guarded rollback when the permit for an unpushed replay refuses.
 
-    Why it is not measured instead is `transfer_permits._permits_the_publication`'s.
+    Why it is not measured instead is
+    `workflow/auto_rebase/transfer_permits._permits_the_publication`'s.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(
@@ -157,10 +159,10 @@ def _park_unproven_replay_recovery(
 
     The attempt died between `git rebase` and the write that names what it
     produced, and the evidence a permit would prove the replay by will not
-    assemble (`transfer_evidence._reconstructed`). There is nothing left to prove
-    the head by, and the road behind this one is the ordinary cumulative
-    reading, which answers a different question: a count says how big a
-    change is, never whose it is.
+    assemble (`workflow/auto_rebase/transfer_evidence._reconstructed`). There is
+    nothing left to prove the head by, and the road behind this one is the
+    ordinary cumulative reading, which answers a different question: a count
+    says how big a change is, never whose it is.
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(

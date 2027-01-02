@@ -115,9 +115,9 @@ The map is split by area, and each page below is where the owners of the package
   `runtime/`, `service/`, `config/`, `settings/`, `typed_values/`, `github/`, `agents/`, `scheduler/`, `git/`, and
   `skills/`.
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
-  owners, the `auto_rebase/` owners that decide which branches the base refresh may touch and that start and refuse the
-  rebase of a published one, the `engine/` owners one tick is composed of, the `late_split/` domain the late size gate
-  is defined by, and the nine stage subpackages the label dispatch routes into.
+  owners, the `auto_rebase/` owners that decide which branches the base refresh may touch and that start, license, and
+  refuse the rebase of a published one, the `engine/` owners one tick is composed of, the `late_split/` domain the late
+  size gate is defined by, and the nine stage subpackages the label dispatch routes into.
 - [`architecture/observability-modules.md`](architecture/observability-modules.md) — `observability/`: the analytics
   sink and everything downstream of it, the usage parser, the Streamlit analytics page, and the file-backed
   trajectory viewer, together with the two `streamlit run` targets under `apps/` that compose the pages.
@@ -209,8 +209,8 @@ orchestrator/
   workflow/             the state machine: the label vocabularies and the
                         transition guard, the `auto_rebase/` owners that decide
                         which branches the base refresh may touch and that
-                        start and refuse the rebase of a published one, the
-                        `engine/` owners one tick is composed of, the
+                        start, license, and refuse the rebase of a published
+                        one, the `engine/` owners one tick is composed of, the
                         `late_split/` domain a late generation is recorded and
                         reported by, and nine stage subpackages holding the
                         twelve labelled handlers the dispatch routes into
@@ -522,9 +522,10 @@ step after it reads what that fetch left behind, and the sweep and the catalog e
 direct split so each fires exactly once per tick on either path. The refresh decides which worktree is synced, under
 whose claim, and by which route; a PR-having worktree's route is ordered by the base-rewrite coordinator beside it
 (`workflow/engine/base_rewrite.py`). The `workflow/auto_rebase/` owners under both make the selection, ask the gates,
-anchor and start the rebase, hand a conflicted one to its stage, and end an attempt the publication refuses or whose
-pull request is over; the git `base_sync` owners supply the rebase command, the candidate and its push, and the
-recovery's readings, refusals, and parks; every finish of what landed is the engine's ([Base
+anchor and start the rebase, hand a conflicted one to its stage, assemble the evidence its transfer permit is granted on
+and ask that permit for a recovery, and end an attempt the publication refuses or whose pull request is over; the git
+`base_sync` owners supply the rebase command, the candidate and its push, and the recovery's readings, refusals, and
+parks; every finish of what landed is the engine's ([Base
 refresh](state-machine/labels-and-state.md#base-refresh)).
 
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks
@@ -1076,7 +1077,9 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   could not show landed resets the checkout onto its anchor and parks `auto_base_rebase_push_failed`. The crash
   recovery's retry of a replay nothing published (`workflow/engine/rewrite_retry.py`) crosses the same boundary: it
   reads the candidate the attempt left, in the attempt's own terms and over the remote head its fetch verified
-  (`git/base_sync/recovery_push.py`), asks the transfer permit first where a transfer licenses the push -- a refusal
+  (`git/base_sync/recovery_push.py`), asks the transfer permit first where a transfer licenses the push
+  (`workflow/auto_rebase/transfer_permits.py`, over evidence `transfer_evidence.py` beside it re-derives where the
+  crash came before the grant) -- a refusal
   resets and parks rather than falling through to the cumulative reading, save for a replay the attempt's record names
   with no grant made before the crash, whose refused contribution the base advance changed and which is measured as
   the publication would have measured it -- and publishes and finishes exactly as the ordinary publication does. A push

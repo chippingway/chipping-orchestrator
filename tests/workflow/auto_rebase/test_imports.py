@@ -16,12 +16,14 @@ _PACKAGE = "orchestrator.workflow.auto_rebase"
 
 _HANDED_CLAIM = f"{_PACKAGE}.handed_claim"
 
-# The route an attempt takes: the owners it is started, handed on, and refused
-# through, the engine modules it is driven from, and the stages it ends in.
+# The route an attempt takes: the owners it is started, licensed, handed on, and
+# refused through, the engine modules it is driven from, and the stages it ends in.
 _ROUTE = (
     f"{_PACKAGE}.startup",
     f"{_PACKAGE}.conflicts",
     f"{_PACKAGE}.guards",
+    f"{_PACKAGE}.transfer_evidence",
+    f"{_PACKAGE}.transfer_permits",
     "orchestrator.workflow.engine",
     "orchestrator.workflow.stages",
 )
