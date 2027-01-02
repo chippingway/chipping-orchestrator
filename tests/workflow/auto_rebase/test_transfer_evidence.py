@@ -22,7 +22,6 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.git.base_sync import (
-    transfer_evidence as _transfer_evidence,
     transfer_publication as _transfer_publication,
     transfer_values as _transfer_values,
     transfers,
@@ -31,6 +30,7 @@ from orchestrator.git.measurement.models import (
     FrozenCommit,
     MeasurementFailure,
 )
+from orchestrator.workflow.auto_rebase import transfer_evidence as _transfer_evidence
 from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from tests.git.base_sync import (
     base_sync_helpers as fixtures,

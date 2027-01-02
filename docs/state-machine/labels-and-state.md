@@ -718,9 +718,10 @@ Two paths depending on whether the issue records a PR (`pr_number`), not on whet
   order they have always been asked; a replay its crash kept off the pull request is retried by the workflow
   (`workflow/engine/rewrite_retry.py`) exactly as the publication below publishes a clean rebase -- the candidate
   reading, the gate, the exact-candidate push under the anchor's lease, and the finish -- with the transfer permit
-  asked first where a transfer is the only voucher, and a push the recovery finds already landed is the workflow's
-  too (`workflow/engine/rewrite_landed.py`): observed rather than pushed again, or, for a permission still
-  outstanding, proved by the permit-only leased no-op that settles it, and handed to the same finish. A clean
+  (`workflow/auto_rebase/transfer_permits.py`) asked first where a transfer is the only voucher, and a push the
+  recovery finds already landed is the workflow's too (`workflow/engine/rewrite_landed.py`): observed rather than
+  pushed again, or, for a permission still outstanding, proved by the permit-only leased no-op that settles it, and
+  handed to the same finish. A clean
   rebase is the workflow's own publication (`workflow/engine/rewrite_publication.py`): the git owner reads the
   candidate the rebase left (`git/base_sync/rewrite_facts.py`), the size gate and the transfer permit rule on it, and
   the git owner pushes exactly that candidate (`git/base_sync/rewrite_transport.py`, force-with-lease pinned to the
@@ -4336,13 +4337,13 @@ The keys that matter for the state machine fall into a few groups:
   dropped on the rollback's rule. Even with `DECOMPOSE=off`, recovery must send both the reissued push and the
   leased no-op through the [permit check][published-gate].
   The whole journey is proved on a real repository:
-  [`tests/git/base_sync/test_real_git_journey.py`](../../tests/git/base_sync/test_real_git_journey.py) takes an
-  oversized `workflow:validating` candidate through the real gate, a `single`, and its authorization, advances the
-  base, and has the reviewer re-run over the leased replay with the exemption and receipt rotated onto it and nothing
-  measured, adjudicated, run, or said on the issue a second time; and
-  [`tests/git/base_sync/test_real_git_journey_recovery.py`](../../tests/git/base_sync/test_real_git_journey_recovery.py)
+  [`tests/workflow/auto_rebase/test_real_git_journey.py`](../../tests/workflow/auto_rebase/test_real_git_journey.py)
+  takes an oversized `workflow:validating` candidate through the real gate, a `single`, and its authorization, advances
+  the base, and has the reviewer re-run over the leased replay with the exemption and receipt rotated onto it and
+  nothing measured, adjudicated, run, or said on the issue a second time; and
+  [`tests/workflow/auto_rebase/test_real_git_journey_recovery.py`](../../tests/workflow/auto_rebase/test_real_git_journey_recovery.py)
   loses the tick at every durable boundary of that rebase and requires the next refresh to reach the same finish.
-  [`tests/git/base_sync/test_real_git_journey_handoff.py`](../../tests/git/base_sync/test_real_git_journey_handoff.py)
+  [`tests/workflow/auto_rebase/test_real_git_journey_handoff.py`](../../tests/workflow/auto_rebase/test_real_git_journey_handoff.py)
   advances the base under the file the change edits instead, so the replay contributes something else: over
   consecutive production ticks the gate adjudicates it afresh with the pull request left on the authorized head, the
   human's authorization of the replay publishes it under the lease with its report owed, and the reviewer runs on
@@ -4353,7 +4354,7 @@ The keys that matter for the state machine fall into a few groups:
   developer, while a reply that says more reaches the developer as guidance; and a park another owner left, stood
   before the gate measured the replay or after, holds the adjudication until a trusted reply stands past the
   shared watermark.
-  [`tests/git/base_sync/test_real_git_journey_retry_baseline.py`](../../tests/git/base_sync/test_real_git_journey_retry_baseline.py)
+  [`tests/workflow/auto_rebase/test_real_git_journey_retry_baseline.py`](../../tests/workflow/auto_rebase/test_real_git_journey_retry_baseline.py)
   holds that spent retry to the requirements baseline a stage recorded over a bare continue it read first: the
   current fingerprint, which leaves the continue out, covers the thread and the retry is spent -- before the handoff
   or after one whose tick was lost -- while a baseline an earlier producer spelled counting that continue is neither
@@ -5696,9 +5697,10 @@ rather than preserving.
   comment alone — no git and no request, so the issues that never earned a verdict pay nothing for a question that is
   not about them — and the answers are closed. *Nothing*: no exemption at all, which is the ordinary interrupted
   rebase. *Unrecorded*: an exemption and no permission, so the grant was still ahead of the crash and the evidence is
-  re-derived exactly as the dead tick would have taken it — both pairs, the base the REMOTE names, the anchor as the
-  lease, and the pull request and stage `pending_auto_base_rebase_rewrite_pr` / `_stage` recorded, never the ones the
-  issue reads as now. *Outstanding*: a permission for this very head whose `late_approved_sha` and lease agree with
+  re-derived exactly as the dead tick would have taken it (`workflow/auto_rebase/transfer_evidence.py`) — both pairs,
+  the base the REMOTE names, the anchor as the lease, and the pull request and stage
+  `pending_auto_base_rebase_rewrite_pr` / `_stage` recorded, never the ones the issue reads as now. *Outstanding*: a
+  permission for this very head whose `late_approved_sha` and lease agree with
   it, so the record IS the evidence and the receipt is what is still owed. *Settled*: the receipt landed and the
   exemption is already on the head, so one write has finished the transfer and a second claim about it would be a
   second move. *Unvouched*: everything else — a group this build cannot read whole, an exemption CLAIMED and not
@@ -6391,7 +6393,7 @@ every term below is asked in this fixed order, and a reading that could not be t
     grant carried forward over it would write its own reading over evidence nobody checked.
 
 **What a crash leaves.** The base refresh's journey is proved at every durable boundary on a real repository
-([`tests/git/base_sync/test_real_git_journey_recovery.py`](../../tests/git/base_sync/test_real_git_journey_recovery.py)),
+([`tests/workflow/auto_rebase/test_real_git_journey_recovery.py`](../../tests/workflow/auto_rebase/test_real_git_journey_recovery.py)),
 and every case of an unchanged contribution finishes without an agent run, a measurement, or a second adjudication, or
 parks:
 

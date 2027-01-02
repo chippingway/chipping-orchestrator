@@ -7,12 +7,18 @@ What the permit is granted on is in
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import replace as _replace
 
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
+from orchestrator.workflow.stages.implementing import (
+    late_overflow as _overflow,
+    late_records as _records,
+    late_transfer as _transfer,
 )
-from orchestrator.git.base_sync.state import log
+from orchestrator.workflow.stages.implementing.late_gate_models import _Entered
+
+log = logging.getLogger("orchestrator.base_sync")
 
 
 def _permits_the_publication(
@@ -40,12 +46,6 @@ def _permits_the_publication(
     claims are checked against it rather than against themselves. An entry that
     cannot be frozen licenses nothing.
     """
-    from orchestrator.workflow.stages.implementing import (
-        late_overflow as _overflow,
-        late_records as _records,
-        late_transfer as _transfer,
-    )
-    from orchestrator.workflow.stages.implementing.late_gate_models import _Entered
     gate = _records._gate(
         context.gh, context.spec, context.issue, context.state,
         context.worktree,

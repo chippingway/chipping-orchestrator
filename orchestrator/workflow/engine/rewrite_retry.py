@@ -20,8 +20,6 @@ from orchestrator.git.base_sync import (
     outcomes as _outcomes,
     recovery_push as _recovery_push,
     replay_transfer_parks as _replay_transfer_parks,
-    transfer_evidence as _transfer_evidence,
-    transfer_permits as _transfer_permits,
     transfers as _transfers,
 )
 from orchestrator.git.base_sync.models import (
@@ -30,6 +28,10 @@ from orchestrator.git.base_sync.models import (
 )
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
 from orchestrator.git.base_sync.transfer_values import _Handoff
+from orchestrator.workflow.auto_rebase import (
+    transfer_evidence as _transfer_evidence,
+    transfer_permits as _transfer_permits,
+)
 from orchestrator.workflow.engine import (
     rewrite_finish as _finish,
     rewrite_publication as _rewrite_publication,

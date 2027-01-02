@@ -26,9 +26,9 @@ from orchestrator.workflow.stages.implementing import (
     late_records as _late_records,
 )
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.base_sync.journey_git_support import OPERATOR
-from tests.git.base_sync.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest
 from tests.support.fakes import FakeComment, FakeUser
+from tests.workflow.auto_rebase.journey_git_support import OPERATOR
+from tests.workflow.auto_rebase.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest
 from tests.workflow.auto_rebase.real_git_test_support import PR_BRANCH
 from tests.workflow.fixtures import _agent
 

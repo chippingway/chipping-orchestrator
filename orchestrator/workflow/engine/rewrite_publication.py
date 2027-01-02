@@ -19,7 +19,6 @@ from orchestrator.git.base_sync import (
     attempts as _attempts,
     rewrite_facts as _rewrite_facts,
     rewrite_transport as _rewrite_transport,
-    transfer_evidence as _transfer_evidence,
 )
 from orchestrator.git.base_sync.models import _AutoRebaseContext
 from orchestrator.git.base_sync.rewrite_handoffs import (
@@ -29,7 +28,7 @@ from orchestrator.git.base_sync.rewrite_handoffs import (
     _RewriteRefusal,
 )
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.workflow.auto_rebase import guards as _guards
+from orchestrator.workflow.auto_rebase import guards as _guards, transfer_evidence as _transfer_evidence
 from orchestrator.workflow.engine import rewrite_finish as _finish, rewrite_takeover as _takeover
 from orchestrator.workflow.engine.rewrite_finish_models import LandedFinish
 from orchestrator.workflow.stages.implementing import (
@@ -179,7 +178,7 @@ def _entered(
     checkout that moved between the reading and the gate's is refused before
     anything reaches the remote. No developer ran on this tick, which is what
     `reconciling` says. The rewrite is the evidence a transfer permit is
-    granted on, assembled by the git owner that reads it; a permit that refuses
+    granted on, assembled by `auto_rebase/transfer_evidence`; a permit that refuses
     leaves the candidate to the cumulative measurement.
     """
     anchor = candidate.original_head

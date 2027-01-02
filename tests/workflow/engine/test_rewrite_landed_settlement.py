@@ -16,9 +16,9 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git.base_sync import (
     landed_recovery as _landed_recovery,
     recovery_push as _recovery_push,
-    transfer_permits as _transfer_permits,
     transfers,
 )
+from orchestrator.workflow.auto_rebase import transfer_permits as _transfer_permits
 from orchestrator.workflow.engine import rewrite_finish as _finish, rewrite_landed as _rewrite_landed
 from orchestrator.workflow.stages.implementing import late_push as _late_push
 from tests.git.base_sync import (

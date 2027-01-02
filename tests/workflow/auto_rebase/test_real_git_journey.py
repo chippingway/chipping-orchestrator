@@ -24,11 +24,11 @@ import unittest
 
 from orchestrator.workflow.engine import verification_settlement_state as _evidence_settlement
 from orchestrator.workflow.late_split import exemption_reading as _exemption_reading
-from tests.git.base_sync.exemption_git_support import events_of
-from tests.git.base_sync.journey_adjudication_support import adjudicates_once
-from tests.git.base_sync.journey_assertions import CLEAN_REBASE, KEY_REWRITE_DEBT, REVIEWER, JourneyAssertions
-from tests.git.base_sync.journey_git_support import OversizedJourneyRealGitFixture
-from tests.git.base_sync.journey_push_support import BEFORE_THE_REBASE
+from tests.workflow.auto_rebase.exemption_git_support import events_of
+from tests.workflow.auto_rebase.journey_adjudication_support import adjudicates_once
+from tests.workflow.auto_rebase.journey_assertions import CLEAN_REBASE, KEY_REWRITE_DEBT, REVIEWER, JourneyAssertions
+from tests.workflow.auto_rebase.journey_git_support import OversizedJourneyRealGitFixture
+from tests.workflow.auto_rebase.journey_push_support import BEFORE_THE_REBASE
 from tests.workflow.fixtures import LABEL_DOCUMENTING
 
 # A second base advance needs a commit of its own: the first one writes a

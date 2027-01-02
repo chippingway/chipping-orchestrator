@@ -20,10 +20,10 @@ from orchestrator import config
 from orchestrator.agents import runner as _agent_runner
 from orchestrator.git import branch_transport as _branch_transport
 from orchestrator.git.measurement import additions as _additions
-from tests.git.base_sync.exemption_git_support import ISSUE, AdjudicatedRebaseRealGitFixture
-from tests.git.base_sync.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest, crash_at
 from tests.support.git import run_git
 from tests.workflow.approved_squash import dispatcher_tick
+from tests.workflow.auto_rebase.exemption_git_support import ISSUE, AdjudicatedRebaseRealGitFixture
+from tests.workflow.auto_rebase.journey_push_support import PUSH_BRANCH, PublishesToThePullRequest, crash_at
 from tests.workflow.auto_rebase.real_git_test_support import (
     ADD_COMMAND,
     ORIGIN_REMOTE,

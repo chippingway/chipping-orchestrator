@@ -114,17 +114,12 @@ _INSTALL_FACT_READER = f"{PACKAGE}.config"
 
 _BASE_SYNC = f"{PACKAGE}.git.base_sync"
 
-_LATE_OVERFLOW = f"{PACKAGE}.workflow.stages.implementing.late_overflow"
-
 _LATE_RECORDS = f"{PACKAGE}.workflow.stages.implementing.late_records"
-
-_LATE_ENTRY = f"{PACKAGE}.workflow.stages.implementing.late_gate_models._Entered"
 
 _LATE_TRANSFER = f"{PACKAGE}.workflow.stages.implementing.late_transfer"
 
-# The exemption a verdict left and the record that authorizes it to move: the
-# two halves of the evidence a base sync assembles for the rewrite it is about
-# to publish.
+# The exemption a verdict left and the record that authorizes it to move: what
+# a base sync reads to say how far an interrupted transfer got.
 _EXEMPTION = f"{PACKAGE}.workflow.late_split.exemption_reading"
 
 _REWRITES = f"{PACKAGE}.workflow.late_split.rewrite_reading"
@@ -138,7 +133,8 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # this layer, so the import waits for the call that needs it -- at module
 # scope it would be a cycle, since the workflow imports base sync back. Which
 # branches a refresh may touch, the start of a rebase, the handoff of a
-# conflicted one, the publication, the end of an attempt whose pull request is
+# conflicted one, the evidence its transfer permit is granted on and the asking
+# of that permit, the publication, the end of an attempt whose pull request is
 # over, and every finish of what landed -- the ordinary one, the recovery's
 # retry, and a push the recovery found already landed -- are the workflow's
 # own, so nothing here enters the size gate or the finish from below: the debt
@@ -146,16 +142,10 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # nowhere in this layer.
 #
 # The rebase is also a rewrite of whatever the branch stood on, so the transfer
-# seam is reached from two places: the owners that assemble the evidence a
-# permit is granted on and classify how far an interrupted transfer got --
-# which read the exemption, the permission, and the receipt and debt beside
-# them -- and the reset-and-park tail, which drops the permission and the
-# approval its rollback will never spend. The first also ASKS that permit,
-# ahead of the gated push a recovery's retry or settlement makes rather than
-# through it, since the gate answers a refusal with the cumulative reading and
-# a road finishing a publication may not fall back on one; the entry it is
-# asked over is frozen through the same owner every other publication freezes
-# one through.
+# seam is reached from two places: the owners that classify how far an
+# interrupted transfer got -- which read the exemption, the permission, and the
+# receipt and debt beside them -- and the reset-and-park tail, which drops the
+# permission and the approval its rollback will never spend.
 #
 # Every auto-rebase park, and a recovery's clear, abandonment, or record of a
 # gate's hold, lands as the attempt's checkpoint through the tick-state guarded
@@ -187,11 +177,7 @@ _CALL_TIME_HOPS = MappingProxyType({
         f"{PACKAGE}.workflow.stages.decomposition.late_relabel",
     ),
     f"{_BASE_SYNC}.transfers": (_EXEMPTION, _REWRITES, _REWRITE_VALUES),
-    f"{_BASE_SYNC}.transfer_permits": (
-        _LATE_OVERFLOW, _LATE_RECORDS, _LATE_TRANSFER, _LATE_ENTRY,
-    ),
     f"{_BASE_SYNC}.transfer_values": (_REWRITE_VALUES,),
-    f"{_BASE_SYNC}.transfer_evidence": (_EXEMPTION, _REWRITE_VALUES),
     f"{_BASE_SYNC}.transfer_attempts": (_EXEMPTION,),
     f"{_BASE_SYNC}.transfer_publication": (
         f"{PACKAGE}.workflow.stages.implementing.late_approval_reading",

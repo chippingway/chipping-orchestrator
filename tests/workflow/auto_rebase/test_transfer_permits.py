@@ -6,10 +6,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import (
-    transfer_permits as _transfer_permits,
-)
 from orchestrator.git.verification import status as _worktree_status
+from orchestrator.workflow.auto_rebase import transfer_permits as _transfer_permits
 from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from orchestrator.workflow.stages.implementing import (
     late_transfer as _transfer,

@@ -1,9 +1,9 @@
 # Workflow modules
 
 This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that decide which
-branches the base refresh may touch and that start and refuse the rebase of a published one, the `engine/` owners one
-tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages the label
-dispatch routes into. It is split out of
+branches the base refresh may touch and that start, license, and refuse the rebase of a published one, the `engine/`
+owners one tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages the
+label dispatch routes into. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
@@ -56,7 +56,7 @@ see, and is called out as such.
   `tests/workflow/test_imports.py` holds the two notice owners to naming no stage owner.
 - **A stage reads the handed claim without the route.** `tests/workflow/auto_rebase/test_imports.py` reads which
   `auto_rebase/` owners the stages name off their source, and holds a fresh import of each to loading no engine or
-  stage module and none of the owners an attempt is started and refused through.
+  stage module and none of the owners an attempt is started, licensed, and refused through.
 - **Operator log channels, spelled literally.** The engine, `late_split/`, and stage owners report on
   `orchestrator.workflow`, `workflow/transition_guard.py` on `orchestrator.state_machine`, and
   `engine/base_refresh.py` and the `auto_rebase/` owners on `orchestrator.base_sync`, the channel of every git
@@ -91,8 +91,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the rewrite evidence read
   transition_guard.py       the same-label allowance and off/warn/enforce write guard, with strict rejection details and
                             the literal `orchestrator.state_machine` channel operators filter on
-  auto_rebase/              which branches the base refresh may touch, and one attempt at rebasing a published branch,
-                            from its gates and its anchor to a refusal ahead of its push
+  auto_rebase/              which branches the base refresh may touch, and one attempt at rebasing a published branch:
+                            its gates and anchor, the conflict handoff and refusals ahead of its push, and the evidence
+                            an exemption's transfer onto the replay is granted on, with the permit a recovery asks over
+                            it
     refresh_selection.py    which discovered directories name an issue, whether that issue reads at all, and the order
                             the refusals that end a sync before any rewrite are asked in
     frozen.py               which records and parks hold a checkout still; when each does, and what ends it, is under
@@ -107,6 +109,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             write the conflict and validating stages both retire it with
     guards.py               the no-op completion and the unreadable-HEAD, dirty-tree, and failed-push refusals the
                             engine's publication ends an attempt with
+    transfer_evidence.py    rebase contribution and publication evidence over the remote-frozen base; recovery requires
+                            the pending attempt to vouch for its actual checkout before reconstructing a grant
+    transfer_permits.py     freeze the current publication entry and ask its transfer permit ahead of the engine's retry
+                            of a recovered replay or the leased no-op that receipts a landed one
     terminal_handoff.py     the end of an attempt whose PR merged or closed: the attempt and its debt dropped and its
                             permission settled or dropped, in one write landed as the attempt's checkpoint
     recovery_holds.py       what no recovery road reaches: the reset and park over a checkout whose base lag cannot be
@@ -1521,6 +1527,9 @@ workflow/                   publishes labels, transition guards, and the lazy pe
   engine's publication, which ends an attempt it refuses through `guards`. `eligibility` hands an anchor under a label
   the refresh does not drive to `git/base_sync/replay_cleanup.py`, and one whose pull request is over to
   `terminal_handoff`.
+- **A transfer's evidence and permit.** The engine's publication and its retry take the rewrite they hand the size gate
+  from `transfer_evidence`, and the retry and the recovery of a push already landed ask `transfer_permits` ahead of that
+  gate. The contexts both are handed, and the handoff values the evidence is decided on, are `git/base_sync`'s.
 - **Held anchors.** `recovery_holds` reads the refusals the dispatch hold releases for off `refresh_selection` and
   `frozen`, and answers a held anchor through `git/base_sync/replay_cleanup.py` and `replay_publication_parks.py`. The
   dispatcher reaches it through `engine/dispatch_anchor.py`, and the recovery through `engine/rewrite_recovery.py` over

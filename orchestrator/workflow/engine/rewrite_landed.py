@@ -29,7 +29,6 @@ from orchestrator.git.base_sync import (
     replay_publication_parks as _replay_publication_parks,
     replay_transfer_parks as _replay_transfer_parks,
     rewrite_transport as _rewrite_transport,
-    transfer_permits as _transfer_permits,
     transfers as _transfers,
 )
 from orchestrator.git.base_sync.checkpoints import _lands_the_checkpoint
@@ -39,6 +38,7 @@ from orchestrator.git.base_sync.models import (
 )
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
 from orchestrator.git.base_sync.transfer_values import _Handoff
+from orchestrator.workflow.auto_rebase import transfer_permits as _transfer_permits
 from orchestrator.workflow.engine import (
     rewrite_finish as _finish,
     rewrite_landing_moved as _landing_moved,
