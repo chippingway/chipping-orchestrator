@@ -14,13 +14,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from orchestrator.git.base_sync import (
-    attempt_records as _attempt_records,
-    attempts as _attempts,
-    rewrite_facts as _rewrite_facts,
-    rewrite_transport as _rewrite_transport,
-)
-from orchestrator.git.base_sync.models import _AutoRebaseContext
+from orchestrator.git.base_sync import rewrite_facts as _rewrite_facts, rewrite_transport as _rewrite_transport
 from orchestrator.git.base_sync.rewrite_handoffs import (
     _LandedRewrite,
     _RewriteAttempt,
@@ -28,7 +22,13 @@ from orchestrator.git.base_sync.rewrite_handoffs import (
     _RewriteRefusal,
 )
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.workflow.auto_rebase import guards as _guards, transfer_evidence as _transfer_evidence
+from orchestrator.workflow.auto_rebase import (
+    attempt_records as _attempt_records,
+    attempts as _attempts,
+    guards as _guards,
+    transfer_evidence as _transfer_evidence,
+)
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.engine import rewrite_finish as _finish, rewrite_takeover as _takeover
 from orchestrator.workflow.engine.rewrite_finish_models import LandedFinish
 from orchestrator.workflow.stages.implementing import (
@@ -50,7 +50,7 @@ def publishes(context: _AutoRebaseContext, anchor: str) -> None:
     checked, and the attempt is offered to the adjudication the hold may have
     left (`rewrite_takeover`), whose proof is what tells that hold from every
     other. One neither held nor landed takes the reset-and-park tail
-    (`git/base_sync/persistence._reset_clear_and_park`); one not held that the
+    (`auto_rebase/persistence._reset_clear_and_park`); one not held that the
     remote is proved standing on already sent nothing and is handed to the
     finish all the same.
     """
@@ -145,7 +145,7 @@ def _gateable(context: _AutoRebaseContext, candidate: _RewriteCandidate) -> bool
     """Whether `candidate` goes on to the gate; where not, it has gone to the no-op's clear or to a park.
 
     The replay is recorded once the two answers with no replay to name are past
-    (`git/base_sync/attempts._records_the_replay`). Past those two, a
+    (`auto_rebase/attempts._records_the_replay`). Past those two, a
     checkout git named uncommitted paths in is the dirty park whatever else the
     candidate says, since the reviewer would vote on a tree the pull request does
     not have (`auto_rebase/guards.py`); every other refusal is the

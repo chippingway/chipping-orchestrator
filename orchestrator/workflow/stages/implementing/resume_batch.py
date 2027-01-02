@@ -16,11 +16,11 @@ from dataclasses import dataclass, replace
 from github.Issue import Issue
 
 from orchestrator.agents.models import AgentResult, is_shutdown_sweep_interrupted
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     conversation_prompts as _conversation_prompts,
     delivery_fields as _delivery_fields,

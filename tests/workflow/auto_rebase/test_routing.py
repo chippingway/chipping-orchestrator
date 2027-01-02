@@ -10,9 +10,9 @@ from unittest.mock import MagicMock
 from orchestrator.github.labels import BACKLOG_LABEL, PAUSED_LABEL
 from orchestrator.workflow.auto_rebase import recovery_holds
 from orchestrator.workflow.engine import base_refresh
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.git.base_sync.sync_test_support import _patch_base_sync
 from tests.support.fakes import FakeGitHubClient, FakeLabel, make_issue
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 
 LABEL_IN_REVIEW = "in_review"
 

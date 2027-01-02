@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import unittest
 
-from orchestrator.git.base_sync import persistence as _persistence
+from orchestrator.workflow.auto_rebase import persistence as _persistence
 from tests.workflow.auto_rebase import journey_push_support as windows
 from tests.workflow.auto_rebase.journey_adjudication_support import _authorizes, replies
 from tests.workflow.auto_rebase.journey_assertions import ADJUDICATOR, KEY_REWRITE_DEBT, REVIEWER

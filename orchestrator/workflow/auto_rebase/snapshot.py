@@ -8,7 +8,7 @@ each stands now, not how it came to stand there: a rewrite nobody pushed and one
 pushed and then rolled back onto the anchor read alike.
 A remote head that could not be read -- a failed fetch, a failed
 or empty `rev-parse` -- resolves to the same fail-closed answer: the guarded
-rollback onto the anchor (`git/base_sync/persistence._reset_clear_and_park`). A
+rollback onto the anchor (`persistence._reset_clear_and_park`). A
 recovery that guessed instead would push or finish over a PR head it never saw.
 The fetch and both head readings are `git/base_sync/fetched_branch`'s. What a recovery
 decides on these readings is in `docs/state-machine.md#pinned-state` ("Pinned
@@ -19,23 +19,24 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import attempts, checkpoints, fetched_branch as _fetched_branch, persistence
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.git.base_sync import fetched_branch as _fetched_branch
+from orchestrator.git.publication import probes as publication_probes
+from orchestrator.git.worktrees import naming as _naming
+from orchestrator.workflow.auto_rebase import attempts, checkpoints, persistence
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import (
+from orchestrator.workflow.auto_rebase.state import (
     _ERROR_SNIPPET_LEN,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
 )
-from orchestrator.git.publication import probes as publication_probes
-from orchestrator.git.worktrees import naming as _naming
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
 def _abort_recovery_unverified(
-    context: _AutoRebaseRecoveryContext, detail: str,
+    context: _AutoRebaseContext, detail: str,
 ) -> bool:
     """Ask for the guarded rollback onto the recovery anchor when the remote state cannot be verified."""
     persistence._reset_clear_and_park(
@@ -56,7 +57,7 @@ def _abort_recovery_unverified(
 
 
 def _clear_ineligible_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
 ) -> bool:
     """Clear an interrupted-rebase anchor after an operator relabel; True, landed or not.
 
@@ -74,7 +75,7 @@ def _clear_ineligible_recovery(
 
 
 def _fetch_recovery_snapshot(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
 ) -> _AutoRebaseRecoverySnapshot | None:
     """Fetch the PR branch and capture the local recovery head.
 
@@ -107,7 +108,7 @@ def _fetch_recovery_snapshot(
 
 
 def _clear_unchanged_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
 ) -> bool:
     """Clear the attempt of a checkout read standing on its pre-rebase SHA; whether the recovery owns the tick.
 
@@ -129,10 +130,10 @@ def _clear_unchanged_recovery(
     return False
 
 
-def _clears(context: _AutoRebaseRecoveryContext) -> bool:
+def _clears(context: _AutoRebaseContext) -> bool:
     """Land the clear of `context`'s attempt as the attempt's checkpoint; whether it landed.
 
-    Staged on a copy of the tick's state (`git/base_sync/checkpoints._lands_the_checkpoint`),
+    Staged on a copy of the tick's state (`checkpoints._lands_the_checkpoint`),
     so the tick's state drops the attempt only once the comment has: a clear
     refused or never confirmed leaves that state carrying the attempt the
     comment still carries, or may, withheld from any whole-state write.
@@ -145,7 +146,7 @@ def _clears(context: _AutoRebaseRecoveryContext) -> bool:
 
 
 def _read_remote_recovery_head(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     branch: str,
 ) -> str | None:
     """Read the freshly fetched remote PR head, or ask for the guarded rollback and answer None."""
@@ -185,7 +186,7 @@ def _read_remote_recovery_head(
 
 
 def _complete_recovery_snapshot(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     snapshot: _AutoRebaseRecoverySnapshot,
 ) -> _AutoRebaseRecoverySnapshot | None:
     """Add the verified remote head and divergence counts to a snapshot."""

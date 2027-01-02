@@ -23,8 +23,7 @@ from orchestrator.workflow.late_split import (
     rewrite_fields as _rewrite_fields,
     rewrites as _rewrites,
 )
-from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.workflow.auto_rebase import transfers_test_support as seed
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures, transfers_test_support as seed
 from tests.workflow.late_split import exemption_test_support as _exemption_support
 
 # A group something took a member out of, or left a value in that nothing here

@@ -19,13 +19,12 @@ from __future__ import annotations
 
 import subprocess
 import unittest
-from dataclasses import replace
 from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.git import commands
-from orchestrator.git.base_sync import attempt_records as _attempt_records, persistence
-from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext, _AutoRebaseRecoverySnapshot
+from orchestrator.workflow.auto_rebase import attempt_records as _attempt_records, persistence
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext, _AutoRebaseRecoverySnapshot
 from orchestrator.workflow.engine import rewrite_landing_moved as _landing_moved, verification_records as _records
 from tests.workflow.engine import (
     rewrite_captured_test_support as captured_support,
@@ -108,10 +107,10 @@ def _snapshot(local: str, remote: str) -> _AutoRebaseRecoverySnapshot:
     return _AutoRebaseRecoverySnapshot(branch=support.BRANCH, local_head=local, remote_head=remote)
 
 
-def _recovery(case: captured_support.CapturedEvidenceCase) -> _AutoRebaseRecoveryContext:
-    """The recovery context a later tick reads `case`'s standing attempt into."""
+def _recovery(case: captured_support.CapturedEvidenceCase) -> _AutoRebaseContext:
+    """The context a later tick's recovery reads `case`'s standing attempt into."""
     state = case.gh.read_pinned_state(case.issue)
-    return _AutoRebaseRecoveryContext(
+    return _AutoRebaseContext(
         gh=case.gh,
         spec=_TEST_SPEC,
         issue=case.issue,
@@ -120,6 +119,7 @@ def _recovery(case: captured_support.CapturedEvidenceCase) -> _AutoRebaseRecover
         pr_number=support.PR_NUMBER,
         label=str(finish_support.REVIEWING),
         pending_pre_rebase_sha=ANCHOR,
+        recovering=True,
         pending_rewrite=_attempt_records._pending_rewrite(state),
     )
 
@@ -196,16 +196,14 @@ class LandingMovedTest(unittest.TestCase, captured_support.CapturedEvidenceCase)
         self.gh.write_pinned_state(self.issue, moved)
 
     def _resets(self, exit_code: int) -> None:
-        """The git owner's reset-and-park tail, its reset answered with `exit_code`, handed the recovery's answer.
+        """The reset-and-park tail over the recovered attempt, its reset answered with `exit_code`.
 
         Under the world's readings, which a reset that did not land proves the
         run again over before its park keeps it.
         """
-        recovery = _recovery(self)
-        answered = replace(recovery, settles_over_a_reset=lambda: _landing_moved.abandons_over_the_reset(recovery))
         reset = subprocess.CompletedProcess([], exit_code, "", "")
         with patch.object(commands, "_git_hardened", return_value=reset):
-            self.asks(persistence._reset_clear_and_park, answered, ANCHOR, message="parked", reason=_PARK_REASON)
+            self.asks(persistence._reset_clear_and_park, _recovery(self), ANCHOR, message="parked", reason=_PARK_REASON)
 
 
 class StagingKeptTest(unittest.TestCase, captured_support.CapturedEvidenceCase):

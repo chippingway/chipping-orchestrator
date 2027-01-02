@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.git.base_sync.models import _ConflictRouteContext
-from orchestrator.git.base_sync.state import _CONFLICT_RESUME_KEYS
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase.handed_claim import _CONFLICT_HANDED_SHA
+from orchestrator.workflow.auto_rebase.models import _ConflictRouteContext
+from orchestrator.workflow.auto_rebase.state import _CONFLICT_RESUME_KEYS
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.state import WorkflowLabel, stage_name
 

@@ -10,18 +10,18 @@ without silently losing its record. The recovery that asks is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempts
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
 from orchestrator.git.verification import probes as verification_probes
 from orchestrator.workflow.auto_rebase import (
+    attempts,
     replay_checkout_parks as _replay_checkout_parks,
     replay_publication_parks as _replay_publication_parks,
     snapshot,
     transfer_values as _transfer_values,
     transfers,
+)
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoverySnapshot,
 )
 
 # The two handoffs a clear would strand: a transfer this build reads as owed a
@@ -34,7 +34,7 @@ _UNSPENT_TRANSFERS = frozenset((
 
 
 def _answers_an_ineligible_label(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
 ) -> bool:
     """Answer an anchor found under a label the base refresh does not drive.
 
@@ -67,7 +67,7 @@ def _answers_an_ineligible_label(
 
 
 def _finish_an_unmoved_head(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Answer a checkout standing exactly where the attempt anchored it.
@@ -83,14 +83,14 @@ def _finish_an_unmoved_head(
 
 
 def _unstarted_attempt(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Whether this attempt reads as one that got no further than its anchor's own write.
 
     Three things say it got further: a record of the replay it produced, whole or in
     pieces; a mark that a finish announced ANYTHING, whichever head it names
-    (`git/base_sync/attempts._carries_an_announcement`); and a transfer still
+    (`attempts._carries_an_announcement`); and a transfer still
     outstanding, or a claim nobody can vouch for (`transfers._carried_by`).
 
     The TREE is not asked about: a checkout `_worktree_dirty_files` names any path in is one

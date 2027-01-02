@@ -15,19 +15,19 @@ road, and what a permit refused after a crash comes to, are in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import checkpoints as _checkpoints
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
 from orchestrator.workflow.auto_rebase import (
+    checkpoints as _checkpoints,
     outcomes as _outcomes,
     recovery_push as _recovery_push,
     replay_transfer_parks as _replay_transfer_parks,
     transfer_evidence as _transfer_evidence,
     transfer_permits as _transfer_permits,
     transfers as _transfers,
+)
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
@@ -44,7 +44,7 @@ from orchestrator.workflow.stages.implementing import (
 
 
 def retries(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _Handoff = _Handoff.NOTHING,
     *,
@@ -92,7 +92,7 @@ def retries(
 
 
 def _publishes(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     candidate: _RewriteCandidate,
     entered: _late_gate_models._Entered,
@@ -102,11 +102,11 @@ def _publishes(
     A publication held without its permit refused does not reach the finish,
     even where its push landed and the checkout proof behind it refused the
     handoff. A write of the state as the hold left it is asked for as the
-    attempt's checkpoint (`git/base_sync/checkpoints._lands_the_checkpoint`), and
+    attempt's checkpoint (`auto_rebase/checkpoints._lands_the_checkpoint`), and
     only once that write landed is the attempt offered to the adjudication
     the hold may have left (`rewrite_takeover`). A permit the gate refused, and a
     push neither held nor landed, each take the reset-and-park tail
-    (`git/base_sync/persistence._reset_clear_and_park`). A push licensed by the
+    (`auto_rebase/persistence._reset_clear_and_park`). A push licensed by the
     permit that landed, not held, with the verdict left behind parks with HEAD
     and the anchor where they stand.
 

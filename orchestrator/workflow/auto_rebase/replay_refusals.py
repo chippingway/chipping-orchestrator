@@ -8,12 +8,8 @@ and checkout ownership are checked in that order. The road they stand on is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempts
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
 from orchestrator.workflow.auto_rebase import (
+    attempts,
     replay_checkout_parks as _replay_checkout_parks,
     replay_evidence as _replay_evidence,
     replay_publication_parks as _replay_publication_parks,
@@ -21,10 +17,14 @@ from orchestrator.workflow.auto_rebase import (
     transfer_publication as _transfer_publication,
     transfer_values as _transfer_values,
 )
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoverySnapshot,
+)
 
 
 def _refused_before_the_retry(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _transfer_values._Handoff,
 ) -> bool | None:
@@ -43,7 +43,7 @@ def _refused_before_the_retry(
 
 
 def _refused_by_the_records(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _transfer_values._Handoff,
 ) -> bool | None:

@@ -20,12 +20,7 @@ from pathlib import Path
 
 from orchestrator.config import models as _config_models
 from orchestrator.git import branch_transport as _branch_transport, commands as _commands
-from orchestrator.git.base_sync import (
-    checkout_proof as _checkout_proof,
-    models as _base_sync_models,
-    pre_pr as _pre_pr,
-    state as _base_sync_state,
-)
+from orchestrator.git.base_sync import checkout_proof as _checkout_proof, pre_pr as _pre_pr
 from orchestrator.git.worktrees import (
     evidence as _evidence,
     models as _worktree_models,
@@ -35,7 +30,11 @@ from orchestrator.git.worktrees import (
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.scheduler import service as _scheduler_service, writer_claims as _writer_claims
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.auto_rebase import refresh_selection as _selection
+from orchestrator.workflow.auto_rebase import (
+    models as _base_sync_models,
+    refresh_selection as _selection,
+    state as _base_sync_state,
+)
 from orchestrator.workflow.engine import base_rewrite as _base_rewrite, record_admission as _record_admission
 
 log = logging.getLogger("orchestrator.base_sync")
@@ -164,16 +163,20 @@ def _sync_claimed_worktree(
         return
 
     behind = _worktree_behind_base(spec, worktree, issue_number)
-    if behind is None:
-        if pr_number is not None and state.get(_base_sync_state._PENDING_PUSH_SHA):
-            # No lag to route on, so the request carries none.
-            _base_rewrite._sync_unreadable_pr_worktree(_base_sync_models._AutoRebaseRequest(
-                gh, spec, issue, state, worktree, int(pr_number), 0,
-            ))
-        return
-    if pr_number is not None:
-        _base_rewrite._sync_pr_worktree_to_base(_base_sync_models._AutoRebaseRequest(
-            gh, spec, issue, state, worktree, int(pr_number), behind,
+    route = _base_rewrite._sync_unreadable_pr_worktree if behind is None else _base_rewrite._sync_pr_worktree_to_base
+    if pr_number is not None and (behind is not None or state.get(_base_sync_state._PENDING_PUSH_SHA)):
+        route(_base_sync_models._AutoRebaseContext(
+            gh=gh,
+            spec=spec,
+            issue=issue,
+            state=state,
+            worktree=worktree,
+            pr_number=int(pr_number),
+            label=gh.workflow_label(issue),
+            pending_pre_rebase_sha=str(state.get(_base_sync_state._PENDING_PUSH_SHA) or ""),
+            recovering=False,
+            # A lag nobody could count is none to route on.
+            behind=behind or 0,
         ))
         return
     if behind and _checkout_proof._still_its_checkout(spec, issue_number, worktree, "rebasing the checkout"):

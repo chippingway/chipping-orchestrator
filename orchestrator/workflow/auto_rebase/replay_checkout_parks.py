@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Ask for the rollback onto the anchor when a replay's checkout or remote contradicts its record.
 
-When it resets and parks is `git/base_sync/persistence._reset_clear_and_park`'s to say.
+When it resets and parks is `persistence._reset_clear_and_park`'s to say.
 The road that reaches these is in `docs/state-machine.md#base-refresh` ("Base refresh").
 """
 from __future__ import annotations
@@ -10,22 +10,21 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import persistence
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.workflow.auto_rebase import persistence, recovery_notices as _recovery_notices
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import (
+from orchestrator.workflow.auto_rebase.state import (
     _REASON_AUTO_BASE_REBASE_FAILED,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
 )
-from orchestrator.workflow.auto_rebase import recovery_notices as _recovery_notices
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_rolled_back_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback when the remote was rolled back off this replay.
@@ -64,7 +63,7 @@ def _park_rolled_back_recovery(
 
 
 def _park_unrecorded_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback when the attempt's record is in pieces, or does not name the checkout."""
@@ -94,7 +93,7 @@ def _park_unrecorded_recovery(
 
 
 def _park_undone_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback that finishes the one which put the branch back.
@@ -137,7 +136,7 @@ def _park_undone_recovery(
 
 
 def _park_announced_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback when a finish announced a publication and the remote is off the checkout.

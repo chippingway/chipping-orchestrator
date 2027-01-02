@@ -10,11 +10,11 @@ from __future__ import annotations
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     messages as _messages,
     park_watermarks as _park_watermarks,

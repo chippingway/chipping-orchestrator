@@ -131,11 +131,11 @@ Before any issue is dispatched the tick fetches `<remote>/<base>` once and rebas
 onto it, so a long-lived worktree does not stay anchored to whatever base looked like when it was added. The refresh
 is the workflow's (`workflow/engine/base_refresh.py`), and so are the order a PR-having worktree's route is taken in,
 the ordinary publication of a clean rebase, and the order an interrupted attempt's recovery is asked in. That route
-delegates the selection, the gates, the anchor, the conflict handoff, the evidence, permit, and accounting of a
-transfer, the publication's refusals, the recovery's readings of the attempt's record with its clears, refusals, and
-parks, and the end of an attempt whose pull request is over to `workflow/auto_rebase/`, and the rebase command, the
-branch fetch and the heads read behind it, the candidate and its exact-candidate push or observation, and the attempt's
-records to the git `base_sync` owners. Each worktree is synced under its issue's
+delegates the selection, the gates, the anchor, the attempt's records, the conflict handoff, the evidence, permit, and
+accounting of a transfer, the publication's refusals, the recovery's readings of the attempt's record with its clears,
+refusals, and parks, and the end of an attempt whose pull request is over to `workflow/auto_rebase/`, and the rebase
+command, the proof a checkout is still the issue's own, the branch fetch and the heads read behind it, and the candidate
+and its exact-candidate push or observation to the git `base_sync` owners. Each worktree is synced under its issue's
 writer claim — the one every dispatch path takes, on the same key — so an issue another poller on the host is
 dispatching or refreshing is left untouched for the tick and synced on a later one. Under that claim the issue's
 pinned comment is admitted before any route reads a branch, a pull request, or a recovery anchor off it: over a record

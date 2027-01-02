@@ -12,46 +12,40 @@ coordinator's (`engine/base_rewrite.py`), and what they protect is in
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from dataclasses import replace
 
 from github.PullRequest import PullRequest
 
-from orchestrator.git.base_sync import recovery
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseDecision,
-    _AutoRebaseRecoveryContext,
-)
-from orchestrator.git.base_sync.state import (
-    _AUTO_REBASE_PARK_REASONS,
-    _PR_REFRESH_DETOUR_LABELS,
-)
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.comments import filter_trusted
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.auto_rebase import replay_cleanup as _replay_cleanup, terminal_handoff as _terminal_handoff
+from orchestrator.workflow.auto_rebase import (
+    recovery,
+    replay_cleanup as _replay_cleanup,
+    terminal_handoff as _terminal_handoff,
+)
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseDecision,
+)
+from orchestrator.workflow.auto_rebase.state import (
+    _AUTO_REBASE_PARK_REASONS,
+    _PR_REFRESH_DETOUR_LABELS,
+)
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
-def _auto_rebase_label_is_eligible(
-    context: _AutoRebaseContext,
-    proves_before_a_park: Callable[[_AutoRebaseRecoveryContext], bool] | None = None,
-) -> bool:
+def _auto_rebase_label_is_eligible(context: _AutoRebaseContext) -> bool:
     """Clear stale recovery state and reject labels refresh does not drive.
 
     An anchor under such a label is answered here, with the clear or the park
     `replay_cleanup` chooses between, since no later tick under this label
-    reaches the recovery. `proves_before_a_park` is handed on to the context
-    that park is taken in.
+    reaches the recovery.
     """
     if context.label in _PR_REFRESH_DETOUR_LABELS:
         return True
     if context.pending_pre_rebase_sha:
-        _replay_cleanup._answers_an_ineligible_label(
-            replace(recovery._recovery_context(context), proves_before_a_park=proves_before_a_park),
-        )
+        _replay_cleanup._answers_an_ineligible_label(recovery._recovery_context(context))
     log.debug(
         "issue=#%d behind %s/%s by %d but label=%r; not auto-rebasing",
         context.issue.number,

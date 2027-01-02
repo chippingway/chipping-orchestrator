@@ -3,7 +3,7 @@
 """Refuse a recovered replay nothing licenses, or a landed head whose route cannot be finished.
 
 For an unlicensed replay the rollback onto the anchor is asked for, on the
-conditions `git/base_sync/persistence._reset_clear_and_park` gives. A head the
+conditions `persistence._reset_clear_and_park` gives. A head the
 pull request already carries keeps its checkout and its attempt for
 reconciliation. The recovery that ends in either is in
 `docs/state-machine.md#base-refresh` ("Base refresh").
@@ -13,22 +13,21 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import persistence
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.workflow.auto_rebase import persistence, recovery_notices as _recovery_notices
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import (
+from orchestrator.workflow.auto_rebase.state import (
     _REASON_AUTO_BASE_REBASE_FAILED,
     _REASON_AUTO_BASE_REBASE_PUSH_FAILED,
 )
-from orchestrator.workflow.auto_rebase import recovery_notices as _recovery_notices
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_unfinished_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
     detail: str,
 ) -> bool:
@@ -44,7 +43,7 @@ def _park_unfinished_recovery(
     request has and hand the next reader a branch behind it.
 
     The attempt stays pinned with it, and whether the park may go on is asked
-    first, for the reason `git/base_sync/persistence._proves_before_the_park` gives.
+    first, for the reason `persistence._proves_before_the_park` gives.
     """
     if not persistence._proves_before_the_park(context):
         return True
@@ -75,7 +74,7 @@ def _park_unfinished_recovery(
 
 
 def _park_unvouched_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback rather than publish past a claim nobody can vouch for.
@@ -120,7 +119,7 @@ def _park_unvouched_recovery(
 
 
 def _park_refused_permit_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback when the permit for an unpushed replay refuses.
@@ -155,7 +154,7 @@ def _park_refused_permit_recovery(
 
 
 def _park_unproven_replay_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback where nothing can vouch for a replay in flight.

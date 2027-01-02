@@ -20,10 +20,10 @@ import logging
 
 from github.Issue import Issue
 
-from orchestrator.git.base_sync import attempts as _attempts, state as _base_sync_state
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import attempts as _attempts, state as _base_sync_state
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,

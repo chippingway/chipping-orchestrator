@@ -39,21 +39,12 @@ last is held by the loader itself rather than by a check.
   `state.py`, `label_reading.py`, `transitions.py`, and `transition_guard.py`. They read and write the label vocabulary
   through those owners, which load no engine or stages. The check matches module boundaries, so a sibling cannot
   inherit this permission by wearing the same prefix.
-- **Over every scope, declared per module.** Each remaining reach is a responsibility the workflow has not taken
-  over. A base sync runs in the git layer but reports to the issue it was started for:
-  `base_sync/persistence.py` reaches `workflow/engine/guards.py` for the park every failure takes and
-  `workflow/stages/implementing/late_approval_reading.py`, `late_approval_state.py`, `late_records.py`, and
-  `late_transfer.py`, to read and drop the debt and the permission a rollback abandons when a refused push sends the
-  branch back to where it started; `base_sync/checkpoints.py` reaches `workflow/engine/report_commits.py`,
-  `pinned_commit.py`, `pinned_commit_models.py`, and `verification_records.py` to land every auto-rebase park, and a
-  recovery's clear, abandonment, and record of a gate's hold, through the tick-state guarded commit, decided on the
-  attempt and the evidence it guards, and to ask the comment for those records before a park's reset. The evidence a
-  transfer permit is granted on, the asking of that permit, and how far an interrupted transfer got, read off the
-  exemption, the permission, and the debt and receipt beside them, are `workflow/auto_rebase/`'s.
-  Nothing in `base_sync` enters the size gate, stages report debt, or announces or routes a landing: the ordinary
-  publication of a rebase, the crash recovery's retry of an unpublished replay, and its settlement and finish of a
-  push already landed enter the gate and the finish from the workflow (`workflow/engine/rewrite_publication.py`,
-  `rewrite_retry.py`, `rewrite_landed.py`, `rewrite_finish.py`), so no git owner reaches up for either.
+- **Over every scope, nothing else.** No module of these packages imports the workflow inside a call either, and no
+  list exempts one: what needs a decision or a record the workflow owns lives there. The auto-rebase protocol does, its
+  parks, checkpoints, and records among it ([`workflow/auto_rebase/`](workflow-modules.md#inside-auto_rebase)), and so
+  do the publication of a rebase, its recovery, and the finish of what landed (`workflow/engine/rewrite_publication.py`,
+  `rewrite_recovery.py`, `rewrite_finish.py`), so `git/base_sync/` enters no size gate and announces or routes no
+  landing: it works on the spec, the checkout, and the heads it is handed.
   Squash publication follows the same dependency direction. `workflow/stages/validating/squash_publication.py`
   reads the collapse claim, enters the size gate, and decides whether to keep or restore the rewrite.
   `git/publication/rewrite.py` performs the checked resets and commit. The gate sends the exact revision and
@@ -408,26 +399,17 @@ orchestrator/
                         is owned through
     streaming.py        the hardened form for an answer this process may not hold whole: the request handed in on stdin,
                         stdout passed to a consumer a chunk at a time, and stderr captured to a file
-    base_sync/          the git half of the base sync the workflow's per-tick refresh drives: the pre-PR rebase, and a
-                        pushed branch's rebase command, fetch and head readings, candidate, and push, with the records
-                        an attempt leaves and the guarded reset its parks stand behind; selecting a worktree, gating
-                        and starting an attempt, licensing and accounting for its transfer, refusing its publication,
-                        and what its recovery reads off the record, clears, refuses, and parks over are
-                        `workflow/auto_rebase/`'s
+    base_sync/          the git half of the base sync the workflow's per-tick refresh drives: the pre-PR rebase, the
+                        proof a checkout is still the issue's own, and a pushed branch's rebase command, fetch and head
+                        readings, candidate, and push; selecting a worktree, and everything an attempt records, parks
+                        over, and recovers by, is `workflow/auto_rebase/`'s
       pre_pr.py         the hardened rebase and rebase-state probes, the dirty-path check that holds a pre-PR rebase
                         off, and the aborting pre-PR local rebase
       fetched_branch.py
                         one issue branch's authenticated fetch into its tracking ref, and the checkout and remote heads
                         read behind it, a fetch or resolve that failed kept apart from one that named no commit
-      attempts.py       the replay checkpoint, the announcement mark's presence checks, and the whole-record clear that
-                        ends an auto-rebase attempt
       checkout_proof.py
                         the identity every rewrite the refresh makes asks last: the checkout proven the issue's own
-      checkpoints.py    an attempt's checkpoints over the reading its tick last confirmed (`_lands_the_checkpoint`), and
-                        the same records asked of the comment read afresh (`_still_owns_the_attempt`)
-      attempt_records.py
-                        validate interrupted replay terms and head as absent, declared, recorded, or damaged, and read
-                        the base tip the replay was made onto (`_recorded_onto`)
       rewrite_handoffs.py
                         the frozen, data-only handoffs an automatic PR base rewrite crosses the git boundary as: the
                         candidate, the landed record of its publication, and a landed head's standing (`_BaseStanding`)
@@ -436,12 +418,6 @@ orchestrator/
       rewrite_transport.py
                         publishes exactly the candidate's rewritten head, leased to its original one, classifies a
                         failed push by reading the remote again, and observes a landing without pushing
-      recovery.py       the recovery context an interrupted attempt is resumed in: the refresh's inputs, the anchor, and
-                        the attempt record read off the comment
-      persistence.py    the parks and the reset-and-park tail, which drops the whole attempt and the debt it abandons
-                        only once the reset has actually landed
-      models.py         the frozen contexts, requests, snapshots, and decisions
-      state.py          the pinned-state keys, park reasons, refresh detour labels, and the shared logger
     publication/        what a branch becomes before review reads it
       commits.py        the commits the orchestrator creates on a branch itself -- the squash, and the documenting
                         stage's replacement of its docs commit -- under one hardened envelope
@@ -645,28 +621,14 @@ owner rather than off a facade:
   from `scheduler/writer_claims.py`. Of the workflow layer only the label vocabulary is imported here, by `claims`.
   `runtime/artifacts.py` schedules the pass, takes the scheduler hold, and injects those guards; through
   `runtime/exclusion.py`, it claims the host against processes no scheduler hold can see.
-- `base_sync/` — `models` and `state` carry only data, save the optional answers a recovery context may hold: for its
-  reset (`settles_over_a_reset`), which `persistence` calls before it drops the attempt, and the proof before a park
-  (`proves_before_a_park`). On the sync side the workflow's refresh calls `pre_pr` for a branch with no pull request
-  and its base-rewrite coordinator for one with; which worktrees reach either, and the gates the coordinator asks, are
-  `workflow/auto_rebase/`'s ([inside `auto_rebase/`](workflow-modules.md#inside-auto_rebase)). A clean rebase goes to
-  the workflow's publication, which reads its candidate through `rewrite_facts`, pushes it through `rewrite_transport`,
-  records its replay through `attempts`, and ends an attempt it refuses through `auto_rebase/guards`, which ends in
-  `persistence`. On the recovery side the workflow's recovery coordinator resumes the attempt in the context `recovery`
-  binds, over the heads `fetched_branch` reads for `auto_rebase/snapshot`; the transfer and replay readings its roads
-  are chosen on, and the clears, refusals, and parks beside them, are `auto_rebase/`'s, each reset ending in
-  `persistence`. The workflow's recovery of a head already published observes a landing with no permission outstanding
-  through `rewrite_transport`, and its finish reads the attempt through `attempts`, `attempt_records`, and `state`.
-  `attempts` is under both sides: it owns the record one rebase attempt leaves of itself, and every owner that writes a
-  member of that record or ends it calls through it rather than spelling a key of its own.
-  `attempt_records` owns interrupted-replay validation. Every finish of a landing -- the report debt, the notice and
-  audit event, the announcement mark, and the route -- is the workflow's (`workflow/engine/rewrite_finish.py`), and so
-  is the rewrite the publisher or recovery hands to the size gate (`workflow/auto_rebase/transfer_evidence.py`).
-  `rewrite_handoffs` carries only data as well; `rewrite_facts` reads it through the verification, measurement, and
-  publication probes and the branch transport, and `rewrite_transport` publishes or observes it through `rewrite_facts`
-  and the branch transport. No other owner here calls one of the three: the workflow's publication, retry, and recovery
-  of a landed push read, publish, and observe through them, a recovery's candidate through `auto_rebase/recovery_push`,
-  and its evidence proof
-  (`workflow/engine/rewrite_evidence_proof.py`) reads a landed head's base standing through `rewrite_facts`. The
-  workflow's conflict route takes the `_ConflictRouteContext` `auto_rebase/startup` builds, as the PR sync on its
-  coordinator takes the `_AutoRebaseRequest` the refresh builds, each as its one signature.
+- `base_sync/` — every caller sits above this layer. The workflow's refresh calls `pre_pr` for a branch with no pull
+  request, handing it the question `checkout_proof` answers ahead of an abort rather than `pre_pr` importing the owner
+  that answers it, so the pre-PR rebase costs no GitHub type. For a branch with one, its base-rewrite coordinator asks
+  `workflow/auto_rebase/`'s owners ([inside `auto_rebase/`](workflow-modules.md#inside-auto_rebase)), which run
+  `pre_pr`'s rebase, ask `checkout_proof` ahead of that rebase, its abort, and the reset and clean a park takes, and
+  read the heads of an interrupted attempt through `fetched_branch`. `rewrite_handoffs` carries only data;
+  `rewrite_facts` reads it through the verification, measurement, and publication probes and the branch transport, and
+  `rewrite_transport` publishes or observes it through `rewrite_facts` and the branch transport. No other owner here
+  calls one of the three: the workflow's publication, retry, and recovery of a landed push read, publish, and observe
+  through them, a recovery's candidate through `auto_rebase/recovery_push`, and its evidence proof
+  (`workflow/engine/rewrite_evidence_proof.py`) reads a landed head's base standing through `rewrite_facts`.

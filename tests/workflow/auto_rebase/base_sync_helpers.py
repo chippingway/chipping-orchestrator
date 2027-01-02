@@ -11,7 +11,7 @@ from types import MappingProxyType
 from unittest.mock import patch
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync import attempt_records as _attempt_records, models
+from orchestrator.workflow.auto_rebase import attempt_records as _attempt_records, models
 from tests.support.fakes import (
     FakeComment,
     FakeGitHubClient,
@@ -109,8 +109,8 @@ def _recovery_context(
     behind: int = 0,
     unparking_consumed_max: int | None = None,
     **state_fields,
-) -> models._AutoRebaseRecoveryContext:
-    """Seed issue #7 with PR #42 pinned and wrap it in a recovery context.
+) -> models._AutoRebaseContext:
+    """Seed issue #7 with PR #42 pinned and wrap it in the context of an attempt being recovered.
 
     `state_fields` merge into the pinned state, so a test names only the
     fields its case reads back -- over the terms the attempt behind the
@@ -132,7 +132,7 @@ def _recovery_context(
         head_branch=BRANCH,
         head=FakePRRef(sha=RECOVERY_PR_HEAD_SHA),
     ))
-    return models._AutoRebaseRecoveryContext(
+    return models._AutoRebaseContext(
         gh=gh,
         spec=SPEC,
         issue=issue,
@@ -141,6 +141,7 @@ def _recovery_context(
         pr_number=PR_NUMBER,
         label=LABEL,
         pending_pre_rebase_sha=PRE_REBASE_SHA,
+        recovering=True,
         behind=behind,
         unparking_consumed_max=unparking_consumed_max,
         pending_rewrite=_attempt_records._pending_rewrite(gh.read_pinned_state(issue)),
@@ -151,11 +152,11 @@ def _sync_context(
     *,
     label: str = LABEL,
     behind: int = BEHIND_BY,
-    pending_pre_rebase_sha: str | None = None,
+    pending_pre_rebase_sha: str = "",
     comments: tuple = (),
     **state_fields,
 ) -> models._AutoRebaseContext:
-    """Seed issue #7 with PR #42 pinned and wrap it in a rebase context.
+    """Seed issue #7 with PR #42 pinned and wrap it in the context of the refresh's own attempt.
 
     `comments` are `(id, login)` pairs appended to the issue thread, so a
     park-release case names the reply it expects to be recognized; the PR
@@ -188,6 +189,7 @@ def _sync_context(
         behind=behind,
         label=label,
         pending_pre_rebase_sha=pending_pre_rebase_sha,
+        recovering=False,
     )
 
 

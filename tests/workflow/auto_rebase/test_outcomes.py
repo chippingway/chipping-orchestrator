@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import MagicMock
 
 from orchestrator.workflow.auto_rebase import outcomes
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.git.base_sync.sync_test_support import _git_result, _patch_base_sync
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 from tests.workflow.auto_rebase.park_assertions import _rolled_back_notice
 
 SHORT_LOCAL = fixtures.RECOVERED_SHA[:8]

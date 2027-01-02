@@ -10,20 +10,19 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseRecoveryContext,
-    _PendingRewrite,
-)
 from orchestrator.git.measurement import commits as measurement_commits
 from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _PendingRewrite,
+)
 from orchestrator.workflow.late_split import exemption_reading as _exemption_reading, rewrite_values as _rewrite_values
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
 def _rewritten_by_the_rebase(
-    context: _AutoRebaseContext | _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     before_sha: str,
     after_sha: str,
     publication: _PendingRewrite | None = None,
@@ -72,7 +71,7 @@ def _rewritten_by_the_rebase(
 
 
 def _reconstructed(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     local_head: str,
     carried: _transfer_values._Handoff,
 ):

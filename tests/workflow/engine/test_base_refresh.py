@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 from orchestrator.config import models as _config_models
-from orchestrator.workflow.engine import base_refresh
+from orchestrator.workflow.engine import base_refresh, base_rewrite
 from tests.git.base_sync.sync_test_support import _git_result, _patch_base_sync
 from tests.support.fakes import FakeGitHubClient, FakeLabel, make_issue
 from tests.support.writer_claims import held_elsewhere
@@ -70,11 +70,28 @@ _CURRENT_PRE_PR = 26
 # The interrupted rebase's anchor -- the head its push would be leased against
 # -- and the replay it left, by the keys the attempt records them under.
 _ANCHOR = "a1c40f2e" * 5
+_STAGE = "in_review"
 _INTERRUPTED = (
     ("pending_auto_base_rebase_push_sha", _ANCHOR),
     ("pending_auto_base_rebase_rewrite_sha", AFTER_SHA),
     ("pending_auto_base_rebase_rewrite_pr", pr_of(_NEWER_ANCHOR)),
-    ("pending_auto_base_rebase_rewrite_stage", "in_review"),
+    ("pending_auto_base_rebase_rewrite_stage", _STAGE),
+)
+
+# The road a pull request's checkout takes for each answer to the count of its
+# lag, and the attempt it is handed: the label, the anchor, whether it is one
+# being recovered, and the lag.
+_ROADS = (
+    (
+        "_sync_pr_worktree_to_base",
+        MagicMock(return_value=_git_result(stdout=TWO_BEHIND_STDOUT)),
+        (_STAGE, _ANCHOR, False, 2),
+    ),
+    (
+        "_sync_unreadable_pr_worktree",
+        MagicMock(return_value=_git_result(returncode=GIT_FAILURE_EXIT_CODE)),
+        (_STAGE, _ANCHOR, False, 0),
+    ),
 )
 
 # What the refresh says it does with a refused record, and where its warning
@@ -327,6 +344,19 @@ class SyncWorktreeWithBaseTest(unittest.TestCase):
             base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, ISSUE)
         rebase.assert_not_called()
 
+    def test_a_route_is_handed_its_own_attempt(self) -> None:
+        # The label and the anchor are the issue's and the comment's as the
+        # route begins, and the attempt is the refresh's own rather than one
+        # being recovered. A lag nobody could count is none to route on.
+        seed_open_pr(self.gh, FREE_ISSUE)
+        interrupted = self.gh.pinned_data(FREE_ISSUE)
+        interrupted.update(_INTERRUPTED)
+        self.gh.seed_state(FREE_ISSUE, **interrupted)
+
+        for road, counted, attempt in _ROADS:
+            with self.subTest(road=road):
+                self.assertEqual(self._attempt_on(road, counted), attempt)
+
     def test_missing_issue_is_swallowed(self) -> None:
         # An orphan worktree (issue deleted on GitHub side, or fetch error)
         # must not crash the refresh -- skip silently.
@@ -336,6 +366,14 @@ class SyncWorktreeWithBaseTest(unittest.TestCase):
                 self.gh, self.spec, self.wt, MISSING_ISSUE_NUMBER,
             )
         rebase.assert_not_called()
+
+    def _attempt_on(self, road: str, counted: MagicMock) -> tuple:
+        """The attempt `road` is handed where the lag reads `counted`: its label, anchor, whose it is, and its lag."""
+        routed = MagicMock()
+        with patch.object(base_rewrite, road, routed), _patch_base_sync(lag=counted):
+            base_refresh._sync_worktree_with_base(self.gh, self.spec, self.wt, FREE_ISSUE)
+        context = routed.call_args.args[0]
+        return context.label, context.pending_pre_rebase_sha, context.recovering, context.behind
 
 
 class RefusedRecordRefreshTest(unittest.TestCase):

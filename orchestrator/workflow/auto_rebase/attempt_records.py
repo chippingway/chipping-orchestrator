@@ -10,17 +10,17 @@ tells an absent record from one in flight and from a damaged one, is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync.models import (
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
+from orchestrator.workflow.auto_rebase.models import (
     _PendingRewrite,
 )
-from orchestrator.git.base_sync.state import (
+from orchestrator.workflow.auto_rebase.state import (
     _PENDING_REWRITE_BASE,
     _PENDING_REWRITE_PR,
     _PENDING_REWRITE_SHA,
     _PENDING_REWRITE_STAGE,
 )
-from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats, pinned_values as _pinned_values
 from orchestrator.workflow.state import WorkflowLabel
 from orchestrator.workflow.transitions import publishes_onto_a_pull_request
 

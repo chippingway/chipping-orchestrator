@@ -20,7 +20,8 @@ from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import branch_transport as _branch_transport
-from orchestrator.git.base_sync import attempts as _attempts, pre_pr as _pre_pr
+from orchestrator.git.base_sync import pre_pr as _pre_pr
+from orchestrator.workflow.auto_rebase import attempts as _attempts
 from orchestrator.workflow.engine import rewrite_finish_notices as _finish_notices, rewrite_takeover as _takeover
 from orchestrator.workflow.stages.implementing import (
     late_push as _late_push,

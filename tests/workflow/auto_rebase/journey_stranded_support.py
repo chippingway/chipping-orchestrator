@@ -8,7 +8,7 @@ baseline a stage may have recorded over a bare continue it read before that.
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import persistence as _persistence
+from orchestrator.workflow.auto_rebase import persistence as _persistence
 from orchestrator.workflow.engine import comments as _comments, content_hash as _content_hash
 from tests.workflow.auto_rebase.journey_adjudication_support import replies
 from tests.workflow.auto_rebase.journey_handoff_support import ChangedContributionJourney

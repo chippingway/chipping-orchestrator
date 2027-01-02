@@ -10,19 +10,18 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import persistence
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.workflow.auto_rebase import persistence, recovery_notices as _recovery_notices, snapshot
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import _REASON_AUTO_BASE_REBASE_PUSH_FAILED
-from orchestrator.workflow.auto_rebase import recovery_notices as _recovery_notices, snapshot
+from orchestrator.workflow.auto_rebase.state import _REASON_AUTO_BASE_REBASE_PUSH_FAILED
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
 def _reject_unknown_recovery_comparison(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback when unequal heads cannot be classified as ahead or behind."""
@@ -49,7 +48,7 @@ def _reject_unknown_recovery_comparison(
 
 
 def _park_diverged_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback rather than overwrite an out-of-band PR update."""
@@ -75,7 +74,7 @@ def _park_diverged_recovery(
 
 
 def _park_dirty_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
     dirty_files: list[str],
 ) -> bool:
@@ -99,7 +98,7 @@ def _park_dirty_recovery(
 
 
 def _park_failed_recovery_push(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Ask for the guarded rollback after a recovered force-push fails."""

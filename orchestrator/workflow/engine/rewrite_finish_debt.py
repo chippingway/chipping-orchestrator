@@ -19,9 +19,9 @@ import copy
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_rewrite_debt as _rewrite_debt,

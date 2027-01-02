@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator import config
 from orchestrator.workflow.auto_rebase import eligibility, terminal_handoff as _terminal_handoff
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.git.base_sync.sync_test_support import _patch_base_sync
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 from tests.workflow.auto_rebase.park_assertions import _assert_untouched
 
 # Every label the refresh drives a PR-having worktree through.

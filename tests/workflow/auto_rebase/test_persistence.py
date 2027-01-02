@@ -1,29 +1,30 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The parks and the reset-and-park tail on the `persistence` owner, and the recovery answer it transports.
+"""The parks and the reset-and-park tail on the `persistence` owner, and what it asks of captured evidence.
 
-A recovery context may carry what its recovery owes over a landed reset. It is
-optional, and a context carrying none takes the tail exactly as a refresh's own
-context does. Every park's record lands as the attempt's checkpoint, over the
-reading the tick last confirmed: behind the tick's own earlier writes, with what
-it staged since counted once, and -- refused, lost, or over an attempt or its
-evidence that moved without this road -- with nothing put back over the comment.
+A recovered attempt may have evidence an earlier finish captured, so the tail
+has it abandoned over a reset that landed and proved again over one that did
+not; of the refresh's own attempt it asks neither. Every park's record lands as
+the attempt's checkpoint, over the reading the tick last confirmed: behind the
+tick's own earlier writes, with what it staged since counted once, and --
+refused, lost, or over an attempt or its evidence that moved without this road
+-- with nothing put back over the comment.
 """
 
 from __future__ import annotations
 
 import unittest
-from dataclasses import replace
+from functools import partial
 from itertools import product
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands
-from orchestrator.git.base_sync import persistence
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
-from orchestrator.workflow.auto_rebase import recovery_holds
-from tests.git.base_sync import base_sync_helpers as fixtures
+from orchestrator.workflow.auto_rebase import persistence, recovery, recovery_holds
+from orchestrator.workflow.engine import rewrite_landing_moved
 from tests.support.checkout_identity import stated_identity
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 
 PARK_MESSAGE = "@human the rebase could not finalize"
 
@@ -50,18 +51,19 @@ KEY_REWRITE_BASE = "pending_auto_base_rebase_rewrite_base"
 # The base tip the attempt's replay was made onto.
 ONTO_SHA = "0e70ba5e" * 5
 
-# A record a recovery's answer to its landed reset stages, standing in for the
-# abandonment of whatever it owes over the head the reset took the checkout off.
+# A record the abandonment of what a finish captured stages over a landed reset,
+# standing in for that abandonment's own records.
 KEY_SETTLED = "settled_over_the_reset"
 
 SETTLED = "settled"
 
-# What a road taken over a reset that landed, and over one that failed, leaves:
-# the anchor standing as the answer was asked, the answer's record, the anchor
-# on the comment, and the park's one write.
-_ANSWERED = ([fixtures.PRE_REBASE_SHA], SETTLED, None, [RECORD_STATE])
+# What is read back off the comment: that record, and the anchor.
+_KEPT = (KEY_SETTLED, fixtures.KEY_PENDING_PUSH_SHA)
 
-_UNANSWERED = ([], None, fixtures.PRE_REBASE_SHA, [RECORD_STATE])
+# The two things the tail can ask of what a finish captured.
+ABANDONED = "abandoned"
+
+PROVED = "proved"
 
 # Everything one interrupted attempt carries past the anchor: the replay it
 # recorded making, the base tip it made it onto, and the publication it made
@@ -422,90 +424,121 @@ class ResetClearAndParkTest(unittest.TestCase):
         return context, hardened, ordered
 
 
-
-class ResetAnswerTest(unittest.TestCase):
-    """What a recovery owes over its landed reset rides the park's one write; nothing is reset over a moved record."""
+class CapturedEvidenceTest(unittest.TestCase):
+    """What a reset owes evidence captured for a recovered attempt, and that nothing is reset over a moved record."""
 
     def setUp(self) -> None:
         # The tail proves the checkout the issue's own before it resets, and
         # the context's checkout here is no real worktree at a layout path.
         stated_identity(self)
+        self.captured = _Captured()
+        for name, answer in (
+            ("abandons_over_the_reset", self.captured.abandons), ("abandons_unproved", self.captured.proves),
+        ):
+            patcher = patch.object(rewrite_landing_moved, name, answer)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_the_answer_rides_the_park_write(self) -> None:
         # Asked while the attempt it answers for still stands, whether the
         # recovery reset the checkout itself or the refresh took the abort
-        # over a checkout nobody could count; a reset that failed moved
-        # nothing, so nothing is asked and the attempt stays.
-        for road, exit_code in product((_resets, _aborts), (0, fixtures.GIT_FAILURE_EXIT_CODE)):
-            with self.subTest(road=road.__name__, exit_code=exit_code):
-                self.assertEqual(self._takes(road, exit_code), _UNANSWERED if exit_code else _ANSWERED)
+        # over a checkout nobody could count: abandoned over a reset that
+        # landed, and proved again over one that failed, which moved nothing.
+        # The refresh's own attempt has nothing captured to ask about.
+        for attempt, (landed, failed) in _LEFT.items():
+            with self.subTest(attempt=attempt, reset="landed"):
+                self.assertEqual(self._takes(attempt, exit_code=0), landed)
+            with self.subTest(attempt=attempt, reset="failed"):
+                self.assertEqual(self._takes(attempt, exit_code=fixtures.GIT_FAILURE_EXIT_CODE), failed)
 
     def test_a_record_not_as_confirmed_resets_nothing(self) -> None:
         # The reset is decided on the attempt and its evidence as the tick
         # last confirmed them, and moves the checkout ahead of every write.
         # Where the comment spells either otherwise -- moved by no write of
         # the recovery's -- or would not read at all, nothing is reset or
-        # cleaned, nothing is asked of the recovery or posted, and the comment
+        # cleaned, nothing is asked of the evidence or posted, and the comment
         # stands as it is, whichever road the reset was taken on.
-        for road, (unowned, breaks, field, kept) in product((_resets, _aborts), _UNOWNED):
-            with self.subTest(road=road.__name__, unowned=unowned):
-                self.assertEqual(self._resets_nothing(road, breaks, field), kept)
+        for attempt, (unowned, breaks, field, kept) in product(_ATTEMPTS, _UNOWNED):
+            with self.subTest(attempt=attempt, unowned=unowned):
+                self.assertEqual(self._resets_nothing(attempt, breaks, field), kept)
 
-    def _takes(self, road, exit_code: int) -> tuple:
-        """Take `road` over a reset git answers with `exit_code`, and read it back."""
-        owed = _Owed()
-        context, takes = road(owed)
+    def _takes(self, attempt: str, *, exit_code: int) -> tuple:
+        """Take `attempt`'s road over a reset git answers with `exit_code`, and read back what its one write left."""
+        self.captured.asked = None
+        carried_in, road = _ATTEMPTS[attempt]
+        context = carried_in()
         ordered: list[str] = []
         with fixtures._recorded_calls(ordered, context.gh, RECORD_STATE), patch.object(
             commands, fixtures.GIT_HARDENED, MagicMock(return_value=fixtures._git_result(returncode=exit_code)),
         ):
-            takes()
+            road(context)
+        self.assertEqual(ordered, [RECORD_STATE])
         published = context.gh.pinned_data(fixtures.ISSUE)
-        return owed.asked, published.get(KEY_SETTLED), published.get(fixtures.KEY_PENDING_PUSH_SHA), ordered
-    def _resets_nothing(self, road, breaks, field: str):
-        """Take `road` with `breaks` done to its comment first, asserting nothing was made; what `field` then reads."""
-        owed = _Owed()
-        context, takes = road(owed)
+        return self.captured.asked, [published.get(key) for key in _KEPT]
+
+    def _resets_nothing(self, attempt: str, breaks, field: str):
+        """Take `attempt`'s road with `breaks` done to its comment first, asserting nothing was made; `field` then."""
+        carried_in, road = _ATTEMPTS[attempt]
+        context = carried_in()
         _breaks(context, breaks)
         hardened = MagicMock(return_value=fixtures._git_result())
         with (
             patch.object(commands, fixtures.GIT_HARDENED, hardened),
             self.assertLogs("orchestrator.base_sync", "WARNING"),
         ):
-            takes()
+            road(context)
         hardened.assert_not_called()
-        self.assertEqual((owed.asked, context.gh.posted_comments), ([], []))
+        self.assertEqual((self.captured.asked, context.gh.posted_comments), (None, []))
         return context.gh.pinned_data(fixtures.ISSUE).get(field)
 
 
-class _Owed:
-    """A recovery's answer over its reset: a record staged on `state` once it landed, each asking noted."""
+class _Captured:
+    """The evidence a finish captured, as the tail asks about it: its last asking, beside the anchor standing then."""
 
     def __init__(self) -> None:
-        self.state = None
-        self.asked: list[str | None] = []
+        self.asked: tuple[str, str | None] | None = None
 
-    def __call__(self) -> None:
-        self.asked.append(self.state.get(fixtures.KEY_PENDING_PUSH_SHA))
-        self.state.set(KEY_SETTLED, SETTLED)
+    def abandons(self, context) -> None:
+        self.asked = (ABANDONED, context.state.get(fixtures.KEY_PENDING_PUSH_SHA))
+        context.state.set(KEY_SETTLED, SETTLED)
+
+    def proves(self, context) -> bool:
+        self.asked = (PROVED, context.state.get(fixtures.KEY_PENDING_PUSH_SHA))
+        return True
 
 
-def _resets(owed: _Owed):
-    """A recovery context carrying `owed`, and the reset-and-park tail it takes."""
-    context = fixtures._recovery_context(**_IN_FLIGHT)
-    owed.state = context.state
-    return context, lambda: persistence._reset_clear_and_park(
-        replace(context, settles_over_a_reset=owed),
-        fixtures.PRE_REBASE_SHA,
-        message=PARK_MESSAGE,
-        reason=fixtures.PARK_PUSH_FAILED,
+def _resets(context) -> None:
+    """Take the reset-and-park tail over `context`'s attempt."""
+    persistence._reset_clear_and_park(
+        context, fixtures.PRE_REBASE_SHA, message=PARK_MESSAGE, reason=fixtures.PARK_PUSH_FAILED,
     )
 
 
-def _aborts(owed: _Owed):
-    """A refresh's context over a checkout nobody could count, and the abort it takes, handed `owed`."""
-    context = fixtures._sync_context(pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA, **_IN_FLIGHT)
-    owed.state = context.state
-    return context, lambda: recovery_holds._answers_an_unreadable_checkout(
-        context, None, settles_over_a_reset=owed,
-    )
+def _aborts(context) -> None:
+    """Take the abort the refresh takes over an earlier tick's attempt whose checkout nobody could count."""
+    recovery_holds._answers_an_unreadable_checkout(recovery._recovery_context(context))
+
+
+# Each attempt a reset is made over, by the context it is carried in and the
+# road taken over it.
+_ATTEMPTS = MappingProxyType({
+    "recovered": (partial(fixtures._recovery_context, **_IN_FLIGHT), _resets),
+    "recovered uncounted": (
+        partial(fixtures._sync_context, pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA, **_IN_FLIGHT), _aborts,
+    ),
+    "the refresh's own": (partial(fixtures._sync_context, **_IN_FLIGHT), _resets),
+})
+
+# What each leaves over a reset that landed, and over one that failed: what was
+# asked of the evidence and the anchor standing as it was, then the answer's
+# record and the anchor as the comment carries them.
+_RECOVERED = (
+    ((ABANDONED, fixtures.PRE_REBASE_SHA), [SETTLED, None]),
+    ((PROVED, fixtures.PRE_REBASE_SHA), [None, fixtures.PRE_REBASE_SHA]),
+)
+
+_LEFT = MappingProxyType({
+    "recovered": _RECOVERED,
+    "recovered uncounted": _RECOVERED,
+    "the refresh's own": ((None, [None, None]), (None, [None, fixtures.PRE_REBASE_SHA])),
+})

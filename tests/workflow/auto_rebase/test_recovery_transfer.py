@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git import commands as _commands
 from orchestrator.workflow.auto_rebase import transfers
 from orchestrator.workflow.engine import rewrite_recovery as _rewrite_recovery
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.support.checkout_identity import stated_identity
 from tests.workflow.auto_rebase import (
+    base_sync_helpers as fixtures,
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

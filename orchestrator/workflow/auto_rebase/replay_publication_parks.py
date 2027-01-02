@@ -15,20 +15,20 @@ from __future__ import annotations
 import logging
 
 from orchestrator import config
-from orchestrator.git.base_sync import persistence
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import persistence
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.state import _REASON_AUTO_BASE_REBASE_FAILED
-from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase.state import _REASON_AUTO_BASE_REBASE_FAILED
 from orchestrator.workflow.stages.decomposition import late_relabel as _late_relabel
 
 log = logging.getLogger("orchestrator.base_sync")
 
 
 def _park_foreign_publication_recovery(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     recovery_snapshot: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Park, without a reset, an attempt made for another publication.
@@ -45,7 +45,7 @@ def _park_foreign_publication_recovery(
     throw the replay away to settle a question about the pull request rather
     than about the commit. The attempt stays pinned with it, and whether the park
     may go on is asked first, for the reason
-    `git/base_sync/persistence._proves_before_the_park` gives.
+    `persistence._proves_before_the_park` gives.
     """
     if not persistence._proves_before_the_park(context):
         return True
@@ -91,7 +91,7 @@ def _already_stranded(state) -> bool:
     return state.get(_pinned_keys.PARK_REASON) == _REASON_AUTO_BASE_REBASE_FAILED
 
 
-def _stranded_notice(context: _AutoRebaseRecoveryContext) -> str:
+def _stranded_notice(context: _AutoRebaseContext) -> str:
     """What the stranded park asks a human for, given who holds the label.
 
     Under a live adjudication the label is the adjudication's, so the notice asks
@@ -128,7 +128,7 @@ def _stranded_notice(context: _AutoRebaseRecoveryContext) -> str:
     )
 
 
-def _park_stranded_recovery(context: _AutoRebaseRecoveryContext) -> bool:
+def _park_stranded_recovery(context: _AutoRebaseContext) -> bool:
     """Hold an attempt whose issue was relabelled out from under it.
 
     The label is no longer one refresh drives, so this recovery has no road
@@ -141,8 +141,10 @@ def _park_stranded_recovery(context: _AutoRebaseRecoveryContext) -> bool:
     reading an issue with no attempt in flight is free to put another agent on
     a change a human already ruled on.
 
-    So nothing is reset and the attempt is kept, the recovery context asked first
-    whether the park may go on (`git/base_sync/persistence._proves_before_the_park`).
+    So nothing is reset and the attempt is kept. What an earlier finish
+    captured for it is answered for ahead of the park
+    (`persistence._proves_before_the_park`): proved again over a checkout on
+    disk, and with the checkout gone abandoned in the park's own write, nothing proved.
     The reset cannot run here for the same reason the classification cannot: this tick does not know whether
     the hand that moved the label also moved the checkout, and a hard reset
     onto the anchor would answer that by discarding it.
@@ -174,7 +176,7 @@ def _park_stranded_recovery(context: _AutoRebaseRecoveryContext) -> bool:
     return True
 
 
-def _park_termless_recovery(context: _AutoRebaseRecoveryContext) -> bool:
+def _park_termless_recovery(context: _AutoRebaseContext) -> bool:
     """Hold an anchor standing with none of the terms its attempt records beside it.
 
     Nothing the attempt recorded says which publication it was made for. A

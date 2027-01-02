@@ -3,7 +3,7 @@
 """Hand an unpublished auto-rebase replay to the late generation that adjudicates it.
 
 A clean auto rebase whose candidate the size gate hands to an adjudication
-leaves two owners claiming one branch: the attempt (`git/base_sync/attempts.py`)
+leaves two owners claiming one branch: the attempt (`auto_rebase/attempts.py`)
 still anchors a replay nothing has published, and the live late generation
 froze that same replay as its candidate. This owner moves the replay to the
 generation, in one guarded write, where the two provably describe the same
@@ -22,14 +22,14 @@ from types import MappingProxyType
 
 from github.Issue import Issue
 
-from orchestrator.git.base_sync import (
+from orchestrator.github.client import GitHubClient
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import (
     attempt_records as _attempt_records,
     attempts as _attempts,
     state as _base_sync_state,
 )
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
-from orchestrator.typed_values import pinned_formats as _formats, pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,

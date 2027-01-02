@@ -4,8 +4,7 @@
 
 from __future__ import annotations
 
-from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.workflow.auto_rebase import refresh_test_support as support
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures, refresh_test_support as support
 from tests.workflow.auto_rebase.refresh_scenarios import PUSH_PATCH, REBASE_PATCH
 
 # What a recovery's park leaves on the comment, read back in this order: the

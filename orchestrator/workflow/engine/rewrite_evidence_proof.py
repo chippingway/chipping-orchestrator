@@ -22,10 +22,11 @@ from types import MappingProxyType
 from github.Issue import Issue
 
 from orchestrator.git import branch_transport
-from orchestrator.git.base_sync import attempt_records as _attempt_records, rewrite_facts as _rewrite_facts
+from orchestrator.git.base_sync import rewrite_facts as _rewrite_facts
 from orchestrator.git.base_sync.rewrite_handoffs import _BaseStanding
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import attempt_records as _attempt_records
 from orchestrator.workflow.engine import (
     report_evidence_models as _evidence_models,
     verification_proof as _proof,

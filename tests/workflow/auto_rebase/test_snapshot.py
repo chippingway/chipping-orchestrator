@@ -15,8 +15,8 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git.publication import probes as publication_probes
 from orchestrator.workflow.auto_rebase import snapshot
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.git.base_sync.sync_test_support import _diverged, _git_result, _patch_base_sync
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 from tests.workflow.auto_rebase.park_assertions import _assert_untouched, _rolled_back_notice
 
 DIVERGENCE = "_branch_divergence"

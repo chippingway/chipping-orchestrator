@@ -4304,7 +4304,8 @@ The keys that matter for the state machine fall into a few groups:
   unfinished-route, and the stranded relabel parks leave HEAD and every record exactly where they stand, save a
   verification transaction a finish captured for the landed head and, where the comment has no room for its
   abandonment, the base recorded with the replay (`pending_auto_base_rebase_rewrite_base`, above). Every recovery park
-  that keeps the attempt asks about that transaction first (`proves_before_a_park`). Over a checkout on disk it is
+  that keeps the attempt asks about that transaction first
+  (`persistence._proves_before_the_park`). Over a checkout on disk it is
   proved again and abandoned where anything it rests on moved, with nothing parked where that abandonment did not
   land or the comment names no branch to prove it over; with the checkout gone nothing is proved, and the abandonment
   rides the park's own write. Each park, each

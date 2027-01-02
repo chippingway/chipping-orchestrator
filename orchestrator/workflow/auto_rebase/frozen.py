@@ -13,10 +13,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
 from orchestrator.git.verification import probes as _probes
 from orchestrator.github import pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase.state import _PENDING_PUSH_SHA
 from orchestrator.workflow.engine import (
     completion_state as _completion_state,
     final_docs_keys as _final_docs_keys,

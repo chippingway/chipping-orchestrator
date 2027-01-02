@@ -12,7 +12,7 @@ already landed (`rewrite_landed`) -- share one finish for what they neither hold
 nor park.
 
 The recovery's own writes -- an abandonment, a clear, a park, a gate's hold --
-are checkpoints of one sequence (`git/base_sync/checkpoints.py`): one that did
+are checkpoints of one sequence (`auto_rebase/checkpoints.py`): one that did
 not land, or met an attempt or evidence record moved without the recovery,
 stops the road. What each road guarantees is in
 `docs/state-machine.md#base-refresh` ("Base refresh"), and what each does with
@@ -21,23 +21,10 @@ evidence an earlier finish captured in `docs/state-machine.md#pinned-state`
 """
 from __future__ import annotations
 
-from dataclasses import replace
-from functools import partial
-
-from orchestrator.git.base_sync import (
-    checkpoints as _checkpoints,
-    recovery as _recovery,
-)
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseContext,
-    _AutoRebaseDecision,
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
-from orchestrator.git.base_sync.state import _PR_REFRESH_DETOUR_LABELS
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import (
     outcomes as _outcomes,
+    recovery as _recovery,
     recovery_holds as _recovery_holds,
     replay_cleanup as _replay_cleanup,
     replay_evidence as _replay_evidence,
@@ -45,8 +32,15 @@ from orchestrator.workflow.auto_rebase import (
     snapshot as _snapshot,
     transfers as _transfers,
 )
+from orchestrator.workflow.auto_rebase.checkpoints import _still_owns_the_attempt
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseDecision,
+    _AutoRebaseRecoverySnapshot,
+)
 from orchestrator.workflow.auto_rebase.replay_checkout_parks import _park_rolled_back_recovery
 from orchestrator.workflow.auto_rebase.replay_publication_parks import _park_termless_recovery
+from orchestrator.workflow.auto_rebase.state import _PR_REFRESH_DETOUR_LABELS
 from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
     rewrite_landed as _rewrite_landed,
@@ -82,25 +76,17 @@ def answers_an_unreadable_checkout(context: _AutoRebaseContext, consumed_comment
     """Take the fail-closed abort over a checkout whose lag against base could not be counted.
 
     No road below can classify that checkout, so the refresh takes the abort
-    directly (`auto_rebase/recovery_holds._answers_an_unreadable_checkout`),
-    with the answers `recovers` hands its own roads. An attempt that recorded no
-    terms is left to its own park instead, with nothing reset or cleared.
+    directly (`auto_rebase/recovery_holds._answers_an_unreadable_checkout`).
+    An attempt that recorded no terms is left to its own park instead, with
+    nothing reset or cleared.
     """
-    recovering = replace(
-        _recovery._recovery_context(context, consumed_comment_id),
-        proves_before_a_park=_landing_moved.abandons_unproved,
-    )
-    if recovering.pending_rewrite.carries_no_terms:
-        return _park_termless_recovery(recovering)
-    return _recovery_holds._answers_an_unreadable_checkout(
-        context,
-        consumed_comment_id,
-        settles_over_a_reset=partial(_landing_moved.abandons_over_the_reset, context),
-        proves_before_a_park=_landing_moved.abandons_unproved,
-    )
+    resumed = _recovery._recovery_context(context, consumed_comment_id)
+    if resumed.pending_rewrite.carries_no_terms:
+        return _park_termless_recovery(resumed)
+    return _recovery_holds._answers_an_unreadable_checkout(resumed)
 
 
-def recovers(context: _AutoRebaseRecoveryContext) -> bool:
+def recovers(context: _AutoRebaseContext) -> bool:
     """Route an interrupted auto-rebase on the record it left; whether the recovery owns the tick.
 
     In order: an ineligible label is answered with nothing fetched and keeps any record a clear
@@ -113,31 +99,23 @@ def recovers(context: _AutoRebaseRecoveryContext) -> bool:
     left a landed head the base has advanced past again -- each with the
     anchor down.
 
-    The context the roads are handed carries the workflow's two answers about
-    evidence an earlier finish captured: what a reset that landed owes
-    (`rewrite_landing_moved.abandons_over_the_reset`), staged on the write that
-    drops the attempt, and the proof the git owners ask for before a park that
-    keeps the attempt (`rewrite_landing_moved.abandons_unproved`).
+    What a reset or a park that keeps the attempt owes evidence an earlier finish captured is
+    asked where either is made (`auto_rebase/persistence`).
     """
-    owing = replace(
-        context,
-        settles_over_a_reset=partial(_landing_moved.abandons_over_the_reset, context),
-        proves_before_a_park=_landing_moved.abandons_unproved,
-    )
-    if owing.label not in _PR_REFRESH_DETOUR_LABELS:
-        return _replay_cleanup._answers_an_ineligible_label(owing)
-    if owing.pending_rewrite.carries_no_terms:
-        return _park_termless_recovery(owing)
-    observed = _snapshot._fetch_recovery_snapshot(owing)
+    if context.label not in _PR_REFRESH_DETOUR_LABELS:
+        return _replay_cleanup._answers_an_ineligible_label(context)
+    if context.pending_rewrite.carries_no_terms:
+        return _park_termless_recovery(context)
+    observed = _snapshot._fetch_recovery_snapshot(context)
     if observed is None:
         return True
-    if observed.local_head and observed.local_head == owing.pending_pre_rebase_sha:
-        return _routes_an_unmoved_head(owing, observed)
-    return _routes_the_comparison(owing, observed)
+    if observed.local_head and observed.local_head == context.pending_pre_rebase_sha:
+        return _routes_an_unmoved_head(context, observed)
+    return _routes_the_comparison(context, observed)
 
 
 def _routes_an_unmoved_head(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     observed: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Route a checkout standing on the anchor, once nothing a finish of the attempt captured stands.
@@ -153,7 +131,7 @@ def _routes_an_unmoved_head(
 
 
 def _routes_the_comparison(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     observed: _AutoRebaseRecoverySnapshot,
 ) -> bool:
     """Route a recovery whose HEAD was not read on the anchor, on the record and the compare together.
@@ -179,14 +157,14 @@ def _routes_the_comparison(
     attempt or evidence record moved by no write of this recovery's. So the
     comment is asked once more whether it spells those records as the tick
     last confirmed them, and one that does not holds the tick
-    (`git/base_sync/checkpoints._still_owns_the_attempt`).
+    (`auto_rebase/checkpoints._still_owns_the_attempt`).
     """
     if not _landing_moved.abandons_off_the_landing(context, observed):
         return True
     completed = _snapshot._complete_recovery_snapshot(context, observed)
     if completed is None:
         return True
-    owned = _landing_moved.abandons_off_the_landing(context, completed) and _checkpoints._still_owns_the_attempt(
+    owned = _landing_moved.abandons_off_the_landing(context, completed) and _still_owns_the_attempt(
         context.gh, context.issue, context.state, "taking the road the comparison chose",
     )
     if not owned:
@@ -198,7 +176,7 @@ def _routes_the_comparison(
 
 
 def _routes_an_unpublished_head(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _Handoff,
 ) -> bool:
@@ -229,7 +207,7 @@ def _routes_an_unpublished_head(
 
 
 def _routes_a_moved_remote(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _Handoff,
 ) -> bool:

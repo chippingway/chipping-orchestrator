@@ -17,15 +17,15 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.git.base_sync import (
-    attempt_records as _attempt_records,
-    attempts as _attempts,
-    state as _base_sync_state,
-)
-from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.auto_rebase import replay_evidence as _replay_evidence
+from orchestrator.workflow.auto_rebase import (
+    attempt_records as _attempt_records,
+    attempts as _attempts,
+    replay_evidence as _replay_evidence,
+    state as _base_sync_state,
+)
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_rewrite_debt as _rewrite_debt,
@@ -62,7 +62,7 @@ def finalizes(finish: LandedFinish) -> FinishOutcome:
     return _routes(finish, headed, announced=announced)
 
 
-def finishes_the_recovery(context: _AutoRebaseRecoveryContext, landing: _LandedRewrite) -> bool:
+def finishes_the_recovery(context: _AutoRebaseContext, landing: _LandedRewrite) -> bool:
     """Finish a landing a recovery made or found on the RECOVERY road; whether the recovery owns the tick.
 
     Only a finish that found the base advanced past the landed head again

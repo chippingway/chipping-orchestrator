@@ -15,8 +15,8 @@ import unittest
 from functools import partial
 from types import MappingProxyType
 
-from orchestrator.git.base_sync import checkpoints
 from orchestrator.github.pinned_state import SCHEMA_VERSION_KEY, SUPPORTED_SCHEMA_VERSION, PinnedState
+from orchestrator.workflow.auto_rebase import checkpoints
 from tests.support.fakes import FakeGitHubClient, FakeIssue, make_issue
 
 _ISSUE = 61

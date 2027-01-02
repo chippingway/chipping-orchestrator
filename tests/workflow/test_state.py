@@ -8,8 +8,8 @@ import pathlib
 import re
 import unittest
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github import labels as _labels
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import poll_models as _poll_models
 from orchestrator.workflow.label_reading import coerce_workflow_label
 from orchestrator.workflow.state import ControlLabel, WorkflowLabel

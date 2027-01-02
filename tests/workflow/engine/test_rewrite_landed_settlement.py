@@ -21,8 +21,8 @@ from orchestrator.workflow.auto_rebase import (
 )
 from orchestrator.workflow.engine import rewrite_finish as _finish, rewrite_landed as _rewrite_landed
 from orchestrator.workflow.stages.implementing import late_push as _late_push
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.workflow.auto_rebase import (
+    base_sync_helpers as fixtures,
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

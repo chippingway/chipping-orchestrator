@@ -270,17 +270,15 @@ it can be loaded at all, only `github/` and `git/` may reach the workflow vocabu
 at any scope: `service/checkouts.py` and `service/paths.py`, the git-checkout check every target passes and the
 source-checkout versus installed layout that picks the `.env`, which a setup asks before any configuration exists and
 which import nothing beyond each other.
-Over every scope, the only other reaches left are declared one by one in `tests/repository/test_layering.py`: the two
-base-sync owners that park an attempt and land its checkpoints, each through the workflow owner of the record it reads
-or writes, deferred to a call because at module scope they would be a cycle. An undeclared hop fails wherever it is
-written, and a declared one fails if it is bound at module scope after all. The
-launch forms compose each other and are reached from nothing below them at any scope but those two install facts,
-and no import anywhere is relative, because a relative target names its module by position and no layer can be read
-off it. Most package initializers are markers that import and bind nothing, so a marker adds no import of its own
-to an import of an owner beneath it. The declared public packages retain their explicit `__all__` surfaces,
-including the root's version, reloadable `config` bindings, and the lazy `workflow.tick` entry point. Other
-operations are imported from their defining modules. The source and namespace checks distinguish these deliberate
-publishers from marker packages; the policy is described under
+Over every scope, an import inside a function included, no module reaches a layer above it past those two readings, and
+no list exempts one: what parks an issue or reads the workflow's own records lives under `workflow/`.
+`tests/repository/test_layering.py` reads every import statement for it. The launch forms compose each other and are
+reached from nothing below them at any scope but those two install facts, and no import anywhere is relative, because a
+relative target names its module by position and no layer can be read off it. Most package initializers are markers that
+import and bind nothing, so a marker adds no import of its own to an import of an owner beneath it. The declared public
+packages retain their explicit `__all__` surfaces, including the root's version, reloadable `config` bindings, and the
+lazy `workflow.tick` entry point. Other operations are imported from their defining modules. The source and namespace
+checks distinguish these deliberate publishers from marker packages; the policy is described under
 [`configuration/operations.md#continuous-integration`](configuration/operations.md#continuous-integration).
 
 Every module also imports alone. `tests/repository/test_clean_imports.py` imports each one in a fresh interpreter of
@@ -524,11 +522,12 @@ step after it reads what that fetch left behind, and the sweep and the catalog e
 direct split so each fires exactly once per tick on either path. The refresh decides which worktree is synced, under
 whose claim, and by which route; a PR-having worktree's route is ordered by the base-rewrite coordinator beside it
 (`workflow/engine/base_rewrite.py`). The `workflow/auto_rebase/` owners under both make the selection, ask the gates,
-anchor and start the rebase, hand a conflicted one to its stage, assemble the evidence its transfer permit is granted on
-and ask that permit for a recovery, end an attempt the publication refuses or whose pull request is over, and read where
+anchor and start the rebase, hold the attempt's records, its checkpoints, and the guarded reset a park stands behind,
+hand a conflicted one to its stage, assemble the evidence its transfer permit is granted on and ask that permit for a
+recovery, end an attempt the publication refuses or whose pull request is over, and read where
 an interrupted one stands, how far its transfer got, and what its record vouches for, and clear, refuse, or park it; the
-git `base_sync` owners supply the rebase command, the branch fetch and the heads read behind it, the candidate and its
-push, and the attempt's records with the guarded reset a park stands behind; every finish of what landed is the
+git `base_sync` owners supply the rebase command, the proof a checkout is still the issue's own, the branch fetch and
+the heads read behind it, and the candidate and its push; every finish of what landed is the
 engine's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
 
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks
@@ -1146,9 +1145,10 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   still never run again, and any other pending transaction is that road's, kept as written. The recovery abandons
   the captured run to the same effect -- in a write of its own landed as the attempt's checkpoint, as the finish's
   own abandonment is -- where its snapshot reads the landing on another head, or its reset takes the checkout off it
-  (`workflow/engine/rewrite_landing_moved.py`), the git owner's reset tail asking every recovery context for that
-  answer (`settles_over_a_reset`), and every recovery park that keeps the attempt asking it first to prove a captured
-  run again (`proves_before_a_park`). Evidence a
+  (`workflow/engine/rewrite_landing_moved.py`), the reset-and-park tail (`workflow/auto_rebase/persistence.py`) asking
+  that owner for it over every recovered attempt (`abandons_over_the_reset`), and every recovery park that keeps the
+  attempt asking it first to prove a captured run again, or, with the checkout gone from disk, to abandon it in the
+  park's own write with nothing proved (`abandons_unproved`). Evidence a
   finish already settled and left current is routed as it stands, behind the last word over the landing and the base,
   and proved current by the reviewer the route hands it to before anything relies on it. The finish's own writes --
   its evidence decision, an abandonment, the record of its event, its announcement, its debt's park, and its
@@ -1162,12 +1162,12 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   sequence: every auto-rebase park, and a recovery's clear, its abandonment of a captured transaction
   (`workflow/engine/rewrite_landing_moved.py`), and its record of a gate's hold, lands through the tick-state guarded
   commit over the reading the tick last confirmed, carrying what the tick staged since, decided on the attempt and
-  its evidence (`git/base_sync/checkpoints._lands_the_checkpoint`), and the steps no guarded commit precedes -- the hard
-  reset a park's tail makes, the roads off a completed comparison, the end of a terminal handoff -- are taken only once
-  the comment, read afresh, still spells them so (`checkpoints._still_owns_the_attempt`). Only a clear
-  that landed lets the tick's rebase go on. A write refused, one whose answer was lost, and an attempt or evidence
-  record found moved without the recovery stop it there -- before any reset, push, or relabel behind it -- logged,
-  with nothing put back, adopted, or repaired, and the next tick's reading takes up whatever the comment then
+  its evidence (`workflow/auto_rebase/checkpoints._lands_the_checkpoint`), and the steps no guarded commit
+  precedes -- the hard reset a park's tail makes, the roads off a completed comparison, the end of a terminal
+  handoff -- are taken only once the comment, read afresh, still spells them so (`checkpoints._still_owns_the_attempt`).
+  Only a clear that landed lets the tick's rebase go on. A write refused, one whose answer was lost, and an attempt or
+  evidence record found moved without the recovery stop it there -- before any reset, push, or relabel behind it --
+  logged, with nothing put back, adopted, or repaired, and the next tick's reading takes up whatever the comment then
   records.
   The ordinary publication, the recovery's retry, and the recovery of a push already landed all hand their landings
   there, so the three share one post-push policy and one evidence decision -- the recovery's two on the recovery road

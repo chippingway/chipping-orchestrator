@@ -18,8 +18,8 @@ recovery and the finish act on these answers is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempt_records as _attempt_records, state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import attempt_records as _attempt_records, state as _base_sync_state
 from orchestrator.workflow.engine import (
     rewrite_finish_failures as _failures,
     verification_record_state as _record_state,

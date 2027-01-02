@@ -17,19 +17,19 @@ from github.PullRequest import PullRequest
 
 from orchestrator import config
 from orchestrator.git import commands
-from orchestrator.git.base_sync import attempts, checkout_proof, persistence, pre_pr
-from orchestrator.git.base_sync.models import _AutoRebaseContext, _ConflictRouteContext
-from orchestrator.git.base_sync.state import (
+from orchestrator.git.base_sync import checkout_proof, pre_pr
+from orchestrator.git.publication import probes as publication_probes
+from orchestrator.git.verification import probes
+from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import attempts, conflicts, persistence
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext, _ConflictRouteContext
+from orchestrator.workflow.auto_rebase.state import (
     _PENDING_PUSH_SHA,
     _PENDING_REWRITE_BASE,
     _PENDING_REWRITE_PR,
     _PENDING_REWRITE_STAGE,
     _REASON_AUTO_BASE_REBASE_FAILED,
 )
-from orchestrator.git.publication import probes as publication_probes
-from orchestrator.git.verification import probes
-from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.auto_rebase import conflicts
 
 log = logging.getLogger("orchestrator.base_sync")
 

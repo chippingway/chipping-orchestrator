@@ -18,8 +18,7 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 
-from orchestrator.git.base_sync import models
-from orchestrator.workflow.auto_rebase import transfers
+from orchestrator.workflow.auto_rebase import models, transfers
 from orchestrator.workflow.late_split import (
     exemption as _exemption,
     rewrite_values as _rewrite_values,
@@ -31,8 +30,8 @@ from orchestrator.workflow.stages.implementing import (
     late_publication_state as _late_publication_state,
 )
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.support.authorization import _authorize
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 
 DIGEST_LENGTH = 64
 

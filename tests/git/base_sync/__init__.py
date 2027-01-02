@@ -1,3 +1,3 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the base-synchronization domain owners."""
+"""Tests for the git half of base synchronization."""

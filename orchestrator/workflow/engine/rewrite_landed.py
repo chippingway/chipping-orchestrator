@@ -23,11 +23,6 @@ from __future__ import annotations
 import logging
 
 from orchestrator.git.base_sync import rewrite_transport as _rewrite_transport
-from orchestrator.git.base_sync.checkpoints import _lands_the_checkpoint
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
-    _AutoRebaseRecoverySnapshot,
-)
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
 from orchestrator.workflow.auto_rebase import (
     landed_recovery as _landed_recovery,
@@ -37,6 +32,11 @@ from orchestrator.workflow.auto_rebase import (
     replay_transfer_parks as _replay_transfer_parks,
     transfer_permits as _transfer_permits,
     transfers as _transfers,
+)
+from orchestrator.workflow.auto_rebase.checkpoints import _lands_the_checkpoint
+from orchestrator.workflow.auto_rebase.models import (
+    _AutoRebaseContext,
+    _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
@@ -55,7 +55,7 @@ log = logging.getLogger("orchestrator.workflow")
 
 
 def recovers(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     carried: _Handoff,
 ) -> bool:
@@ -86,7 +86,7 @@ def recovers(
 
 
 def _left_the_fetched_head(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     candidate: _RewriteCandidate,
 ) -> bool:
@@ -125,7 +125,7 @@ def _left_the_fetched_head(
 
 
 def _finishes_the_observation(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     candidate: _RewriteCandidate,
 ) -> bool:
@@ -150,7 +150,7 @@ def _finishes_the_observation(
 
 
 def _settles(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     completed: _AutoRebaseRecoverySnapshot,
     candidate: _RewriteCandidate,
 ) -> bool:
@@ -196,7 +196,7 @@ def _settles(
 
 
 def _unsettled(
-    context: _AutoRebaseRecoveryContext,
+    context: _AutoRebaseContext,
     landed: str,
     published: _late_push._PushedCandidate,
     push: _rewrite_publication.CandidatePush,
@@ -218,6 +218,6 @@ def _unsettled(
     return ""
 
 
-def _gate(context: _AutoRebaseRecoveryContext) -> _late_gate_models._Gate:
+def _gate(context: _AutoRebaseContext) -> _late_gate_models._Gate:
     """The size gate's subject for this recovery's issue and checkout."""
     return _late_records._gate(context.gh, context.spec, context.issue, context.state, context.worktree)

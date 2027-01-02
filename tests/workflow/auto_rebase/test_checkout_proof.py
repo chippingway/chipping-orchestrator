@@ -14,9 +14,9 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands
-from orchestrator.git.base_sync import persistence
-from tests.git.base_sync import base_sync_helpers as fixtures
+from orchestrator.workflow.auto_rebase import persistence
 from tests.support.checkout_identity import stated_identity, stated_switch
+from tests.workflow.auto_rebase import base_sync_helpers as fixtures
 
 _PARK_MESSAGE = "@human the rebase could not finalize"
 

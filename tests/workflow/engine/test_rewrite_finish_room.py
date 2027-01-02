@@ -20,8 +20,8 @@ from dataclasses import replace
 from types import MappingProxyType
 
 from orchestrator import config
-from orchestrator.git.base_sync import attempts as _attempts
 from orchestrator.typed_values import pinned_values as _pinned_values
+from orchestrator.workflow.auto_rebase import attempts as _attempts
 from orchestrator.workflow.engine import rewrite_finish_debt as _debt
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome
 from tests.workflow.engine import (

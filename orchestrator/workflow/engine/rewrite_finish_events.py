@@ -16,10 +16,10 @@ import copy
 import logging
 from dataclasses import replace
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github import events as _github_events
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     owed_events as _owed_events,
     pinned_commit as _commit,

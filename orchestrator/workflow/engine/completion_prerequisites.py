@@ -19,13 +19,13 @@ from __future__ import annotations
 import importlib
 from types import MappingProxyType
 
-from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import (
     pinned_formats as _formats,
     pinned_keys as _pinned_keys,
     pinned_values as _pinned_values,
 )
+from orchestrator.workflow.auto_rebase import state as _base_sync_state
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -152,7 +152,7 @@ def anchor_refusal(state: PinnedState) -> _models.Decision | None:
     runs, so it says an attempt began, not that the branch was rewritten; what
     the answer comes to is `completion_recovery._invalidates`'s. Only an absent
     or null field is no anchor, since every step that ends an attempt blanks it
-    to null (`git/base_sync/attempts._clears_the_attempt`): any other spelling --
+    to null (`auto_rebase/attempts._clears_the_attempt`): any other spelling --
     `false` or an empty string among them -- is a claim nobody can read, and
     answers UNCERTAIN.
     """

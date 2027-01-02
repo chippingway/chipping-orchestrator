@@ -8,9 +8,9 @@ generation state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
+from orchestrator.workflow.auto_rebase.models import _AutoRebaseContext
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_publication_state as _late_publication_state,
@@ -70,7 +70,7 @@ def _outstanding_or_unvouched(state: PinnedState, rewrite) -> _transfer_values._
 
 
 def _unaccounted_publication(
-    context: _AutoRebaseRecoveryContext, local_head: str, carried: _transfer_values._Handoff,
+    context: _AutoRebaseContext, local_head: str, carried: _transfer_values._Handoff,
 ) -> str:
     """Why a rewrite the pull request already carries is unexplained, or "".
 
@@ -117,7 +117,7 @@ def _unsettled_debt(state: PinnedState) -> str:
 
 
 def _receipted(
-    context: _AutoRebaseRecoveryContext, local_head: str, carried: _transfer_values._Handoff,
+    context: _AutoRebaseContext, local_head: str, carried: _transfer_values._Handoff,
 ) -> bool:
     """Whether a whole receipt dates this landed rewrite to the attempt.
 
@@ -141,7 +141,7 @@ def _receipted(
 
 
 def _rolled_back_publication(
-    context: _AutoRebaseRecoveryContext, local_head: str, carried: _transfer_values._Handoff,
+    context: _AutoRebaseContext, local_head: str, carried: _transfer_values._Handoff,
 ) -> bool:
     """Whether the record says this replay reached a remote no longer on it.
 
@@ -159,7 +159,7 @@ def _rolled_back_publication(
     return bool(local_head) and _receipted_publication(context) == local_head
 
 
-def _receipted_publication(context: _AutoRebaseRecoveryContext) -> str:
+def _receipted_publication(context: _AutoRebaseContext) -> str:
     """The commit this attempt's own push is recorded as having landed, or "".
 
     Dated by both terms the recovery supplies: the anchor its attempt pinned,
@@ -172,7 +172,7 @@ def _receipted_publication(context: _AutoRebaseRecoveryContext) -> str:
 
 
 def _foreign_debt(
-    context: _AutoRebaseRecoveryContext, local_head: str,
+    context: _AutoRebaseContext, local_head: str,
 ) -> bool:
     """Whether a debt no standing permission explains is somebody else's.
 

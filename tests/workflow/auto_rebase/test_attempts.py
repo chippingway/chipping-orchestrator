@@ -8,13 +8,15 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import attempt_records as _attempt_records, attempts
 from orchestrator.git.measurement import additions as _measurement
 from orchestrator.github.pinned_state import PinnedState
-from orchestrator.workflow.auto_rebase import startup
+from orchestrator.workflow.auto_rebase import attempt_records as _attempt_records, attempts, startup
 from orchestrator.workflow.state import WorkflowLabel
-from tests.git.base_sync import base_sync_helpers as fixtures
-from tests.workflow.auto_rebase import candidate_reads_support as _candidate_reads, refresh_scenarios as _scenarios
+from tests.workflow.auto_rebase import (
+    base_sync_helpers as fixtures,
+    candidate_reads_support as _candidate_reads,
+    refresh_scenarios as _scenarios,
+)
 from tests.workflow.auto_rebase.refresh_test_support import (
     AFTER_SHA,
     BEFORE_SHA,
