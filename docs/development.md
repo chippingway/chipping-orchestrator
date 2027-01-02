@@ -387,7 +387,8 @@ runtime state, and the same input always gets the same answer.
 | PyInstaller | 6.10.0, the base image's own pin | `pyinstaller-requirements.txt`, by hash |
 | coverage.py | 6.3.2 in coverage builds, which the base runner reads | `coverage-requirements.txt`, by hash |
 
-The `Dockerfile` and the requirements files are under `.clusterfuzzlite/`.
+The `Dockerfile` and the requirements files are under `.clusterfuzzlite/`. The image compiles its Python and installs
+its Poetry unless it pins a [shared toolchain image](#the-shared-toolchain-image) that already holds both.
 
 Atheris 3.1.0 publishes CPython 3.12, 3.13, and 3.14 wheels for Linux x86_64 and no source, so the `fuzz` group
 installs on that combination alone; anywhere else, use the [image](#reproducing-in-the-fuzzing-image). The wheel
@@ -511,7 +512,10 @@ How the image's pieces relate to the lock:
 
 To move the base image or CPython, change its pin in the `Dockerfile`, rebuild, and run the commands above; for
 CPython, take the new release's SHA-256 from python.org, and move the `--python` constraint below with its minor
-version. To move a tool, or to take its dependencies' newer releases, regenerate all three requirements files: Poetry
+version. Those two pins and `poetry-requirements.txt` are also the inputs of the
+[shared toolchain image](#the-shared-toolchain-image), whose steps a change to any of them follows.
+
+To move a tool, or to take its dependencies' newer releases, regenerate all three requirements files: Poetry
 resolves them together in a scratch project under the 14-day release hold `poetry.toml` sets, and exports each tool's
 closure for every platform with every artifact's hash. Run this from the checkout's root with the export plugin
 installed as the [release instructions](../CONTRIBUTING.md#publishing-to-pypi) install it, keeping Poetry at the
@@ -535,6 +539,65 @@ Review the diff and update the table above if a version moved.
 an entry without an exact pin or a hash, an install without `--require-hashes`, and a build tool pinned off a version
 the lock installs. Then build the image and run the address and coverage builds above, whose installs fail on any
 package a file leaves out.
+
+### The shared toolchain image
+
+The `Dockerfile`'s `recipe` stage compiles CPython and installs Poetry on the pinned base. One line, its `toolchain`
+stage, says where a build takes the two from:
+
+- `FROM recipe AS toolchain` compiles them in every build. This is what the repository uses now.
+- `FROM ghcr.io/chippingway/chipping-orchestrator-fuzz-toolchain:recipe-<id>@sha256:<digest> AS toolchain` copies them
+  from a published image, and the build never reaches `recipe`.
+
+The image holds `/opt/fuzz-python` and `/opt/poetry` alone, 109 MB compressed. The base still comes from `gcr.io` by its
+own digest, and the project, its locked dependencies, PyInstaller, and both targets are built from the revision under
+test either way. `recipe-<id>` is a hash of the `Dockerfile`'s instructions above the `toolchain` stage and of
+`poetry-requirements.txt`; [`../tests/repository/test_fuzz_build.py`](../tests/repository/test_fuzz_build.py) fails on
+a pinned image whose tag is not the current recipe's, or that is not pinned by digest. It reads neither the image nor
+the registry, so that the digest is that recipe's is for the review of the pin to check, as below.
+[`fuzz-toolchain.yml`](configuration/operations.md#the-fuzz-toolchain-workflow) builds the image, compares the two
+forms on hosted runners, and publishes from `main`.
+
+**What was measured.** Twenty successful pull-request jobs of January 1–2, 2027 spent a median of 217 seconds (189 to
+287) before fuzzing started. The two `recipe` steps took 83 of them (74 to 126), pulling and unpacking the base 19,
+exporting the built image 9, packaging and checking the targets 69, and ClusterFuzzLite's own images and clone most of
+the rest. On one 8-core machine that already held the base, three clean image builds each took a median of 106 seconds
+compiling the toolchain and 15 copying it from a registry on the same machine, and both then packaged the same files,
+which replayed the seeds to the same edge and feature counts. On January 2, 2027, a hosted
+[`compare` run](https://github.com/chippingway/chipping-orchestrator/actions/runs/53280733866) of one revision, three
+builds each way, took a median of 212 seconds (178 to 254) compiling and 158 (153 to 165) copying: 45 and 49 pulling
+images, 104 and 26 building, 56 and 76 packaging, 7 and 8 checking. The image came from that run's artifact, not
+`ghcr.io`, so the registry pull is not measured yet, and the repository compiles the toolchain until a published image
+is measured and pinned. On the 8-core machine, an image holding the base as well built in 2 seconds, with nothing to
+copy or compress again, but would move the base's 758 MB to `ghcr.io` too.
+
+**Changing an input.** An image comes only from `main`, so a change takes two pull requests once one is pinned:
+
+1. Change the base digest, the CPython pins, or the Poetry requirements, and set the line to
+   `FROM recipe AS toolchain`. That pull request's fuzz run, and every build of its `compare` job, use the new recipe
+   before it merges.
+2. After the merge, `publish` pushes the image and writes the line that pins it to its run's summary.
+3. Pin that line in a second pull request. Its `compare` job pulls the published image itself: merge only if the
+   median `image` total is below the median `compiled` one, and otherwise close it and keep compiling.
+
+**Verifying an image.** The digest must be the one a `fuzz-toolchain.yml` run on `main` offered in its summary, which a
+run does only for the image it built. The tag and the labels prove nothing by themselves; the label names the commit to
+rebuild from:
+
+```sh
+docker buildx imagetools inspect --format '{{json .Image.Config.Labels}}' \
+  ghcr.io/chippingway/chipping-orchestrator-fuzz-toolchain:recipe-<id>@sha256:<digest>
+```
+
+To rebuild it, check that commit out and run `docker build --target published -f .clusterfuzzlite/Dockerfile .`. The
+inputs are the same, but file times and the build date CPython records are not, so a rebuild's digest differs; compare
+what it holds, not its digest.
+
+**Rolling back.** Set the line to `FROM recipe AS toolchain`, which needs no registry, or revert an input change and its
+pin together. Never delete a published version a commit still pins: that commit's fuzz build fails without it.
+
+**What it costs to keep.** A second pull request for each input change, a public package and its `fuzz-toolchain`
+environment to look after, and a fuzz build that fails while `ghcr.io` is unreachable.
 
 ### Minimizing a crash
 

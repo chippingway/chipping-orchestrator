@@ -50,6 +50,7 @@ _WORKFLOWS = (
     "codeql.yml",
     "dependency-review.yml",
     "docs.yml",
+    "fuzz-toolchain.yml",
     "scorecard.yml",
     "vulnerability-scan.yml",
 )

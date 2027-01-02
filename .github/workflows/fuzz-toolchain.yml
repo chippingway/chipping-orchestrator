@@ -1,0 +1,212 @@
+# Copyright 2026 Geser Dugarov
+# SPDX-License-Identifier: Apache-2.0
+name: Fuzz toolchain
+
+# Builds the CPython and Poetry toolchain of `.clusterfuzzlite/Dockerfile` from
+# its recipe, times fuzz builds that compile it against builds that take it as
+# an image, and publishes that image from `main` alone.
+# `docs/development.md` covers changing an input, adopting a published image,
+# and rolling back.
+on:
+  pull_request:
+    paths:
+      - ".clusterfuzzlite/Dockerfile"
+      - ".clusterfuzzlite/poetry-requirements.txt"
+      - ".github/workflows/fuzz-toolchain.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".clusterfuzzlite/Dockerfile"
+      - ".clusterfuzzlite/poetry-requirements.txt"
+      - ".github/workflows/fuzz-toolchain.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The toolchain image this revision's recipe makes, handed to the jobs below
+  # as an artifact of this run.
+  toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.recipe.outputs.tag }}
+      stage: ${{ steps.recipe.outputs.stage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A published image is tagged with the digest of what it was built from:
+      # the Dockerfile's instructions above its `toolchain` stage, and the
+      # hashed Poetry requirements. `stage` is what that stage stands on:
+      # `recipe`, or a published image.
+      - name: Name the recipe
+        id: recipe
+        run: |
+          recipe=$({
+            sed -e '/ AS toolchain$/,$d' -e '/^ *#/d' .clusterfuzzlite/Dockerfile
+            cat .clusterfuzzlite/poetry-requirements.txt
+          } | sha256sum | cut -c1-16)
+          {
+            echo "tag=recipe-$recipe"
+            echo "stage=$(sed -n 's/^FROM \(.*\) AS toolchain$/\1/p' .clusterfuzzlite/Dockerfile)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Build the toolchain image
+        run: |
+          docker buildx build --target published --provenance=false \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --output type=oci,dest=toolchain.tar -f .clusterfuzzlite/Dockerfile .
+
+      - name: Hand over the toolchain image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-toolchain
+          path: toolchain.tar
+          compression-level: 0
+          # A publication can wait for its environment's reviewers.
+          retention-days: 7
+
+  # A clean fuzz build on a fresh runner, three times each way, up to the point
+  # where fuzzing would start: `compiled` runs the recipe, and `image` copies
+  # the toolchain from the published image the Dockerfile pins or, while it
+  # pins none, from the artifact above.
+  compare:
+    needs: toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [compiled, image]
+        repetition: [1, 2, 3]
+    env:
+      TOOLCHAIN: ${{ matrix.toolchain }}
+      STAGE: ${{ needs.toolchain.outputs.stage }}
+      RUNNER_IMAGE: gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:v1
+      FUZZ_ENVIRONMENT: >-
+        -e SANITIZER=address -e FUZZING_ENGINE=libfuzzer -e FUZZING_LANGUAGE=python -e ARCHITECTURE=x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pull the images
+        run: |
+          echo "STARTED=$EPOCHSECONDS" >> "$GITHUB_ENV"
+          docker pull --quiet "$(sed -n 's/^FROM \(gcr[^ ]*\) .*/\1/p' .clusterfuzzlite/Dockerfile)"
+          docker pull --quiet "$RUNNER_IMAGE"
+          if [ "$TOOLCHAIN" = image ] && [ "$STAGE" != recipe ]; then
+            docker pull --quiet "$STAGE"
+          fi
+
+      - name: Fetch the toolchain image
+        if: matrix.toolchain == 'image' && needs.toolchain.outputs.stage == 'recipe'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fuzz-toolchain
+          path: toolchain
+
+      - name: Build the fuzzing image
+        run: |
+          echo "PULLED=$EPOCHSECONDS" >> "$GITHUB_ENV"
+          dockerfile=.clusterfuzzlite/Dockerfile
+          source=()
+          if [ "$TOOLCHAIN" = compiled ]; then
+            sed -i 's/^FROM .* AS toolchain$/FROM recipe AS toolchain/' "$dockerfile"
+          elif [ "$STAGE" = recipe ]; then
+            tar -xf toolchain/toolchain.tar -C toolchain
+            digest=$(python3 -I -c \
+              'import json; print(json.load(open("toolchain/index.json"))["manifests"][0]["digest"])')
+            source=(--build-context "toolchain=oci-layout://$PWD/toolchain@$digest")
+          fi
+          docker buildx build --progress=plain "${source[@]}" -t fuzzing -f "$dockerfile" .
+
+      - name: Package the targets
+        run: |
+          echo "BUILT=$EPOCHSECONDS" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/out"
+          docker run --rm $FUZZ_ENVIRONMENT -v "$RUNNER_TEMP/out:/out" fuzzing compile
+
+      - name: Check the packaged targets
+        run: |
+          echo "PACKAGED=$EPOCHSECONDS" >> "$GITHUB_ENV"
+          docker run --rm --privileged $FUZZ_ENVIRONMENT -v "$RUNNER_TEMP/out:/out" \
+            --entrypoint test_all.py "$RUNNER_IMAGE"
+          echo "CHECKED=$EPOCHSECONDS" >> "$GITHUB_ENV"
+
+      - name: Report the times
+        run: |
+          {
+            echo "| Toolchain | Pull (s) | Build (s) | Package (s) | Check (s) | Total (s) | Runner |"
+            echo "| --- | --- | --- | --- | --- | --- | --- |"
+            echo "| $TOOLCHAIN | $((PULLED - STARTED)) | $((BUILT - PULLED)) | $((PACKAGED - BUILT))" \
+              "| $((CHECKED - PACKAGED)) | $((CHECKED - STARTED))" \
+              "| $(nproc) x $(sed -n 's/^model name.*: //p' /proc/cpuinfo | head -n 1) |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Replay the seeds
+        run: |
+          for options in fuzz/*.options; do
+            docker run --rm --privileged $FUZZ_ENVIRONMENT -v "$RUNNER_TEMP/out:/out" -e RUN_FUZZER_MODE=interactive \
+              --entrypoint run_fuzzer "$RUNNER_IMAGE" "$(basename "$options" .options)" -runs=0
+          done
+
+  # Publishes what `main` built and the builds above ran on, and runs nothing
+  # from the checkout. A recipe the registry says is published is left alone,
+  # but a lookup that fails for any reason counts as unpublished, so a registry
+  # error can move the tag to this run's image. A pin does not rest on the tag:
+  # it names a digest, and only the digest of the image this run built is ever
+  # offered as one.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [toolchain, compare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    environment: fuzz-toolchain
+    steps:
+      - name: Fetch the toolchain image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fuzz-toolchain
+
+      - name: Publish the toolchain image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/${{ github.repository }}-fuzz-toolchain:${{ needs.toolchain.outputs.tag }}
+        run: |
+          built=$(skopeo inspect --format '{{.Digest}}' oci-archive:toolchain.tar)
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          copied=false
+          if ! skopeo inspect --raw "docker://$IMAGE" > /dev/null; then
+            skopeo copy --preserve-digests oci-archive:toolchain.tar "docker://$IMAGE"
+            copied=true
+          fi
+          skopeo logout ghcr.io
+          # A pull request's run holds no credential, so the image is read back without one.
+          if ! published=$(skopeo inspect --format '{{.Digest}}' "docker://$IMAGE"); then
+            echo "::error::$IMAGE cannot be read without signing in: make the package public, then re-run this job"
+            exit 1
+          fi
+          if [ "$published" != "$built" ]; then
+            if [ "$copied" = true ]; then
+              echo "::error::$IMAGE reads back as $published, not $built, the image this run pushed"
+              exit 1
+            fi
+            echo "$IMAGE is $published, which this run did not build: no pin is offered for it" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "The line that builds on this image, in \`.clusterfuzzlite/Dockerfile\`:"
+            echo
+            echo "    FROM $IMAGE@$built AS toolchain"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

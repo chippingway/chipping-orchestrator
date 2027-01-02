@@ -2481,8 +2481,8 @@ report rather than as one that failed. The documentation build and deploy jobs e
 a required check, so a hung one would hold a merge, and a hung deployment from `main` holds the `pages` concurrency
 group, so later deployments wait.
 [`../../tests/repository/test_workflow_job_timeouts.py`](../../tests/repository/test_workflow_job_timeouts.py) holds a
-declared timeout, shorter than that default, on every job in all ten workflows, and holds the list it walks against
-the workflow directory, so an eleventh workflow arrives with a timeout rather than outside every check.
+declared timeout, shorter than that default, on every job in all eleven workflows, and holds the list it walks against
+the workflow directory, so a twelfth workflow arrives with a timeout rather than outside every check.
 
 [`../../.github/dependabot.yml`](../../.github/dependabot.yml) opens weekly update PRs for `github-actions` and `pip`
 (Python `pyproject.toml` + `poetry.lock`). For routine version updates, `github-actions` uses the ecosystem-wide
@@ -2645,6 +2645,46 @@ check against a checkout that has moved past the run's commit, and, where the Gi
 copy through it against a local server serving a colored log, and
 [`../../tests/repository/test_clusterfuzzlite_corpus.py`](../../tests/repository/test_clusterfuzzlite_corpus.py) the
 restore's choice of artifact, its refusals, and its cold start.
+
+#### The fuzz toolchain workflow
+
+All three workflows build the same `Dockerfile`, so its
+[`toolchain` stage](../development.md#the-shared-toolchain-image) decides for each of them whether CPython and Poetry
+are compiled in the run or copied from a published image.
+[`../../.github/workflows/fuzz-toolchain.yml`](../../.github/workflows/fuzz-toolchain.yml) builds, measures, and
+publishes that image. It runs on a pull request, a fork's included, and on a push to `main`, when either changes the
+`Dockerfile`, `poetry-requirements.txt`, or the workflow itself:
+
+- **`toolchain`** builds the image from the revision's recipe and hands it on as an artifact kept seven days.
+- **`compare`** runs six clean fuzz builds on runners of their own, three compiling the toolchain and three copying it
+  from an image: the one the `Dockerfile` pins or, while it pins none, the artifact. Each checks both packaged targets,
+  replays their seeds, and writes its pull, build, packaging, check, and total seconds to the run's summary. An artifact
+  stands in for a registry pull there, so its download time is GitHub's artifact storage, not `ghcr.io`.
+- **`publish`** runs on a push to `main` alone, once both jobs above passed. It pushes the artifact of its own run to
+  `ghcr.io/chippingway/chipping-orchestrator-fuzz-toolchain` under its recipe's tag, unless the registry says that tag
+  is published, and reads the image back without a credential. Where the digest read back is the one this run built, it
+  writes the `FROM` line that pins it to the summary. A push that reads back as another digest fails the job, and an
+  image already there that this run did not build is named in the summary with no line offered: only the run that
+  published an image offers its line. The tag itself is not guaranteed to stay put: a lookup that fails for any reason,
+  a registry error included, counts as unpublished, and the push then moves the tag to this run's image. An existing pin
+  names a digest, so it keeps building on the image it named.
+
+The jobs allow 20, 30, and 10 minutes. Before the first publication, create **Settings → Environments →
+fuzz-toolchain**, restrict its deployment branches to `main`, and give it required reviewers, as
+[publishing outside protected refs](../security.md#no-ci-publishing--deploys-outside-protected-refs) asks of every
+publishing workflow. The first publication can create the package private: the job then fails asking for it to be made
+public, in the package's settings. Approve a publication, and re-run that failed job alone, within the artifact's seven
+days. After them, re-run every job, which builds another image.
+
+Another build normally leaves a published version as it is and is offered no pin, so a rebuild needs nothing deleted.
+Delete a version only to recover one that was pushed but never offered as a pin, as when the package was still private
+and the artifact has since expired, and only once no commit on any branch pins it; then re-run every job. Never delete a
+version a commit pins: [that commit's fuzz build fails without it](../development.md#the-shared-toolchain-image).
+
+A run reads no cache and no other run's artifact, so nothing a pull request built reaches the image. None of the jobs is
+a required check; the path filter keeps them from reporting on most pull requests, so none can become one.
+[`../../tests/repository/test_fuzz_toolchain_workflow.py`](../../tests/repository/test_fuzz_toolchain_workflow.py)
+holds the triggers and grants, and runs the build and publish steps against stand-ins.
 
 #### Checking the hosted runs
 

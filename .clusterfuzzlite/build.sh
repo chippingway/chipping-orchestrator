@@ -7,7 +7,7 @@
 #
 # The checked-out revision is installed with its runtime and `fuzz` groups
 # from `poetry.lock` into the checkout's own `.venv/`, on the CPython 3.12 the
-# image compiled, so every package the targets import -- Atheris included -- is
+# image carries, so every package the targets import -- Atheris included -- is
 # the one the lock pins and hashes. PyInstaller, which `compile_python_fuzzer`
 # packages each target with, and the coverage.py a coverage build bundles are
 # build tools rather than dependencies: they stay at the versions the base
