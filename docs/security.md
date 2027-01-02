@@ -91,9 +91,12 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   and installs Poetry, PyInstaller, and coverage.py with `pip install --require-hashes` from requirements files under
   `.clusterfuzzlite/` that pin each tool and every package it needs and list the SHA-256 of every artifact, so a
   package left unpinned or an artifact left unlisted fails the build
-  ([refreshing them](development.md#reproducing-in-the-fuzzing-image)). None of these tools is a dependency of the
-  published package. The image's build context is the allowlist the root `.dockerignore` declares, so no `.env`,
-  credential, worktree, cache, or `analytics-db/data/` file reaches the Docker daemon.
+  ([refreshing them](development.md#reproducing-in-the-fuzzing-image)). That CPython and Poetry may instead come from
+  this repository's own toolchain image, pinned by digest under a tag naming its recipe. A repository check compares
+  that tag with the recipe in the `Dockerfile` and reads nothing of the image, so whoever reviews a pin checks that its
+  digest is one a run on `main` offered ([trust and refresh](development.md#the-shared-toolchain-image)). None of these
+  tools is a dependency of the published package. The image's build context is the allowlist the root `.dockerignore`
+  declares, so no `.env`, credential, worktree, cache, or `analytics-db/data/` file reaches the Docker daemon.
   The [container images](configuration/operations.md#container-images) the root `Dockerfile` builds pin their base
   image by digest, install Poetry and its export plugin with `pip install --require-hashes` from
   [`../docker/poetry-requirements.txt`](../docker/poetry-requirements.txt), install the runtime dependencies from the
@@ -504,9 +507,10 @@ separate mechanism from the required-status-check names above. See [CodeQL advan
   environment. The ClusterFuzzLite pull-request fuzz job hands `github.token` to no step; its `log` job, which copies
   that job's log, adds only `actions: read`. The batch and prune jobs hand it to their source checkout, which does not
   persist it, and to the corpus restore, add `actions: read` for the latter, and run only on `schedule` and
-  `workflow_dispatch`. Do **not** enable write tokens for fork PRs or add
-  `pull_request_target` triggers, `secrets.*` references, or higher token permissions without a written
-  justification.
+  `workflow_dispatch`. The fuzz toolchain workflow's `publish` job holds `packages: write` and runs only on a push to
+  `main`; its other jobs, which a fork's pull request runs too, stay read-only and hand the token only to their source
+  checkout, which fetches with it by default and does not persist it. Do **not** enable write tokens for fork PRs or add
+  `pull_request_target` triggers, `secrets.*` references, or higher token permissions without a written justification.
 - A fork's pull request runs the fuzz workflow as the fork wrote it, so whatever its run uploads is the fork's: the
   findings and log artifacts carry no secret, and no later run restores a corpus from a pull request's run
   ([`configuration/operations.md#continuous-fuzzing`](configuration/operations.md#continuous-fuzzing)). Download such
@@ -517,7 +521,7 @@ separate mechanism from the required-status-check names above. See [CodeQL advan
 
 ### No CI publishing / deploys outside protected refs
 
-No package-publishing workflow exists in [`../.github/workflows/`](../.github/workflows/). CI builds a distribution
+No workflow in [`../.github/workflows/`](../.github/workflows/) publishes the Python package. CI builds a distribution
 on every push and pull request, but only to install the wheel and sdist and check that the console script launches
 and the packaged `.env` templates read from each: no step uploads those artifacts, keeps them past the job, or holds a
 registry credential they could be pushed with
@@ -531,6 +535,14 @@ credential store outside the repository and expose it as `POETRY_PYPI_TOKEN_PYPI
 The [documentation workflow](../.github/workflows/docs.yml) publishes the static site on pushes to `main` and manual
 runs on `main`, through the `github-pages` environment. Restrict that environment's deployment branches to `main`
 ([`configuration/operations.md#github-pages-setup`](configuration/operations.md#github-pages-setup)).
+The [fuzz toolchain workflow](../.github/workflows/fuzz-toolchain.yml) publishes one container image, the CPython and
+Poetry the fuzzing image copies in, from its `publish` job on a push to `main`. That job checks nothing out and runs
+nothing from the checkout: it pushes the image an earlier job of the same run built, through the `fuzz-toolchain`
+environment, which an operator restricts to `main` and gives required reviewers, with the run's own `packages: write`
+token and no stored credential. It offers as a pin only the digest of the image its own run built, once the registry
+serves that digest under the recipe's tag without a credential, and offers none for another image already there. A
+version pushed to that package any other way changes neither that nor what a pinned digest resolves to
+([`configuration/operations.md#the-fuzz-toolchain-workflow`](configuration/operations.md#the-fuzz-toolchain-workflow)).
 The Scorecard workflow's `publish_results` publishes only this repo's own score to the OpenSSF API, authenticated by
 OIDC rather than a secret and reachable from `main`, the weekly schedule, and `workflow_dispatch` alone.
 For any package-publishing or additional deploy workflow:

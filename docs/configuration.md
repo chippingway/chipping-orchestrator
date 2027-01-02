@@ -1278,7 +1278,12 @@ each uploading its results to code scanning.
 Three ClusterFuzzLite workflows fuzz the [parser targets](development.md#fuzzing-the-parsers): every pull request for
 120 seconds from the committed seeds, the default branch daily for an hour from the corpus earlier runs left, and a
 daily prune of that corpus, with no secret, and with the job's token reaching only the batch and prune source
-checkout and the steps reading artifacts and logs back. Every `uses:` in
+checkout and the steps reading artifacts and logs back. A fourth,
+[`../.github/workflows/fuzz-toolchain.yml`](../.github/workflows/fuzz-toolchain.yml), runs when an input of the CPython
+and Poetry toolchain they build on changes: it compares compiling that toolchain with copying it from an image and, from
+`main` alone, publishes the image
+([`configuration/operations.md#the-fuzz-toolchain-workflow`](configuration/operations.md#the-fuzz-toolchain-workflow)).
+Every `uses:` in
 every workflow names a full commit SHA with its release in a trailing comment, and Dependabot's `github-actions`
 updates rewrite that pair. The lint contract the Ruff run enforces — its own defaults plus `E501`, with no baseline
 of this repo's own — the per-file lint scopes, the repository-wide 120-column target, workflow token permissions, the

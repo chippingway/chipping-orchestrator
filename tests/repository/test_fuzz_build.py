@@ -10,7 +10,9 @@ release digest, the Poetry every workflow pins, installed from the hashed
 requirements `test_fuzz_tool_requirements.py` holds -- and the build installs
 from the lock it checks first and packages every entry point under `fuzz/`
 beside its seed corpus, its dictionary, and libFuzzer limits its seeds fit
-inside.
+inside. That CPython and Poetry are compiled by the Dockerfile's own recipe or
+taken from a published image, pinned by digest under a tag that names the
+current recipe. What the digest itself names is not read here.
 
 The context is asked of Docker itself where a daemon with BuildKit answers: a
 copy of the tracked tree, planted with what a working checkout carries beside
@@ -32,6 +34,7 @@ from tempfile import TemporaryDirectory
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
+from tests.repository import fuzz_toolchain_test_support as toolchain_support
 from tests.support.git import run_git
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -43,6 +46,8 @@ _TIMEOUT_SECONDS = 300
 # How much of a failed build's output a failure quotes.
 _TAIL_CHARACTERS = 4000
 _LIMITS = "libfuzzer"
+# A toolchain image as a Dockerfile may pin it: by its recipe's tag and its digest.
+_PUBLISHED_TOOLCHAIN = r"ghcr\.io/chippingway/chipping-orchestrator-fuzz-toolchain:{tag}@sha256:[0-9a-f]{{64}}"
 
 # A daemon that answers, and a client that builds with BuildKit, which is what
 # copies a context out to a directory.
@@ -132,7 +137,8 @@ class FuzzBuildDeclarationTest(unittest.TestCase):
 
     def test_image_pins_its_toolchain(self) -> None:
         dockerfile = _read(".clusterfuzzlite/Dockerfile")
-        self.assertRegex(dockerfile, r"(?m)^FROM gcr\.io/oss-fuzz-base/base-builder-python@sha256:[0-9a-f]{64}$")
+        base = r"(?m)^FROM gcr\.io/oss-fuzz-base/base-builder-python@sha256:[0-9a-f]{64} \\\n    AS base$"
+        self.assertRegex(dockerfile, base)
         python = re.search(r"(?m)^ARG FUZZ_PYTHON_VERSION=(\S+)$", dockerfile).group(1)
         self.assertIn(Version(python), SpecifierSet(">=3.12"))
         self.assertRegex(dockerfile, r"(?m)^ARG FUZZ_PYTHON_SHA256=[0-9a-f]{64}$")
@@ -140,6 +146,18 @@ class FuzzBuildDeclarationTest(unittest.TestCase):
         workflow_pins = re.findall(r'pipx install "poetry==([^"]+)"', _read(".github/workflows/ci.yml"))
         bootstrap_pins = re.findall(r"(?m)^poetry==([^\s;]+)", _read(".clusterfuzzlite/poetry-requirements.txt"))
         self.assertEqual(set(bootstrap_pins), set(workflow_pins))
+
+    def test_toolchain_is_this_recipe_or_its_image(self) -> None:
+        dockerfile = _read(toolchain_support.DOCKERFILE)
+        recipe = toolchain_support.name_recipe(dockerfile, _read(toolchain_support.REQUIREMENTS))
+        published = _PUBLISHED_TOOLCHAIN.format(tag=recipe.tag)
+        self.assertRegex(recipe.stage, f"^(?:recipe|{published})$")
+        # The recipe and the build that copies its toolchain in stand on one
+        # base, and the published image carries what that build copies.
+        self.assertEqual(re.findall("(?m)^FROM base(?: AS recipe)?$", dockerfile), ["FROM base AS recipe", "FROM base"])
+        for source in ("recipe", "toolchain"):
+            copied = re.findall(rf"(?m)^COPY --from={source} (\S+) \1$", dockerfile)
+            self.assertEqual(copied, ["/opt/fuzz-python", "/opt/poetry"])
 
     def test_build_packages_every_entry_point(self) -> None:
         build = _read(".clusterfuzzlite/build.sh")

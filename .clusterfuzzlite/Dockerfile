@@ -5,12 +5,15 @@
 # ClusterFuzzLite builds it from the checkout's root, the context the root
 # `.dockerignore` allowlists, and runs the base image's `compile`, which runs
 # `build.sh` in the copied checkout. `docs/development.md` covers building and
-# running it by hand.
+# running it by hand, and where the `toolchain` stage comes from.
 
 # The upstream Python builder, pinned by digest so a rebuild gets the same
 # clang, libFuzzer sanitizer runtimes, `compile_python_fuzzer`, and Ubuntu
 # 20.04 userland the packaged targets run against.
-FROM gcr.io/oss-fuzz-base/base-builder-python@sha256:21f6fab17ace4dc76e1c56de91ee95d3d03da021df94b41056ba036f6c6f55e9
+FROM gcr.io/oss-fuzz-base/base-builder-python@sha256:21f6fab17ace4dc76e1c56de91ee95d3d03da021df94b41056ba036f6c6f55e9 \
+    AS base
+
+FROM base AS recipe
 
 # The builder's own Python is 3.11, under this project's `requires-python`, so
 # the targets are built and packaged by a CPython 3.12 compiled here from the
@@ -44,6 +47,21 @@ RUN /opt/fuzz-python/bin/python3.12 -m venv /opt/poetry \
     && /opt/poetry/bin/python -m pip install --no-cache-dir --require-hashes \
         -r /opt/poetry-requirements.txt
 
+# The toolchain alone, which `.github/workflows/fuzz-toolchain.yml` publishes
+# from `main` and a fuzz build never reaches. CPython and Poetry run on
+# libraries the base image carries, so what CPython was compiled against stays
+# behind.
+FROM scratch AS published
+COPY --from=recipe /opt/fuzz-python /opt/fuzz-python
+COPY --from=recipe /opt/poetry /opt/poetry
+
+# Where this build's toolchain comes from: `recipe` compiles it here, and a
+# published image, named by its recipe's tag and its digest, skips that.
+FROM recipe AS toolchain
+
+FROM base
+COPY --from=toolchain /opt/fuzz-python /opt/fuzz-python
+COPY --from=toolchain /opt/poetry /opt/poetry
 COPY . $SRC/chipping-orchestrator
 WORKDIR $SRC/chipping-orchestrator
 COPY .clusterfuzzlite/build.sh $SRC/
