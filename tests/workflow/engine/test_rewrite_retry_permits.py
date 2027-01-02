@@ -7,7 +7,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git.measurement import commits as _measurement_commits
-from tests.git.base_sync import (
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

@@ -717,7 +717,7 @@ Two paths depending on whether the issue records a PR (`pr_number`), not on whet
   anchor's recovery is still answered. Where its road compares heads, the recovery fetches the branch and reads the
   checkout's and the remote's through git (`git/base_sync/fetched_branch.py`), and a fetch or a remote head that could
   not be read asks for the guarded reset and a park (`workflow/auto_rebase/snapshot.py`). Its clears, refusals, and
-  parks are `workflow/auto_rebase/`'s, over the evidence the git owners read off the attempt; a replay its crash kept
+  parks are `workflow/auto_rebase/`'s, as is the evidence they read off the attempt's record; a replay its crash kept
   off the pull request is retried by the workflow
   (`workflow/engine/rewrite_retry.py`) exactly as the publication below publishes a clean rebase -- the candidate
   reading, the gate, the exact-candidate push under the anchor's lease, and the finish -- with the transfer permit
@@ -4174,10 +4174,11 @@ The keys that matter for the state machine fall into a few groups:
   the evidence exception below aside, and nothing fetched, pushed, reset, or finished
   (`workflow/engine/rewrite_recovery.py`,
   the fail-closed abort over an uncountable lag and a label
-  the refresh does not drive included), and one no rewrite permission is bound to (`git/base_sync/transfer_attempts.py`
-  answers such a permission *unvouched*). A comment carrying the terms and no head is the window between git
-  returning and the write that records what it produced: nothing names the commit in the checkout, but the terms still
-  say which publication the attempt in flight was for. And a comment that claims the record and cannot show it — a
+  the refresh does not drive included), and one no rewrite permission is bound to
+  (`workflow/auto_rebase/transfer_attempts.py` answers such a permission *unvouched*). A comment carrying the terms and
+  no head is the window between git returning and the write that records what it produced: nothing names the commit in
+  the checkout, but the terms still say which publication the attempt in flight was for. And a comment that claims the
+  record and cannot show it — a
   member taken out, terms missing under a head that is there, a head that is not a commit — is neither, because read
   as either one it resembles, exactly the state nobody can vouch for would take a road reserved for one that can.
   Because the write that ends an attempt blanks these fields rather than removing them, a group of nulls is the record
@@ -5696,11 +5697,12 @@ rather than preserving.
   **Which window a crash left the transfer in.** The grant sits between the rebase and the push, and both of those
   sit between the anchor and the receipt, so a tick coming back to an interrupted attempt has five durable moments
   with four windows between them and has to say which one it is looking at before it finishes anything.
-  [`git/base_sync/transfers.py`](../../orchestrator/git/base_sync/transfers.py) is where that is read, off the pinned
-  comment alone — no git and no request, so the issues that never earned a verdict pay nothing for a question that is
-  not about them — and the answers are closed. *Nothing*: no exemption at all, which is the ordinary interrupted
-  rebase. *Unrecorded*: an exemption and no permission, so the grant was still ahead of the crash and the evidence is
-  re-derived exactly as the dead tick would have taken it (`workflow/auto_rebase/transfer_evidence.py`) — both pairs,
+  [`workflow/auto_rebase/transfers.py`](../../orchestrator/workflow/auto_rebase/transfers.py) is where that is read,
+  off the pinned comment alone — no git and no request, so the issues that never earned a verdict pay nothing for a
+  question that is not about them — and the answers are closed. *Nothing*: no exemption at all, which is the ordinary
+  interrupted rebase. *Unrecorded*: an exemption and no permission, so the grant was still ahead of the crash and the
+  evidence is re-derived exactly as the dead tick would have taken it
+  (`workflow/auto_rebase/transfer_evidence.py`) — both pairs,
   the base the REMOTE names, the anchor as the lease, and the pull request and stage
   `pending_auto_base_rebase_rewrite_pr` / `_stage` recorded, never the ones the issue reads as now. *Outstanding*: a
   permission for this very head whose `late_approved_sha` and lease agree with

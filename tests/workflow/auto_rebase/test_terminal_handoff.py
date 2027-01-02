@@ -21,10 +21,8 @@ from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
     late_publication_state as _late_publication_state,
 )
-from tests.git.base_sync import (
-    base_sync_helpers as fixtures,
-    transfers_test_support as seed,
-)
+from tests.git.base_sync import base_sync_helpers as fixtures
+from tests.workflow.auto_rebase import transfers_test_support as seed
 
 LATE_TRANSFER = "late_transfer"
 

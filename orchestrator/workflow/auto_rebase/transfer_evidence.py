@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.git.base_sync import transfer_values as _transfer_values
 from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseRecoveryContext,
     _PendingRewrite,
 )
 from orchestrator.git.measurement import commits as measurement_commits
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
 from orchestrator.workflow.late_split import exemption_reading as _exemption_reading, rewrite_values as _rewrite_values
 
 log = logging.getLogger("orchestrator.base_sync")

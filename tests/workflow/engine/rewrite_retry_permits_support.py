@@ -16,18 +16,18 @@ from __future__ import annotations
 import contextlib
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.base_sync import transfers
 from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite, _PushOutcome
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.workflow.auto_rebase import (
     replay_transfer_parks as _replay_transfer_parks,
     transfer_evidence as _transfer_evidence,
     transfer_permits as _transfer_permits,
+    transfers,
 )
 from orchestrator.workflow.engine import rewrite_finish as _finish, rewrite_retry as _rewrite_retry
 from orchestrator.workflow.engine.rewrite_finish_models import FinishOutcome
 from orchestrator.workflow.stages.implementing import late_push as _late_push
-from tests.git.base_sync import (
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

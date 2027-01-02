@@ -16,7 +16,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from orchestrator.workflow.engine import base_refresh, issue_processing as _issue_processing
-from tests.git.base_sync.report_debt_test_support import stands_on
 from tests.git.base_sync.sync_test_support import _git_result
 from tests.support.writer_claims import claimable, held_elsewhere, unusable_namespace
 from tests.workflow.auto_rebase import refresh_test_support as support
@@ -32,6 +31,7 @@ from tests.workflow.auto_rebase.refresh_scenarios import (
     _landed_recovery_scenario,
     _scenario,
 )
+from tests.workflow.auto_rebase.report_debt_test_support import stands_on
 from tests.workflow.engine.grant_edit_support import edited_at_grant
 from tests.workflow.observation_support import refuse_record
 

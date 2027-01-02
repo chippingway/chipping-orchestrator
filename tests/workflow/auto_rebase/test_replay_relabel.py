@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.workflow.auto_rebase import replay_cleanup as _replay_cleanup, snapshot
 from orchestrator.workflow.late_split import rewrites as _rewrites, state as _late_state
-from tests.git.base_sync import (
-    base_sync_helpers as fixtures,
+from tests.git.base_sync import base_sync_helpers as fixtures
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

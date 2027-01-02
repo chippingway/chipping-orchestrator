@@ -15,23 +15,21 @@ road, and what a permit refused after a crash comes to, are in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import (
-    checkpoints as _checkpoints,
-    recovery_push as _recovery_push,
-    transfers as _transfers,
-)
+from orchestrator.git.base_sync import checkpoints as _checkpoints
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
-from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.workflow.auto_rebase import (
     outcomes as _outcomes,
+    recovery_push as _recovery_push,
     replay_transfer_parks as _replay_transfer_parks,
     transfer_evidence as _transfer_evidence,
     transfer_permits as _transfer_permits,
+    transfers as _transfers,
 )
+from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
     rewrite_finish as _finish,
     rewrite_publication as _rewrite_publication,

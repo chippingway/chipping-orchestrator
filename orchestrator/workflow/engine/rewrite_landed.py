@@ -6,13 +6,13 @@ The recovery (`rewrite_recovery`) reaches this with the remote and the
 checkout agreeing on one head past the anchor, which is how a push the dead tick landed
 leaves them, whether or not its answer ever came back. The landed head is not sent a second
 time and nothing is measured -- what the dead tick still owes is some tail of its
-settlement and its finish. The git owners read the facts and the road is decided here, in
-this order: an attempt made for another publication, a checkout that left the fetched head,
-a landing the record does not account for, the report of a settled transfer, then the
-leased no-op an outstanding permission owes or the plain observation. A finish that
-completes drops the anchor -- the only thing that brings this road back to a publication it
-could not account for -- so those refusals are asked before the landing is reported,
-proved, or finished.
+settlement and its finish. The `auto_rebase/` and git owners read the facts and the road is
+decided here, in this order: an attempt made for another publication, a checkout that left
+the fetched head, a landing the record does not account for, the report of a settled
+transfer, then the leased no-op an outstanding permission owes or the plain observation. A
+finish that completes drops the anchor -- the only thing that brings this road back to a
+publication it could not account for -- so those refusals are asked before the landing is
+reported, proved, or finished.
 
 What the finish then does with evidence an earlier one captured, and what the
 parks here ask of it first, are in `docs/state-machine.md#pinned-state` ("The
@@ -22,25 +22,23 @@ from __future__ import annotations
 
 import logging
 
-from orchestrator.git.base_sync import (
-    landed_recovery as _landed_recovery,
-    recovery_push as _recovery_push,
-    replay_evidence as _replay_evidence,
-    rewrite_transport as _rewrite_transport,
-    transfers as _transfers,
-)
+from orchestrator.git.base_sync import rewrite_transport as _rewrite_transport
 from orchestrator.git.base_sync.checkpoints import _lands_the_checkpoint
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
-from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.workflow.auto_rebase import (
+    landed_recovery as _landed_recovery,
+    recovery_push as _recovery_push,
+    replay_evidence as _replay_evidence,
     replay_publication_parks as _replay_publication_parks,
     replay_transfer_parks as _replay_transfer_parks,
     transfer_permits as _transfer_permits,
+    transfers as _transfers,
 )
+from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 from orchestrator.workflow.engine import (
     rewrite_finish as _finish,
     rewrite_landing_moved as _landing_moved,

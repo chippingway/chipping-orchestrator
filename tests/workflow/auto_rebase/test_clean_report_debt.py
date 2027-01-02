@@ -15,16 +15,6 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from tests.git.base_sync.report_debt_test_support import (
-    EARLIER_SHA,
-    FOREIGN_SHA,
-    KEY_REWRITE_DEBT,
-    DurableAtTheRelabel,
-    owed,
-    pushed_over,
-    refreshes,
-    settles_a_report_of,
-)
 from tests.support.fakes import FakeGitHubClient
 from tests.workflow.auto_rebase.refresh_scenarios import (
     _clean_rebase_scenario,
@@ -38,6 +28,16 @@ from tests.workflow.auto_rebase.refresh_test_support import (
     LABEL_VALIDATING,
     PR_NUMBER,
     _SyncWorktreeWithBaseFixture,
+)
+from tests.workflow.auto_rebase.report_debt_test_support import (
+    EARLIER_SHA,
+    FOREIGN_SHA,
+    KEY_REWRITE_DEBT,
+    DurableAtTheRelabel,
+    owed,
+    pushed_over,
+    refreshes,
+    settles_a_report_of,
 )
 
 # The debt an earlier rebase left: from the head the settled report is about

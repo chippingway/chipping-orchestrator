@@ -47,13 +47,9 @@ last is held by the loader itself rather than by a check.
   branch back to where it started; `base_sync/checkpoints.py` reaches `workflow/engine/report_commits.py`,
   `pinned_commit.py`, `pinned_commit_models.py`, and `verification_records.py` to land every auto-rebase park, and a
   recovery's clear, abandonment, and record of a gate's hold, through the tick-state guarded commit, decided on the
-  attempt and the evidence it guards, and to ask the comment for those records before a park's reset; the
-  base-sync transfer owners read the higher-layer records only inside their calls:
-  `transfers.py` reads `workflow/late_split/exemption_reading.py`, `rewrite_reading.py`, and `rewrite_values.py`;
-  `transfer_values.py` reads the phase value, `transfer_attempts.py` reads the exemption, and
-  `transfer_publication.py` reads `workflow/stages/implementing/late_approval_reading.py` and
-  `late_publication_state.py` for the debt and receipt and rejects debts belonging to another attempt. The evidence a
-  transfer permit is granted on, and the asking of that permit, are `workflow/auto_rebase/`'s.
+  attempt and the evidence it guards, and to ask the comment for those records before a park's reset. The evidence a
+  transfer permit is granted on, the asking of that permit, and how far an interrupted transfer got, read off the
+  exemption, the permission, and the debt and receipt beside them, are `workflow/auto_rebase/`'s.
   Nothing in `base_sync` enters the size gate, stages report debt, or announces or routes a landing: the ordinary
   publication of a rebase, the crash recovery's retry of an unpublished replay, and its settlement and finish of a
   push already landed enter the gate and the finish from the workflow (`workflow/engine/rewrite_publication.py`,
@@ -415,8 +411,9 @@ orchestrator/
     base_sync/          the git half of the base sync the workflow's per-tick refresh drives: the pre-PR rebase, and a
                         pushed branch's rebase command, fetch and head readings, candidate, and push, with the records
                         an attempt leaves and the guarded reset its parks stand behind; selecting a worktree, gating
-                        and starting an attempt, licensing its transfer, refusing its publication, and what its recovery
-                        clears, refuses, and parks over are `workflow/auto_rebase/`'s
+                        and starting an attempt, licensing and accounting for its transfer, refusing its publication,
+                        and what its recovery reads off the record, clears, refuses, and parks over are
+                        `workflow/auto_rebase/`'s
       pre_pr.py         the hardened rebase and rebase-state probes, the dirty-path check that holds a pre-PR rebase
                         off, and the aborting pre-PR local rebase
       fetched_branch.py
@@ -439,25 +436,8 @@ orchestrator/
       rewrite_transport.py
                         publishes exactly the candidate's rewritten head, leased to its original one, classifies a
                         failed push by reading the remote again, and observes a landing without pushing
-      transfer_values.py
-                        the bounded transfer handoff vocabulary and settled-phase reading, loaded lazily from the
-                        workflow record when needed
-      transfer_attempts.py
-                        agreement between the authorization's lease, pending publication, and adjudicated pair
-      transfer_publication.py
-                        whole debt and receipt proofs for recovered publication and rollback
-      transfers.py      classify the exact attempt's missing, unrecorded, outstanding, settled, or unvouched handoff,
-                        and require a published rotation to agree with the issue's current exemption
       recovery.py       the recovery context an interrupted attempt is resumed in: the refresh's inputs, the anchor, and
                         the attempt record read off the comment
-      recovery_push.py  the git half of the workflow's two recovery roads: the candidate an interrupted attempt left,
-                        read in its own terms, and the reason a landing that left the verdict behind may not be finished
-      landed_recovery.py
-                        why a head the pull request already carries may not be finished; reasons only: nothing here
-                        parks, pushes, announces, or routes
-      replay_evidence.py
-                        pure readings tying the checkout and recorded publication to this attempt, including the
-                        grant-vouched window before a replay head was recorded and the finish's own relabel
       persistence.py    the parks and the reset-and-park tail, which drops the whole attempt and the debt it abandons
                         only once the reset has actually landed
       models.py         the frozen contexts, requests, snapshots, and decisions
@@ -673,27 +653,20 @@ owner rather than off a facade:
   the workflow's publication, which reads its candidate through `rewrite_facts`, pushes it through `rewrite_transport`,
   records its replay through `attempts`, and ends an attempt it refuses through `auto_rebase/guards`, which ends in
   `persistence`. On the recovery side the workflow's recovery coordinator resumes the attempt in the context `recovery`
-  binds, over the heads `fetched_branch` reads for `auto_rebase/snapshot`, and asks `transfers` for the comparison and
-  `replay_evidence` before its retry; the clears, refusals, and parks beside those readings are `auto_rebase/`'s, each
-  reset ending in `persistence`. The workflow's retry reads its candidate through `recovery_push` and asks
-  `auto_rebase/transfer_evidence` and `auto_rebase/transfer_permits` before the gate -- the latter freezes the entry
-  for the permit it re-asks. Its recovery of a head already published reads the same candidate, asks `replay_evidence`
-  and `landed_recovery` why the landing may not be finished, asks `auto_rebase/transfer_permits` ahead of the leased
-  no-op an outstanding permission is settled through, and observes anything else through `rewrite_transport`. The retry
-  and that
-  landed road ask `transfers` as well, and the workflow's finish reads the attempt through `attempts`,
-  `attempt_records`, `replay_evidence`, and `state`. `attempts` is
-  under both: it owns the record one rebase attempt leaves of itself, and every owner
-  that writes a member of that record or ends it calls through it rather than spelling a key of its own.
+  binds, over the heads `fetched_branch` reads for `auto_rebase/snapshot`; the transfer and replay readings its roads
+  are chosen on, and the clears, refusals, and parks beside them, are `auto_rebase/`'s, each reset ending in
+  `persistence`. The workflow's recovery of a head already published observes a landing with no permission outstanding
+  through `rewrite_transport`, and its finish reads the attempt through `attempts`, `attempt_records`, and `state`.
+  `attempts` is under both sides: it owns the record one rebase attempt leaves of itself, and every owner that writes a
+  member of that record or ends it calls through it rather than spelling a key of its own.
   `attempt_records` owns interrupted-replay validation. Every finish of a landing -- the report debt, the notice and
   audit event, the announcement mark, and the route -- is the workflow's (`workflow/engine/rewrite_finish.py`), and so
   is the rewrite the publisher or recovery hands to the size gate (`workflow/auto_rebase/transfer_evidence.py`).
-  `transfers` classifies the interrupted permission through `transfer_attempts` and `transfer_publication`, using the
-  bounded handoff values in `transfer_values`. `rewrite_handoffs` carries only data
-  as well; `rewrite_facts` reads it through the verification, measurement, and publication probes and the branch
-  transport, and `rewrite_transport` publishes or observes it through `rewrite_facts` and the branch transport. Only
-  `recovery_push` calls one of the three, to read a recovery's candidate: the workflow's publication, retry, and
-  recovery of a landed push read, publish, and observe through them, and its evidence proof
+  `rewrite_handoffs` carries only data as well; `rewrite_facts` reads it through the verification, measurement, and
+  publication probes and the branch transport, and `rewrite_transport` publishes or observes it through `rewrite_facts`
+  and the branch transport. No other owner here calls one of the three: the workflow's publication, retry, and recovery
+  of a landed push read, publish, and observe through them, a recovery's candidate through `auto_rebase/recovery_push`,
+  and its evidence proof
   (`workflow/engine/rewrite_evidence_proof.py`) reads a landed head's base standing through `rewrite_facts`. The
   workflow's conflict route takes the `_ConflictRouteContext` `auto_rebase/startup` builds, as the PR sync on its
   coordinator takes the `_AutoRebaseRequest` the refresh builds, each as its one signature.

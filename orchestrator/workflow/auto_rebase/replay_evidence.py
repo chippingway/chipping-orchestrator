@@ -9,14 +9,12 @@ state", "Late generation state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import (
-    attempts,
-    transfer_values as _transfer_values,
-)
+from orchestrator.git.base_sync import attempts
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
 from orchestrator.workflow.state import WorkflowLabel
 
 # The two handoffs that may vouch for an unpublished checkout in the window with no

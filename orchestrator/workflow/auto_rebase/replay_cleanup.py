@@ -10,7 +10,7 @@ without silently losing its record. The recovery that asks is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import attempts, transfer_values as _transfer_values, transfers
+from orchestrator.git.base_sync import attempts
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
@@ -20,12 +20,14 @@ from orchestrator.workflow.auto_rebase import (
     replay_checkout_parks as _replay_checkout_parks,
     replay_publication_parks as _replay_publication_parks,
     snapshot,
+    transfer_values as _transfer_values,
+    transfers,
 )
 
 # The two handoffs a clear would strand: a transfer this build reads as owed a
 # push, and a claim it cannot vouch for, which is what an unspent grant for the
 # replay reads as over the anchor. A settled record is passed over there
-# (`git/base_sync/transfers._standing_permission`).
+# (`transfers._standing_permission`).
 _UNSPENT_TRANSFERS = frozenset((
     _transfer_values._Handoff.OUTSTANDING, _transfer_values._Handoff.UNVOUCHED,
 ))
@@ -89,7 +91,7 @@ def _unstarted_attempt(
     Three things say it got further: a record of the replay it produced, whole or in
     pieces; a mark that a finish announced ANYTHING, whichever head it names
     (`git/base_sync/attempts._carries_an_announcement`); and a transfer still
-    outstanding, or a claim nobody can vouch for (`git/base_sync/transfers._carried_by`).
+    outstanding, or a claim nobody can vouch for (`transfers._carried_by`).
 
     The TREE is not asked about: a checkout `_worktree_dirty_files` names any path in is one
     the dirty-path gate ahead of the rebase refuses

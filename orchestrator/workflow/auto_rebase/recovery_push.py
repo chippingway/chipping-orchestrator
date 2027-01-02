@@ -1,6 +1,6 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""The git half of a recovery's publication: the candidate an interrupted attempt left, in its own terms.
+"""The candidate an interrupted attempt left for a recovery to publish or finish, read in the attempt's own terms.
 
 Nothing here decides, pushes, or writes. What a retry and the finish of a
 landing each do with that candidate is in
@@ -8,16 +8,14 @@ landing each do with that candidate is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import (
-    replay_evidence as _replay_evidence,
-    rewrite_facts as _rewrite_facts,
-)
+from orchestrator.git.base_sync import rewrite_facts as _rewrite_facts
 from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteAttempt, _RewriteCandidate
 from orchestrator.git.ref_transport import _RefRead
+from orchestrator.workflow.auto_rebase import replay_evidence as _replay_evidence
 
 # Why a push that landed could not be finished, in the operator's own terms.
 _UNROTATED = (
