@@ -8,13 +8,13 @@ generation state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import (
-    transfer_values as _transfer_values,
-)
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
-)
+from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
+from orchestrator.workflow.stages.implementing import (
+    late_approval_reading as _late_approval_reading,
+    late_publication_state as _late_publication_state,
+)
 
 # The two handoffs a landed rewrite can be ACCOUNTED for under: the transfer
 # finished, or none was ever granted and the ordinary gate published it. Both
@@ -61,7 +61,6 @@ def _outstanding_or_unvouched(state: PinnedState, rewrite) -> _transfer_values._
     A debt with no basis this build can name is refused alike, since the commit
     and the lease beside it may still agree.
     """
-    from orchestrator.workflow.stages.implementing import late_approval_reading as _late_approval_reading
     if _late_approval_reading._unreadable_approval(state):
         return _transfer_values._Handoff.UNVOUCHED
     owed = _late_approval_reading._approved_commit(state) == rewrite.to_sha
@@ -111,7 +110,6 @@ def _unsettled_debt(state: PinnedState) -> str:
     not land whole is in `docs/state-machine.md#pinned-state` ("Late generation
     state").
     """
-    from orchestrator.workflow.stages.implementing import late_approval_reading as _late_approval_reading
     if _late_approval_reading._unreadable_approval(state):
         return _DAMAGED_DEBT
     owed = _late_approval_reading._approved_commit(state)
@@ -137,7 +135,6 @@ def _receipted(
         return True
     if carried != _transfer_values._Handoff.SETTLED:
         return False
-    from orchestrator.workflow.stages.implementing import late_publication_state as _late_publication_state
     return _late_publication_state._publication_from(
         context.state, local_head, context.pr_number,
     ) == local_head
@@ -155,7 +152,7 @@ def _rolled_back_publication(
     beside it, which says the same thing for a replay no permit ever licensed.
     False says only that neither says so, since a push can land and lose its
     receipt. What a retry could do to a rollback is
-    `workflow/auto_rebase/replay_checkout_parks._park_announced_recovery`'s to say.
+    `replay_checkout_parks._park_announced_recovery`'s to say.
     """
     if carried == _transfer_values._Handoff.SETTLED:
         return True
@@ -169,7 +166,6 @@ def _receipted_publication(context: _AutoRebaseRecoveryContext) -> str:
     and the pull request it is finishing, which a replacement opened over the
     same ref is not.
     """
-    from orchestrator.workflow.stages.implementing import late_publication_state as _late_publication_state
     return _late_publication_state._publication_from(
         context.state, context.pending_pre_rebase_sha, context.pr_number,
     )
@@ -189,7 +185,6 @@ def _foreign_debt(
     the gate's own write replace that debt with one of its
     own -- overwriting the only account of the push it recorded.
     """
-    from orchestrator.workflow.stages.implementing import late_approval_reading as _late_approval_reading
     if _late_approval_reading._unreadable_approval(context.state):
         return True
     owed = _late_approval_reading._approved_commit(context.state)

@@ -6,14 +6,14 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands as _commands
-from orchestrator.git.base_sync import transfers
+from orchestrator.workflow.auto_rebase import transfers
 from orchestrator.workflow.engine import rewrite_recovery as _rewrite_recovery
-from tests.git.base_sync import (
-    base_sync_helpers as fixtures,
+from tests.git.base_sync import base_sync_helpers as fixtures
+from tests.support.checkout_identity import stated_identity
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )
-from tests.support.checkout_identity import stated_identity
 
 
 class RefusedResetRetentionTest(seed.TransferCase):

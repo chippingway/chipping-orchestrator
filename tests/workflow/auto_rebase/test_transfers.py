@@ -17,16 +17,14 @@ import unittest
 from dataclasses import replace
 from types import MappingProxyType
 
-from orchestrator.git.base_sync import transfer_values as _transfer_values, transfers
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values, transfers
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
     rewrite_fields as _rewrite_fields,
     rewrites as _rewrites,
 )
-from tests.git.base_sync import (
-    base_sync_helpers as fixtures,
-    transfers_test_support as seed,
-)
+from tests.git.base_sync import base_sync_helpers as fixtures
+from tests.workflow.auto_rebase import transfers_test_support as seed
 from tests.workflow.late_split import exemption_test_support as _exemption_support
 
 # A group something took a member out of, or left a value in that nothing here

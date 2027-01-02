@@ -9,13 +9,11 @@ landing has to show, and what parks one that does not, is in
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import (
-    attempts,
-    transfer_publication as _transfer_publication,
-)
+from orchestrator.git.base_sync import attempts
 from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
-from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.git.verification.status import _WorktreeStatus
+from orchestrator.workflow.auto_rebase import transfer_publication as _transfer_publication
+from orchestrator.workflow.auto_rebase.transfer_values import _Handoff
 
 # Why a landed rewrite's route could not be finished, in the operator's own
 # terms: each is the detail the unfinished-route park names.

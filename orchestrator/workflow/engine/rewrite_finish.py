@@ -20,12 +20,12 @@ import logging
 from orchestrator.git.base_sync import (
     attempt_records as _attempt_records,
     attempts as _attempts,
-    replay_evidence as _replay_evidence,
     state as _base_sync_state,
 )
 from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
 from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import replay_evidence as _replay_evidence
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_rewrite_debt as _rewrite_debt,

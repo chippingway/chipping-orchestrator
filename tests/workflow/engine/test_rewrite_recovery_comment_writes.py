@@ -25,7 +25,7 @@ import unittest
 from functools import partial
 from unittest.mock import patch
 
-from orchestrator.git.base_sync import replay_evidence
+from orchestrator.workflow.auto_rebase import replay_evidence
 from orchestrator.workflow.engine.review_subjects import APPROVED_SUBJECT
 from tests.workflow.engine import (
     rewrite_finish_git_support as git_support,

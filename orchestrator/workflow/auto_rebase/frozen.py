@@ -193,7 +193,7 @@ def _claimed_by(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     Every one of them, except that an approval leased to the anchor still pinned is
     set aside, as the one this refresh's own interrupted push leaves has to be. The
     lease is the whole test, and does not say whose commit the approval names
-    (`git/base_sync/transfer_publication._foreign_debt`). The reading group is never
+    (`transfer_publication._foreign_debt`). The reading group is never
     set aside.
     """
     anchor = state.get(_PENDING_PUSH_SHA)

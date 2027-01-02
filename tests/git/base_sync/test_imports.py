@@ -32,8 +32,8 @@ _REWRITE_OWNERS = (
 # below the day it lands.
 _OWNERS = tuple(f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE))
 
-# The workflow package an attempt is selected, started, handed on, refused, and
-# parked in.
+# The workflow package an attempt is selected, started, handed on, accounted for,
+# refused, and parked in.
 _AUTO_REBASE = "orchestrator.workflow.auto_rebase"
 
 # The module paths inside the package a second import site would take. The
@@ -94,9 +94,9 @@ _GITHUB_CLIENT_ROOT = "github"
 # direction of the dependency: none may reach the workflow engine and its stage
 # handlers, or an application entrypoint. These prefixes catch that past the
 # label owner the exempt set above allows. The collaborators that do live above
-# this package -- the park guard, and the records and evidence the rollback and
-# the transfer readers ask -- are reached through call-time imports, which is
-# what keeps them out of this check.
+# this package -- the park guard, the guarded commit a checkpoint lands as, and
+# the records and evidence the rollback asks -- are reached through call-time
+# imports, which is what keeps them out of this check.
 _FORBIDDEN_PREFIXES = (
     "orchestrator.cli",
     "orchestrator.runtime",

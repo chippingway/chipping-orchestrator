@@ -6,10 +6,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from orchestrator.git.base_sync import (
-    transfer_values as _transfer_values,
-)
-from tests.git.base_sync import (
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

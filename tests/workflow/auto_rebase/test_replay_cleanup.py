@@ -10,7 +10,7 @@ from orchestrator.workflow.auto_rebase import (
     replay_cleanup as _replay_cleanup,
     snapshot,
 )
-from tests.git.base_sync import (
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

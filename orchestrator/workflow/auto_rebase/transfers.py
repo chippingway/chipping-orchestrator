@@ -10,15 +10,18 @@ state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import (
+from orchestrator.git.base_sync.models import _AutoRebaseRecoveryContext
+from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.auto_rebase import (
     transfer_attempts as _transfer_attempts,
     transfer_publication as _transfer_publication,
     transfer_values as _transfer_values,
 )
-from orchestrator.git.base_sync.models import (
-    _AutoRebaseRecoveryContext,
+from orchestrator.workflow.late_split import (
+    exemption_reading as _exemption_reading,
+    rewrite_reading as _rewrite_reading,
+    rewrite_values as _rewrite_values,
 )
-from orchestrator.github.pinned_state import PinnedState
 
 
 def _carried_by(
@@ -39,10 +42,6 @@ def _carried_by(
 
     Costs no git and no request.
     """
-    from orchestrator.workflow.late_split import (
-        exemption_reading as _exemption_reading,
-        rewrite_reading as _rewrite_reading,
-    )
     if _exemption_reading.unreadable_exemption(context.state) or (
         _rewrite_reading.stranded_transfer_proof(context.state)
     ):
@@ -71,9 +70,6 @@ def _standing_permission(
     it names, and a caller that acted on one it could not tie to the attempt in
     front of it would be finishing somebody else's work.
     """
-    from orchestrator.workflow.late_split import (
-        rewrite_reading as _rewrite_reading,
-    )
     if not _rewrite_reading.claims_the_exemption(context.state):
         return None
     authorization = _rewrite_reading.read_rewrite_authorization(context.state)
@@ -104,11 +100,6 @@ def _rotated_onto(state: PinnedState, local_head: str) -> bool:
     announcing itself published over fields nothing here understands has not been
     shown to have moved anything.
     """
-    from orchestrator.workflow.late_split import (
-        exemption_reading as _exemption_reading,
-        rewrite_reading as _rewrite_reading,
-        rewrite_values as _rewrite_values,
-    )
     authorization = _rewrite_reading.read_rewrite_authorization(state)
     if authorization is None:
         return False
@@ -131,10 +122,6 @@ def _left_mid_transfer(state: PinnedState) -> bool:
     `rewrite_reading.outstanding_permission`'s to answer, one this build cannot
     read back whole included.
     """
-    from orchestrator.workflow.late_split import (
-        exemption_reading as _exemption_reading,
-        rewrite_reading as _rewrite_reading,
-    )
     if not _rewrite_reading.carries_rewrite_authorization(state):
         return False
     if _exemption_reading.unreadable_exemption(state):

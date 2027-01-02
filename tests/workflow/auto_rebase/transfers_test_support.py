@@ -18,7 +18,8 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 
-from orchestrator.git.base_sync import models, transfers
+from orchestrator.git.base_sync import models
+from orchestrator.workflow.auto_rebase import transfers
 from orchestrator.workflow.late_split import (
     exemption as _exemption,
     rewrite_values as _rewrite_values,

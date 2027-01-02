@@ -12,8 +12,8 @@ from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
 from orchestrator.workflow.stages.implementing import (
     late_transfer as _transfer,
 )
-from tests.git.base_sync import (
-    base_sync_helpers as fixtures,
+from tests.git.base_sync import base_sync_helpers as fixtures
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

@@ -23,8 +23,9 @@ import unittest
 from functools import partial
 from unittest.mock import patch
 
-from orchestrator.git.base_sync import replay_evidence, rewrite_facts
+from orchestrator.git.base_sync import rewrite_facts
 from orchestrator.git.base_sync.rewrite_handoffs import _BaseStanding
+from orchestrator.workflow.auto_rebase import replay_evidence
 from orchestrator.workflow.engine import dispatch_anchor, verification_records
 from tests.support.fakes import FakeLabel
 from tests.support.git import run_git

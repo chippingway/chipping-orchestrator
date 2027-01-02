@@ -6,11 +6,9 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
-from orchestrator.git.base_sync import transfer_values as _transfer_values
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
 from orchestrator.workflow.stages.implementing.state import _APPROVED_BASIS
-from tests.git.base_sync import (
-    transfers_test_support as seed,
-)
+from tests.workflow.auto_rebase import transfers_test_support as seed
 
 # A debt standing with no permission beside it that this attempt's own gate
 # did not leave: the commit and the head it is leased to, as `(commit, lease)`.

@@ -118,14 +118,6 @@ _LATE_RECORDS = f"{PACKAGE}.workflow.stages.implementing.late_records"
 
 _LATE_TRANSFER = f"{PACKAGE}.workflow.stages.implementing.late_transfer"
 
-# The exemption a verdict left and the record that authorizes it to move: what
-# a base sync reads to say how far an interrupted transfer got.
-_EXEMPTION = f"{PACKAGE}.workflow.late_split.exemption_reading"
-
-_REWRITES = f"{PACKAGE}.workflow.late_split.rewrite_reading"
-
-_REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
-
 # Every upward reach made inside a call, declared per module, and each one a
 # responsibility the workflow has not taken over. A base sync runs under a
 # git-layer owner but reports to the issue it was started for: a failed
@@ -134,7 +126,8 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # scope it would be a cycle, since the workflow imports base sync back. Which
 # branches a refresh may touch, the start of a rebase, the handoff of a
 # conflicted one, the evidence its transfer permit is granted on and the asking
-# of that permit, the publication, the end of an attempt whose pull request is
+# of that permit, how far an interrupted transfer got and what the attempt's
+# record vouches for, the publication, the end of an attempt whose pull request is
 # over, what a recovery clears, refuses, and parks over, and every finish of
 # what landed -- the ordinary one, the recovery's retry, and a push the
 # recovery found already landed -- are the workflow's own, so nothing here
@@ -142,9 +135,7 @@ _REWRITE_VALUES = f"{PACKAGE}.workflow.late_split.rewrite_values"
 # notice, its event, and its route are reached from nowhere in this layer.
 #
 # The rebase is also a rewrite of whatever the branch stood on, so the transfer
-# seam is reached from two places: the owners that classify how far an
-# interrupted transfer got -- which read the exemption, the permission, and the
-# receipt and debt beside them -- and the reset-and-park tail, which drops the
+# seam is reached from one place: the reset-and-park tail, which drops the
 # permission and the approval its rollback will never spend.
 #
 # Every auto-rebase park, and a recovery's clear, abandonment, or record of a
@@ -167,13 +158,6 @@ _CALL_TIME_HOPS = MappingProxyType({
         f"{PACKAGE}.workflow.stages.implementing.late_approval_state",
         _LATE_RECORDS,
         _LATE_TRANSFER,
-    ),
-    f"{_BASE_SYNC}.transfers": (_EXEMPTION, _REWRITES, _REWRITE_VALUES),
-    f"{_BASE_SYNC}.transfer_values": (_REWRITE_VALUES,),
-    f"{_BASE_SYNC}.transfer_attempts": (_EXEMPTION,),
-    f"{_BASE_SYNC}.transfer_publication": (
-        f"{PACKAGE}.workflow.stages.implementing.late_approval_reading",
-        f"{PACKAGE}.workflow.stages.implementing.late_publication_state",
     ),
 })
 

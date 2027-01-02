@@ -10,10 +10,10 @@ what the next tick does.
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import landed_recovery as _landed_recovery
-from tests.git.base_sync.report_debt_test_support import owed
+from orchestrator.workflow.auto_rebase import landed_recovery as _landed_recovery
 from tests.workflow.auto_rebase import refresh_test_support as base
 from tests.workflow.auto_rebase.candidate_reads_support import _checkout_carries
+from tests.workflow.auto_rebase.report_debt_test_support import owed
 from tests.workflow.engine import (
     rewrite_landed_test_support as landed,
     rewrite_publication_moves as moves,

@@ -21,10 +21,9 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.workflow.engine import base_refresh as _base_refresh
-from tests.git.base_sync import transfers_test_support as seed
-from tests.git.base_sync.report_debt_test_support import owed, stands_on
 from tests.git.base_sync.sync_test_support import _patch_base_sync
-from tests.workflow.auto_rebase import refresh_test_support as base
+from tests.workflow.auto_rebase import refresh_test_support as base, transfers_test_support as seed
+from tests.workflow.auto_rebase.report_debt_test_support import owed, stands_on
 from tests.workflow.engine import rewrite_retry_test_support as retry
 
 ISSUE = retry.ISSUE

@@ -17,9 +17,9 @@ import unittest
 from unittest.mock import MagicMock
 
 from orchestrator.workflow.engine import base_refresh as _base_refresh
-from tests.git.base_sync.report_debt_test_support import owed
 from tests.git.base_sync.sync_test_support import _patch_base_sync
 from tests.workflow.auto_rebase import refresh_test_support as base
+from tests.workflow.auto_rebase.report_debt_test_support import owed
 from tests.workflow.engine import rewrite_publication_test_support as world
 from tests.workflow.observation_support import ObservedCloseCase
 

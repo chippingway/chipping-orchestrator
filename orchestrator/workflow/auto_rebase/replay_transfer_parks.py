@@ -37,7 +37,7 @@ def _park_unfinished_recovery(
     This tick read the pull request on the checkout's head, or pushed that head
     itself, and may not finish the route behind it. `detail` is the reason, and it
     is the operator's whole starting point: that nothing shows this attempt
-    published the head is one of them (`git/base_sync/landed_recovery._unfinishable`).
+    published the head is one of them (`landed_recovery._unfinishable`).
 
     HEAD is deliberately left alone. Every other park here asks for a reset onto
     the pre-rebase anchor; here a reset could take the checkout off work the pull
@@ -81,14 +81,14 @@ def _park_unvouched_recovery(
     """Ask for the guarded rollback rather than publish past a claim nobody can vouch for.
 
     The comment claims an exemption, a transfer, or a debt nobody can tie to this
-    attempt (`git/base_sync/transfers._carried_by`), and the checkout is standing
+    attempt (`transfers._carried_by`), and the checkout is standing
     on a head the remote is not on.
 
     The road behind this refusal could reach the ordinary cumulative gate, whose
     reading is no answer for an adjudicated change
     (`transfer_permits._permits_the_publication`) and whose own write would
     replace a debt somebody else is owed
-    (`git/base_sync/transfer_publication._foreign_debt`).
+    (`transfer_publication._foreign_debt`).
     """
     local_short = _recovery_notices._short(recovery_snapshot.head)
     log.warning(

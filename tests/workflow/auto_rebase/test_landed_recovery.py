@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Why a rewrite the pull request already carries may not be finished, read off the comment and the checkout.
 
-The git owner names the reason; the workflow's road parks on it
+The owner names the reason; the engine's road parks on it
 (`tests/workflow/engine/test_rewrite_landed.py`). Every case here is one head
 the remote and the checkout agree on past the anchor, and what decides it is
 the attempt's record, the mark, the transfer beside them, and -- under a
@@ -12,12 +12,12 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from orchestrator.git.base_sync import (
+from orchestrator.git.verification.status import _WorktreeStatus
+from orchestrator.workflow.auto_rebase import (
     landed_recovery as _landed_recovery,
     transfer_publication as _transfer_publication,
 )
-from orchestrator.git.verification.status import _WorktreeStatus
-from tests.git.base_sync import (
+from tests.workflow.auto_rebase import (
     recovery_transfer_test_support as _recovery_cases,
     transfers_test_support as seed,
 )

@@ -22,8 +22,6 @@ from dataclasses import replace
 
 from orchestrator.git.base_sync import (
     checkpoints as _checkpoints,
-    recovery_push as _recovery_push,
-    replay_evidence as _replay_evidence,
     state as _base_sync_state,
 )
 from orchestrator.git.base_sync.models import (
@@ -35,13 +33,17 @@ from orchestrator.git.base_sync.rewrite_handoffs import _LandedRewrite, _PushOut
 from orchestrator.git.ref_transport import _RefRead
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.auto_rebase import (
+    recovery_push as _recovery_push,
+    replay_evidence as _replay_evidence,
+)
 from orchestrator.workflow.engine import (
     report_commits as _commits,
+    rewrite_evidence_proof as _evidence_proof,
     rewrite_finish_captured as _captured,
     rewrite_landing_records as _landing_records,
     verification_carries as _carries,
 )
-from orchestrator.workflow.engine.rewrite_evidence_proof import LEFT_THE_LANDING, last_word
 from orchestrator.workflow.engine.rewrite_finish_models import FinishRoad, LandedFinish
 
 log = logging.getLogger("orchestrator.workflow")
@@ -99,7 +101,7 @@ def abandons_off_the_landing(context: _AutoRebaseRecoveryContext, snapshot: _Aut
     return False
 
 
-def abandons(context: _AutoRebaseRecoveryContext, why: str = LEFT_THE_LANDING.refusal) -> bool:
+def abandons(context: _AutoRebaseRecoveryContext, why: str = _evidence_proof.LEFT_THE_LANDING.refusal) -> bool:
     """Abandon what a finish of the attempt captured, over movement already read; whether it is known to be gone.
 
     `why` is that movement, logged. The abandonment is staged on a copy of the
@@ -164,7 +166,7 @@ def proves_captured(context: _AutoRebaseRecoveryContext, snapshot: _AutoRebaseRe
         return True
     finish = _finish(context, pending.binding.target.target_head, snapshot)
     proof = _captured.proved_again(finish, pending)
-    moved = last_word(finish, pending.binding, earlier=proof)[0]
+    moved = _evidence_proof.last_word(finish, pending.binding, earlier=proof)[0]
     return moved is None or abandons(context, moved.refusal)
 
 

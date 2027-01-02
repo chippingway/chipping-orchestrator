@@ -16,16 +16,6 @@ from functools import partial
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from tests.git.base_sync.report_debt_test_support import (
-    EARLIER_SHA,
-    FOREIGN_SHA,
-    KEY_REWRITE_DEBT,
-    DurableAtTheRelabel,
-    owed,
-    refreshes,
-    settles_a_report_of,
-    stands_on,
-)
 from tests.support.fakes import FakeGitHubClient, FakePRRef
 from tests.workflow.auto_rebase.refresh_scenarios import (
     PUSH_PATCH,
@@ -43,6 +33,16 @@ from tests.workflow.auto_rebase.refresh_test_support import (
     _pending_attempt,
     _RemoteHeadGit,
     _SyncWorktreeWithBaseFixture,
+)
+from tests.workflow.auto_rebase.report_debt_test_support import (
+    EARLIER_SHA,
+    FOREIGN_SHA,
+    KEY_REWRITE_DEBT,
+    DurableAtTheRelabel,
+    owed,
+    refreshes,
+    settles_a_report_of,
+    stands_on,
 )
 from tests.workflow.interleaving import _RacesPastTheCall
 

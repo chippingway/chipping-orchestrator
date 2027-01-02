@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from orchestrator.workflow.late_split import rewrite_values as _rewrite_values
+
 
 class _Handoff(StrEnum):
     """How far the exemption an interrupted rebase was carrying got."""
@@ -22,7 +24,4 @@ class _Handoff(StrEnum):
 
 def _is_settled(authorization) -> bool:
     """Whether this record says the receipt behind its push has landed."""
-    from orchestrator.workflow.late_split import (
-        rewrite_values as _rewrite_values,
-    )
     return authorization.phase == _rewrite_values.LateRewritePhase.PUBLISHED

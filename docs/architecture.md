@@ -116,8 +116,9 @@ The map is split by area, and each page below is where the owners of the package
   `skills/`.
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
   owners, the `auto_rebase/` owners that decide which branches the base refresh may touch, start, license, and refuse
-  the rebase of a published one, and clear or park an interrupted one, the `engine/` owners one tick is composed of, the
-  `late_split/` domain the late size gate is defined by, and the nine stage subpackages the label dispatch routes into.
+  the rebase of a published one, and account for, clear, or park an interrupted one, the `engine/` owners one tick is
+  composed of, the `late_split/` domain the late size gate is defined by, and the nine stage subpackages the label
+  dispatch routes into.
 - [`architecture/observability-modules.md`](architecture/observability-modules.md) — `observability/`: the analytics
   sink and everything downstream of it, the usage parser, the Streamlit analytics page, and the file-backed
   trajectory viewer, together with the two `streamlit run` targets under `apps/` that compose the pages.
@@ -210,11 +211,11 @@ orchestrator/
                         transition guard, the `auto_rebase/` owners that decide
                         which branches the base refresh may touch, start,
                         license, and refuse the rebase of a published one, and
-                        clear or park an interrupted one, the `engine/` owners
-                        one tick is composed of, the `late_split/` domain a late
-                        generation is recorded and reported by, and nine stage
-                        subpackages holding the twelve labelled handlers the
-                        dispatch routes into
+                        account for, clear, or park an interrupted one, the
+                        `engine/` owners one tick is composed of, the
+                        `late_split/` domain a late generation is recorded and
+                        reported by, and nine stage subpackages holding the
+                        twelve labelled handlers the dispatch routes into
   git/                  local git: execution, locks, and authenticated
                         transport, under the worktree lifecycle, the read-only
                         inventory of the checkouts and branches it leaves --
@@ -269,10 +270,10 @@ it can be loaded at all, only `github/` and `git/` may reach the workflow vocabu
 at any scope: `service/checkouts.py` and `service/paths.py`, the git-checkout check every target passes and the
 source-checkout versus installed layout that picks the `.env`, which a setup asks before any configuration exists and
 which import nothing beyond each other.
-Over every scope, the only other reaches left are declared one by one in `tests/repository/test_layering.py`: base-sync
-owners posting a park, landing a record, or reading the workflow's own records through the workflow owner of
-each, deferred to a call because at module scope they would be a cycle. An
-undeclared hop fails wherever it is written, and a declared one fails if it is bound at module scope after all. The
+Over every scope, the only other reaches left are declared one by one in `tests/repository/test_layering.py`: the two
+base-sync owners that park an attempt and land its checkpoints, each through the workflow owner of the record it reads
+or writes, deferred to a call because at module scope they would be a cycle. An undeclared hop fails wherever it is
+written, and a declared one fails if it is bound at module scope after all. The
 launch forms compose each other and are reached from nothing below them at any scope but those two install facts,
 and no import anywhere is relative, because a relative target names its module by position and no layer can be read
 off it. Most package initializers are markers that import and bind nothing, so a marker adds no import of its own
@@ -525,10 +526,10 @@ whose claim, and by which route; a PR-having worktree's route is ordered by the 
 (`workflow/engine/base_rewrite.py`). The `workflow/auto_rebase/` owners under both make the selection, ask the gates,
 anchor and start the rebase, hand a conflicted one to its stage, assemble the evidence its transfer permit is granted on
 and ask that permit for a recovery, end an attempt the publication refuses or whose pull request is over, and read where
-an interrupted one stands and clear, refuse, or park it; the git `base_sync` owners supply the rebase command, the
-branch fetch and the heads read behind it, the candidate and its push, and the attempt's records with the guarded reset
-a park stands behind; every finish of what landed is the engine's ([Base
-refresh](state-machine/labels-and-state.md#base-refresh)).
+an interrupted one stands, how far its transfer got, and what its record vouches for, and clear, refuse, or park it; the
+git `base_sync` owners supply the rebase command, the branch fetch and the heads read behind it, the candidate and its
+push, and the attempt's records with the guarded reset a park stands behind; every finish of what landed is the
+engine's ([Base refresh](state-machine/labels-and-state.md#base-refresh)).
 
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks
 `DEPENDENCY_POLL_EVERY_N_TICKS` skips. The scheduler handoff then folds every remaining family-aware issue
@@ -1079,7 +1080,7 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   could not show landed resets the checkout onto its anchor and parks `auto_base_rebase_push_failed`. The crash
   recovery's retry of a replay nothing published (`workflow/engine/rewrite_retry.py`) crosses the same boundary: it
   reads the candidate the attempt left, in the attempt's own terms and over the remote head its fetch verified
-  (`git/base_sync/recovery_push.py`), asks the transfer permit first where a transfer licenses the push
+  (`workflow/auto_rebase/recovery_push.py`), asks the transfer permit first where a transfer licenses the push
   (`workflow/auto_rebase/transfer_permits.py`, over evidence `transfer_evidence.py` beside it re-derives where the
   crash came before the grant) -- a refusal
   resets and parks rather than falling through to the cumulative reading, save for a replay the attempt's record names
@@ -1088,7 +1089,7 @@ The orchestrator (not the agent) pushes. The push is hardened against the agent-
   the recovery finds already landed (`workflow/engine/rewrite_landed.py`) crosses it too, with nothing sent again: the
   same candidate is read and held to the head the recovery's fetch classified -- a checkout and branch moved together
   onto another head since are neither finished nor parked, for the next tick to classify -- and
-  `git/base_sync/landed_recovery.py` names
+  `workflow/auto_rebase/landed_recovery.py` names
   why the pinned record may not account for the landing -- a foreign mark, a head nothing this attempt vouches for, a
   checkout not provably clean beneath a verdict, a transfer the receipt and debt do not account for -- and a refusal
   parks with HEAD and the anchor kept. Past those the landing is observed where the remote stands, or, for a transfer

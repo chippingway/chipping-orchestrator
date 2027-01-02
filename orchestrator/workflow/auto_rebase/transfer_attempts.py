@@ -9,7 +9,8 @@ between are in `docs/state-machine.md#pinned-state` ("Late generation state").
 """
 from __future__ import annotations
 
-from orchestrator.git.base_sync import transfer_values as _transfer_values
+from orchestrator.workflow.auto_rebase import transfer_values as _transfer_values
+from orchestrator.workflow.late_split import exemption_reading as _exemption_reading
 
 
 def _made_by_this_attempt(context, authorization, local_head) -> bool:
@@ -65,9 +66,6 @@ def _names_the_adjudicated_pair(context, authorization) -> bool:
     one the exemption stands on, however well each
     field is shaped on its own.
     """
-    from orchestrator.workflow.late_split import (
-        exemption_reading as _exemption_reading,
-    )
     identity = _exemption_reading.read_semantic_identity(context.state)
     if identity is None or identity.fingerprint != authorization.fingerprint:
         return False
