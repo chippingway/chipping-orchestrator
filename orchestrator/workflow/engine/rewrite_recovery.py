@@ -4,9 +4,10 @@
 
 An attempt an earlier tick anchored and never finished is answered before any
 new rebase of the branch begins. What is decided here is the road and the order;
-the facts a road is chosen on are the git owners', save what the evidence records
-say an earlier finish did (`rewrite_landing_records`), and so are the clear and
-the parks a road ends in short of a landing. The two roads that reach a landing --
+the facts a road is chosen on are read through the git owners, save what the
+evidence records say an earlier finish did (`rewrite_landing_records`), and the
+clear, the refusals, and the parks a road ends in short of a landing are the
+`auto_rebase/` owners'. The two roads that reach a landing --
 a retry (`rewrite_retry`), and a push found already landed (`rewrite_landed`) --
 share one finish for what they neither hold nor park.
 
@@ -25,12 +26,8 @@ from functools import partial
 
 from orchestrator.git.base_sync import (
     checkpoints as _checkpoints,
-    outcomes as _outcomes,
     recovery as _recovery,
-    replay_cleanup as _replay_cleanup,
     replay_evidence as _replay_evidence,
-    replay_refusals as _replay_refusals,
-    snapshot as _snapshot,
     transfers as _transfers,
 )
 from orchestrator.git.base_sync.models import (
@@ -39,12 +36,18 @@ from orchestrator.git.base_sync.models import (
     _AutoRebaseRecoveryContext,
     _AutoRebaseRecoverySnapshot,
 )
-from orchestrator.git.base_sync.replay_checkout_parks import _park_rolled_back_recovery
-from orchestrator.git.base_sync.replay_publication_parks import _park_termless_recovery
 from orchestrator.git.base_sync.state import _PR_REFRESH_DETOUR_LABELS
 from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.auto_rebase import recovery_holds as _recovery_holds
+from orchestrator.workflow.auto_rebase import (
+    outcomes as _outcomes,
+    recovery_holds as _recovery_holds,
+    replay_cleanup as _replay_cleanup,
+    replay_refusals as _replay_refusals,
+    snapshot as _snapshot,
+)
+from orchestrator.workflow.auto_rebase.replay_checkout_parks import _park_rolled_back_recovery
+from orchestrator.workflow.auto_rebase.replay_publication_parks import _park_termless_recovery
 from orchestrator.workflow.engine import (
     rewrite_landed as _rewrite_landed,
     rewrite_landing_moved as _landing_moved,

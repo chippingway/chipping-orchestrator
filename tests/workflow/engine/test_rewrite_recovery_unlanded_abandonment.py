@@ -13,7 +13,7 @@ the attempt's anchor keeps the reconciliation off the run, until a later tick
 lands the abandonment and takes the road; with both heads put back, a later
 recovery and the dispatcher's reconciliation then settle nothing.
 
-A fetch that fails ends in the git owner's abort, whose reset takes the
+A fetch that fails ends in the recovery's abort, whose reset takes the
 checkout off the landed head itself: the run is abandoned on the state that
 abort's park writes, so it goes in the very write that releases the attempt --
 whether or not the attempt's record names its replay yet, since the receipt

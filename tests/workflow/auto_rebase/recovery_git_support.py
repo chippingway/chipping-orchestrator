@@ -25,7 +25,6 @@ from unittest import mock
 
 from orchestrator.config import models as _config_models
 from orchestrator.git import branch_transport
-from tests.git.base_sync import recovery_entry_support as _recovery_entry
 from tests.support.checkout_identity import stated_identity
 from tests.support.fakes import (
     FakeGitHubClient,
@@ -35,7 +34,10 @@ from tests.support.fakes import (
 )
 from tests.support.git import run_git
 from tests.support.git_sandbox import LocalTransport, seeded_remote
-from tests.workflow.auto_rebase import gate_reads_support as _gate_reads_support
+from tests.workflow.auto_rebase import (
+    gate_reads_support as _gate_reads_support,
+    recovery_entry_support as _recovery_entry,
+)
 
 ISSUE = 7
 

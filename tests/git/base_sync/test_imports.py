@@ -17,6 +17,9 @@ _PRE_PR_OWNER = "orchestrator.git.base_sync.pre_pr"
 
 _STATE_OWNER = "orchestrator.git.base_sync.state"
 
+# The branch fetch, and the checkout and remote heads read behind it.
+_FETCHED_BRANCH_OWNER = "orchestrator.git.base_sync.fetched_branch"
+
 # The typed handoffs an automatic PR base rewrite crosses the git boundary as,
 # and the two owners that read and publish them.
 _REWRITE_OWNERS = (
@@ -29,7 +32,8 @@ _REWRITE_OWNERS = (
 # below the day it lands.
 _OWNERS = tuple(f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE))
 
-# The workflow package an attempt is selected, started, handed on, and refused in.
+# The workflow package an attempt is selected, started, handed on, refused, and
+# parked in.
 _AUTO_REBASE = "orchestrator.workflow.auto_rebase"
 
 # The module paths inside the package a second import site would take. The
@@ -59,8 +63,9 @@ _FLAT_MODULES = tuple(
 # this is also the exempt set the forbidden-prefix check below drops before it
 # looks for an inverted dependency. The pre-PR owner adds only the git envelope
 # its rebases run under and the repository spec they read their base ref off,
-# and so do the rewrite handoffs and their readers: what they hand the workflow
-# is data, so nothing that reaches the GitHub layer may sit behind them.
+# and so do the branch fetch and its head readings, and the rewrite handoffs and
+# their readers: what they hand the workflow is data, so nothing that reaches
+# the GitHub layer may sit behind them.
 _ALLOWED_MODULES = (
     "orchestrator",
     "orchestrator.workflow",
@@ -74,10 +79,9 @@ _CONFIG = "orchestrator.config"
 
 _ALLOWED_ROOTS = (
     (_STATE_OWNER, ("orchestrator.git",)),
-    (_PRE_PR_OWNER, (_CONFIG, "orchestrator.git")),
     *(
         (owner, (_CONFIG, "orchestrator.git"))
-        for owner in _REWRITE_OWNERS
+        for owner in (_PRE_PR_OWNER, _FETCHED_BRANCH_OWNER, *_REWRITE_OWNERS)
     ),
 )
 
@@ -136,8 +140,19 @@ class LayeringTest(unittest.TestCase):
                         f"{module} inverts the dependency via {imported}",
                     )
 
-    def test_rewrite_owners_load_no_github_client(self) -> None:
-        for owner in _REWRITE_OWNERS:
+    def test_fetched_branch_loads_no_attempt_record(self) -> None:
+        # The heads are read for whoever asks, so the reader knows nothing of
+        # the attempt a recovery reads them for: not its keys, its records, or
+        # the persistence its parks go through.
+        siblings = [
+            name for name in _imported_orchestrator_modules(_FETCHED_BRANCH_OWNER)
+            if name.startswith(f"{_PACKAGE}.")
+        ]
+
+        self.assertEqual(siblings, [_FETCHED_BRANCH_OWNER])
+
+    def test_data_owners_load_no_github_client(self) -> None:
+        for owner in (_FETCHED_BRANCH_OWNER, *_REWRITE_OWNERS):
             with self.subTest(module=owner):
                 planted = probe_import(owner).modules
                 self.assertFalse(
@@ -166,8 +181,8 @@ class OwnerImportSiteTest(unittest.TestCase):
 
     def test_no_flat_module_exists(self) -> None:
         # Anything importable at these paths would be a second identity for a
-        # route, a gate, or a settlement the workflow owns -- free to drift
-        # from the owner silently and invisible to a patch aimed at it.
+        # route, a gate, a park, or a settlement the workflow owns -- free to
+        # drift from the owner silently and invisible to a patch aimed at it.
         # Resolving the spec rather than stat-ing one path catches a copy
         # planted anywhere the interpreter would find it.
         for module in _FLAT_MODULES:

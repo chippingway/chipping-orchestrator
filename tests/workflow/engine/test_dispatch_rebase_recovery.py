@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git import branch_transport
+from orchestrator.git import branch_transport, commands as _commands
 from orchestrator.git.base_sync.models import _AutoRebaseRequest
 from orchestrator.git.verification import probes as _probes
 from orchestrator.git.worktrees import (
@@ -72,6 +72,9 @@ _FAILED_BASE_FETCH = MagicMock(
 # The pull request branch fetch a recovery takes before it reads the head.
 _FETCHED_BRANCH = MagicMock(returncode=0, stderr="")
 
+# The head that recovery then reads, off a checkout still on the anchor.
+_HEAD_ON_THE_ANCHOR = MagicMock(returncode=0, stdout=f"{ANCHOR}\n", stderr="")
+
 # How the dispatcher's clear of a relabelled anchor goes wrong, beside the
 # client's failure that does it and whether the clear landed: refused
 # outright, or landed with its answer lost.
@@ -97,6 +100,8 @@ def _walks(gh: _fakes.FakeGitHubClient, checkout: Path) -> None:
     ))
     with patch.object(
         branch_transport, "_authed_fetch", return_value=_FETCHED_BRANCH,
+    ), patch.object(
+        _commands, "_git_hardened", return_value=_HEAD_ON_THE_ANCHOR,
     ), patch.object(_base_refresh, "_worktree_behind_base", return_value=0):
         _base_refresh._sync_worktree_with_base(gh, _TEST_SPEC, checkout, ISSUE)
 

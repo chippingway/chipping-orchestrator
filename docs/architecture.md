@@ -115,9 +115,9 @@ The map is split by area, and each page below is where the owners of the package
   `runtime/`, `service/`, `config/`, `settings/`, `typed_values/`, `github/`, `agents/`, `scheduler/`, `git/`, and
   `skills/`.
 - [`architecture/workflow-modules.md`](architecture/workflow-modules.md) — `workflow/`: the state and transition
-  owners, the `auto_rebase/` owners that decide which branches the base refresh may touch and that start, license, and
-  refuse the rebase of a published one, the `engine/` owners one tick is composed of, the `late_split/` domain the late
-  size gate is defined by, and the nine stage subpackages the label dispatch routes into.
+  owners, the `auto_rebase/` owners that decide which branches the base refresh may touch, start, license, and refuse
+  the rebase of a published one, and clear or park an interrupted one, the `engine/` owners one tick is composed of, the
+  `late_split/` domain the late size gate is defined by, and the nine stage subpackages the label dispatch routes into.
 - [`architecture/observability-modules.md`](architecture/observability-modules.md) — `observability/`: the analytics
   sink and everything downstream of it, the usage parser, the Streamlit analytics page, and the file-backed
   trajectory viewer, together with the two `streamlit run` targets under `apps/` that compose the pages.
@@ -208,12 +208,13 @@ orchestrator/
                         tells the pollers sharing it
   workflow/             the state machine: the label vocabularies and the
                         transition guard, the `auto_rebase/` owners that decide
-                        which branches the base refresh may touch and that
-                        start, license, and refuse the rebase of a published
-                        one, the `engine/` owners one tick is composed of, the
-                        `late_split/` domain a late generation is recorded and
-                        reported by, and nine stage subpackages holding the
-                        twelve labelled handlers the dispatch routes into
+                        which branches the base refresh may touch, start,
+                        license, and refuse the rebase of a published one, and
+                        clear or park an interrupted one, the `engine/` owners
+                        one tick is composed of, the `late_split/` domain a late
+                        generation is recorded and reported by, and nine stage
+                        subpackages holding the twelve labelled handlers the
+                        dispatch routes into
   git/                  local git: execution, locks, and authenticated
                         transport, under the worktree lifecycle, the read-only
                         inventory of the checkouts and branches it leaves --
@@ -523,9 +524,10 @@ direct split so each fires exactly once per tick on either path. The refresh dec
 whose claim, and by which route; a PR-having worktree's route is ordered by the base-rewrite coordinator beside it
 (`workflow/engine/base_rewrite.py`). The `workflow/auto_rebase/` owners under both make the selection, ask the gates,
 anchor and start the rebase, hand a conflicted one to its stage, assemble the evidence its transfer permit is granted on
-and ask that permit for a recovery, and end an attempt the publication refuses or whose pull request is over; the git
-`base_sync` owners supply the rebase command, the candidate and its push, and the recovery's readings, refusals, and
-parks; every finish of what landed is the engine's ([Base
+and ask that permit for a recovery, end an attempt the publication refuses or whose pull request is over, and read where
+an interrupted one stands and clear, refuse, or park it; the git `base_sync` owners supply the rebase command, the
+branch fetch and the heads read behind it, the candidate and its push, and the attempt's records with the guarded reset
+a park stands behind; every finish of what landed is the engine's ([Base
 refresh](state-machine/labels-and-state.md#base-refresh)).
 
 The dispatch behind that split first drops each open `workflow:blocked` / `workflow:umbrella` issue on the ticks

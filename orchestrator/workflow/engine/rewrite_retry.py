@@ -8,7 +8,7 @@ decided here is what may let the push out: the size gate's measurement, as for
 any other push onto a pull request, or the transfer permit alone where one
 holds. Where a transfer is all that vouches for the replay, a refused permit
 parks it rather than having it measured
-(`git/base_sync/replay_transfer_parks.py`). The candidate is pushed as the
+(`auto_rebase/replay_transfer_parks.py`). The candidate is pushed as the
 ordinary publication pushes one (`rewrite_publication.CandidatePush`). The
 road, and what a permit refused after a crash comes to, are in
 `docs/state-machine.md#base-refresh` ("Base refresh").
@@ -17,9 +17,7 @@ from __future__ import annotations
 
 from orchestrator.git.base_sync import (
     checkpoints as _checkpoints,
-    outcomes as _outcomes,
     recovery_push as _recovery_push,
-    replay_transfer_parks as _replay_transfer_parks,
     transfers as _transfers,
 )
 from orchestrator.git.base_sync.models import (
@@ -29,6 +27,8 @@ from orchestrator.git.base_sync.models import (
 from orchestrator.git.base_sync.rewrite_handoffs import _RewriteCandidate
 from orchestrator.git.base_sync.transfer_values import _Handoff
 from orchestrator.workflow.auto_rebase import (
+    outcomes as _outcomes,
+    replay_transfer_parks as _replay_transfer_parks,
     transfer_evidence as _transfer_evidence,
     transfer_permits as _transfer_permits,
 )

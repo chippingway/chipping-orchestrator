@@ -6,10 +6,12 @@ at rebasing a published branch is asked and how it is anchored and run, what a
 failed one parks on and a conflicted one is handed to its stage with, the
 refusals between a finished rebase and its push, the evidence an exemption's
 transfer onto the replay is granted on and the permit a recovery asks over it,
-the dispatch an unanswered anchor holds back, the end of an attempt whose pull
-request is over, and the claim a counted conflict round hands to `validating`.
-The pinned-state keys and records an attempt is threaded through, its
-recovery's readings and parks, and the git it runs are `git/base_sync`'s; the
-order its routes are asked in, and every finish of what landed, are the
-engine's. This initializer binds nothing: callers import the owner they need.
+the dispatch an unanswered anchor holds back, where an interrupted attempt is
+found standing and the clear, the refusals, and the parks its recovery ends in,
+the end of an attempt whose pull request is over, and the claim a counted
+conflict round hands to `validating`. The pinned-state keys and records an
+attempt is threaded through, the guarded reset its parks stand behind, and the
+git it runs are `git/base_sync`'s; the order its routes are asked in, and every
+finish of what landed, are the engine's. This initializer binds nothing: callers
+import the owner they need.
 """
