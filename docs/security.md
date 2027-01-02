@@ -91,12 +91,14 @@ the real trust boundary — see [`architecture.md`](architecture.md#design-const
   and installs Poetry, PyInstaller, and coverage.py with `pip install --require-hashes` from requirements files under
   `.clusterfuzzlite/` that pin each tool and every package it needs and list the SHA-256 of every artifact, so a
   package left unpinned or an artifact left unlisted fails the build
-  ([refreshing them](development.md#reproducing-in-the-fuzzing-image)). That CPython and Poetry may instead come from
-  this repository's own toolchain image, pinned by digest under a tag naming its recipe. A repository check compares
-  that tag with the recipe in the `Dockerfile` and reads nothing of the image, so whoever reviews a pin checks that its
-  digest is one a run on `main` offered ([trust and refresh](development.md#the-shared-toolchain-image)). None of these
-  tools is a dependency of the published package. The image's build context is the allowlist the root `.dockerignore`
-  declares, so no `.env`, credential, worktree, cache, or `analytics-db/data/` file reaches the Docker daemon.
+  ([refreshing them](development.md#reproducing-in-the-fuzzing-image)). A fuzz build does not run the CPython and
+  Poetry steps itself: it copies their result from this repository's own toolchain image, which a run on `main` built
+  and published, and which the `Dockerfile` pins by digest under a tag naming its recipe. A repository check
+  compares that tag with the recipe in the `Dockerfile` and reads nothing of the image, so whoever reviews a pin checks
+  that its digest is one a run on `main` offered ([trust and refresh](development.md#the-shared-toolchain-image)). None
+  of these tools is a dependency of the published package. The image's build context is the allowlist the root
+  `.dockerignore` declares, so no `.env`, credential, worktree, cache, or `analytics-db/data/` file reaches the Docker
+  daemon.
   The [container images](configuration/operations.md#container-images) the root `Dockerfile` builds pin their base
   image by digest, install Poetry and its export plugin with `pip install --require-hashes` from
   [`../docker/poetry-requirements.txt`](../docker/poetry-requirements.txt), install the runtime dependencies from the

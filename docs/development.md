@@ -387,8 +387,8 @@ runtime state, and the same input always gets the same answer.
 | PyInstaller | 6.10.0, the base image's own pin | `pyinstaller-requirements.txt`, by hash |
 | coverage.py | 6.3.2 in coverage builds, which the base runner reads | `coverage-requirements.txt`, by hash |
 
-The `Dockerfile` and the requirements files are under `.clusterfuzzlite/`. The image compiles its Python and installs
-its Poetry unless it pins a [shared toolchain image](#the-shared-toolchain-image) that already holds both.
+The `Dockerfile` and the requirements files are under `.clusterfuzzlite/`. The image copies its Python and its Poetry
+from the [shared toolchain image](#the-shared-toolchain-image) it pins, which the `Dockerfile`'s own recipe builds.
 
 Atheris 3.1.0 publishes CPython 3.12, 3.13, and 3.14 wheels for Linux x86_64 and no source, so the `fuzz` group
 installs on that combination alone; anywhere else, use the [image](#reproducing-in-the-fuzzing-image). The wheel
@@ -545,9 +545,9 @@ package a file leaves out.
 The `Dockerfile`'s `recipe` stage compiles CPython and installs Poetry on the pinned base. One line, its `toolchain`
 stage, says where a build takes the two from:
 
-- `FROM recipe AS toolchain` compiles them in every build. This is what the repository uses now.
 - `FROM ghcr.io/chippingway/chipping-orchestrator-fuzz-toolchain:recipe-<id>@sha256:<digest> AS toolchain` copies them
-  from a published image, and the build never reaches `recipe`.
+  from a published image, and the build never reaches `recipe`. This is what the repository uses now.
+- `FROM recipe AS toolchain` compiles them in every build.
 
 The image holds `/opt/fuzz-python` and `/opt/poetry` alone, 109 MB compressed. The base still comes from `gcr.io` by its
 own digest, and the project, its locked dependencies, PyInstaller, and both targets are built from the revision under
@@ -567,11 +567,23 @@ which replayed the seeds to the same edge and feature counts. On January 2, 2027
 [`compare` run](https://github.com/chippingway/chipping-orchestrator/actions/runs/53280733866) of one revision, three
 builds each way, took a median of 212 seconds (178 to 254) compiling and 158 (153 to 165) copying: 45 and 49 pulling
 images, 104 and 26 building, 56 and 76 packaging, 7 and 8 checking. The image came from that run's artifact, not
-`ghcr.io`, so the registry pull is not measured yet, and the repository compiles the toolchain until a published image
-is measured and pinned. On the 8-core machine, an image holding the base as well built in 2 seconds, with nothing to
-copy or compress again, but would move the base's 758 MB to `ghcr.io` too.
+`ghcr.io`. On the 8-core machine, an image holding the base as well built in 2 seconds, with nothing to copy or compress
+again, but would move the base's 758 MB to `ghcr.io` too.
 
-**Changing an input.** An image comes only from `main`, so a change takes two pull requests once one is pinned:
+The image is pinned because it stayed faster when pulled from `ghcr.io`. The
+[`compare` run](https://github.com/chippingway/chipping-orchestrator/actions/runs/53300392284) of the revision that
+pinned it, also on January 2, 2027, gave these median seconds over three builds each way:
+
+| Toolchain | Pull | Build | Package | Check | Total (range) |
+| --- | --- | --- | --- | --- | --- |
+| Compiled in the build | 44 | 94 | 55 | 6 | 196 (195 to 206) |
+| Copied from the pinned image | 49 | 19 | 78 | 9 | 155 (113 to 156) |
+
+The runners' processors differed: an AMD EPYC 9V45 for all three compiling builds, and an EPYC 7763 for two of the
+copying ones and an Intel Xeon 6975P-C for the third. Packaging does the same work either way, and took 78 seconds on
+the EPYC 7763 and 56 on the Xeon, so its difference says nothing about the image.
+
+**Changing an input.** An image comes only from `main`, so a change takes two pull requests:
 
 1. Change the base digest, the CPython pins, or the Poetry requirements, and set the line to
    `FROM recipe AS toolchain`. That pull request's fuzz run, and every build of its `compare` job, use the new recipe
