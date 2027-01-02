@@ -124,7 +124,7 @@ from orchestrator.agents.environment import agent_env
 from orchestrator.config import credentials
 from orchestrator.runtime import loop, shutdown
 from orchestrator.runtime.state import RuntimeState
-from orchestrator.workflow.stages.implementing import quota_record
+from orchestrator.workflow.dev_session import quota_record
 
 MARK = Path("/opt/lifecycle-mark").read_text().strip()
 LOGS = Path(config.LOG_DIR)
