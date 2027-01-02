@@ -20,6 +20,12 @@ from orchestrator.git.publication import probes as _publication_probes
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.github.comments import filter_trusted
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    resume as _dev_resume,
+    resume_request as _dev_resume_request,
+    session as _dev_session,
+    session_read as _dev_session_read,
+)
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     prompt_context as _prompt_context,
@@ -31,12 +37,6 @@ from orchestrator.workflow.stages.documenting import (
     models as _models,
     parks as _parks,
     state as _state,
-)
-from orchestrator.workflow.stages.implementing import (
-    resume as _dev_resume,
-    resume_request as _dev_resume_request,
-    session as _dev_session,
-    session_read as _dev_session_read,
 )
 
 log = logging.getLogger("orchestrator.workflow")

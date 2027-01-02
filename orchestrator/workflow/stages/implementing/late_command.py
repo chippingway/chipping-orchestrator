@@ -17,17 +17,13 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.comments import filter_trusted
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import parked_replies as _parked_replies, reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_authorship as _authorship,
     late_command_reading as _late_command_reading,
     late_gate_models as _late_gate_models,
-    parked_replies as _parked_replies,
 )
-
-# The park an adjudicated candidate takes when nothing on the record says a
-# human agreed to publish it.
-PARK_UNAUTHORIZED_EXEMPTION = "late_unauthorized_exemption"
 
 
 @dataclass(frozen=True)
@@ -107,7 +103,7 @@ def _read_the_park(
     None for an issue not standing on this park, and wherever the last fresh
     trusted reply that is not ours is anything but the whole command.
     """
-    if state.get(_pinned_keys.PARK_REASON) != PARK_UNAUTHORIZED_EXEMPTION:
+    if state.get(_pinned_keys.PARK_REASON) != _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION:
         return None
     if not state.get(_pinned_keys.AWAITING_HUMAN):
         return None
@@ -160,22 +156,6 @@ def _reads_the_thread(
         spoke=True,
         furthest=furthest,
     )
-
-
-def _reserved_for_the_park(reply, state: PinnedState) -> bool:
-    """Whether this reply is a command only this park's own road may consume.
-
-    Whether it is the LAST fresh reply is the caller's to ask, and it has to.
-
-    Asked only while the park is standing. On any other issue the command is
-    prose like anything else, and a reply nothing may ever consume is one
-    that would sit in every later batch forever.
-    """
-    if state.get(_pinned_keys.PARK_REASON) != PARK_UNAUTHORIZED_EXEMPTION:
-        return False
-    if not state.get(_pinned_keys.AWAITING_HUMAN):
-        return False
-    return _late_command_reading._is_the_command(reply)
 
 
 def _already_said(gate: _late_gate_models._Gate, marker: str) -> bool:

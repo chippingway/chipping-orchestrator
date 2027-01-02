@@ -17,11 +17,11 @@ from github.Issue import Issue
 
 from orchestrator import config
 from orchestrator.agents.models import AgentResult
-from orchestrator.config import models as _config_models
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session_read as _session_read, state as _dev_state
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
@@ -34,14 +34,13 @@ from orchestrator.workflow.stages.implementing import (
     late_publication_state as _late_publication_state,
     models as _models,
     report_handoff as _report_handoff,
-    session_read as _session_read,
     state as _state,
 )
 
 log = logging.getLogger("orchestrator.workflow")
 
 # The pinned reasons a failed run's floor is read under. A timeout park keeps one too, and is not among them.
-_FLOOR_PARK_REASONS = (_state._PARK_EXECUTION_FAILED, _state._AGENT_SILENT, None)
+_FLOOR_PARK_REASONS = (_dev_state._PARK_EXECUTION_FAILED, _dev_state._AGENT_SILENT, None)
 
 # Why a recovered publication is held: commits no recorded report describes.
 _UNRECOVERED_PARK = (
@@ -152,7 +151,7 @@ def _holds_an_unfinished_run(
 
 def _holds_unreported_work(
     gh: GitHubClient,
-    spec: _config_models.RepoSpec,
+    spec: config.RepoSpec,
     issue: Issue,
     state: PinnedState,
     source_sha: str,
@@ -198,7 +197,7 @@ def _attributable_failed_run_commit(
     """
     if state.get(_pinned_keys.PARK_REASON) not in _FLOOR_PARK_REASONS:
         return False
-    pre_sha = state.get(_state._PRE_IMPLEMENT_SHA)
+    pre_sha = state.get(_dev_state._PRE_IMPLEMENT_SHA)
     if not isinstance(pre_sha, str) or not pre_sha or head == pre_sha:
         return False
     if head == inherited_floor or prepared.agent_result.unfinished_steps:

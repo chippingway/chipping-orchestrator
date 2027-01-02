@@ -9,6 +9,12 @@ from unittest.mock import MagicMock, patch
 from orchestrator import config
 from orchestrator.agents import runner as _agent_runner
 from orchestrator.git.worktrees import creation as _worktree_creation
+from orchestrator.workflow.dev_session import (
+    resume as _dev_resume,
+    resume_batch as _resume_batch,
+    session as _dev_session,
+    state as _dev_state,
+)
 from orchestrator.workflow.engine import (
     comments as _engine_comments,
     content_hash as _content_hash,
@@ -16,12 +22,6 @@ from orchestrator.workflow.engine import (
     poll_models as _poll_models,
     prompt_notes as _prompt_notes,
     run_ledger_values as _run_ledger_values,
-)
-from orchestrator.workflow.stages.implementing import (
-    resume as _implementing_resume,
-    resume_batch as _resume_batch,
-    session as _implementing_session,
-    state as _implementing_state,
 )
 from tests.support.fakes import (
     FakeComment,
@@ -92,16 +92,16 @@ REGROUNDED = "resuming work on GitHub issue"
 # The session read the dev resume takes between freezing the batch and
 # building the prompt, captured before a case stands in for it.
 RESOLVE_SESSION = "_resolve_dev_session_for_resume"
-RESOLVES_SESSION = _implementing_session._resolve_dev_session_for_resume
+RESOLVES_SESSION = _dev_session._resolve_dev_session_for_resume
 
 # The two sessions an explicit retry turns into a fresh spawn on: none pinned
 # at all, and one retired on sight by its silent-park streak. None drops the
 # field rather than writing it.
 RETRIED_SESSIONS = (
-    ("a missing session", {_implementing_state._DEV_SESSION_ID: None}),
+    ("a missing session", {_dev_state._DEV_SESSION_ID: None}),
     ("a retired session", {
-        _implementing_state._SILENT_PARK_COUNT: (
-            _implementing_state._SILENT_PARKS_BEFORE_FRESH_SESSION
+        _dev_state._SILENT_PARK_COUNT: (
+            _dev_state._SILENT_PARKS_BEFORE_FRESH_SESSION
         ),
     }),
 )
@@ -264,7 +264,7 @@ class HandoffSkipsConsumedRepliesTest(unittest.TestCase, _PatchedWorkflowMixin):
                 _agent_runner, RUN_AGENT, lambda *args, **kwargs: _agent(),
             ),
         ):
-            resume_result = _implementing_resume._resume_developer_on_human_reply(
+            resume_result = _dev_resume._resume_developer_on_human_reply(
                 gh, _TEST_SPEC, issue,
                 _resume_batch._freeze(gh, issue, state),
             )
@@ -688,7 +688,7 @@ class ContinueRetryRegroundingTest(_FrozenBatchPark, unittest.TestCase):
     def _prompt_of_one_tick(self) -> str:
         """One validating tick with the session read stood in for."""
         with patch.object(
-            _implementing_session, RESOLVE_SESSION, self._resolves_after_landing,
+            _dev_session, RESOLVE_SESSION, self._resolves_after_landing,
         ):
             mocks = self._run_validating(
                 self.github,

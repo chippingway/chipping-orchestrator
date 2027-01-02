@@ -143,7 +143,7 @@ The rules below follow from the frozen record, and they are the general rules fo
   the reviewer the relabel hands the issue to, and for the fix round behind it.
 
 A drift resume is launched on the drift road, frozen over that very reading
-(`workflow/stages/implementing/drift_road.py`): the requirements revision the run's report is stamped with -- the one
+(`workflow/dev_session/drift_road.py`): the requirements revision the run's report is stamped with -- the one
 its prompt fingerprints, which is also what a rotated, retired, or poisoned session's fresh spawn is re-grounded
 with -- the watermarks its settlement advances, beside the commands a retry consumed, and the records its stage's
 accounting is read off. So does every reply that remains the drift resume's continuation: the reply `validating`
@@ -216,7 +216,7 @@ Non-human content is filtered eight ways:
   add-review-rounds` review-cap command and the reviewer-respawn nudge; an untrusted comment resumes none of those
   sessions and does not advance the watermark (it is re-filtered on each later tick, never marked consumed). On the
   `workflow:implementing` and `workflow:validating` human-reply resumes that batch is frozen ONCE, by
-  `implementing/resume_batch.py`, and the park-reason decisions, the quoted follow-up, and the settlement all read it;
+  `dev_session/resume_batch.py`, and the park-reason decisions, the quoted follow-up, and the settlement all read it;
   the initial `workflow:decomposing` resume freezes its own the same way (`decomposition/replies.py`), and its drift
   check reads that read too.
   Beside the trust filter it drops the orchestrator's own comments by recorded id and refuses a body carrying
@@ -2373,7 +2373,7 @@ and handed off -- and this is what it guarantees and what stops it.
   capture reported on, so a checkout moved off it parks before anything is measured or pushed -- and the leased,
   exact-revision publication, and a run that committed nothing parks as it would have; no developer is launched and no
   run charged, and neither a synthetic commit nor an undeliverable-report park stands in for a return that was merely
-  held. That disposition runs inside `implementing/captured_rereads.rereads`, as a drift owner's does, so a resume
+  held. That disposition runs inside `dev_session/captured_rereads.rereads`, as a drift owner's does, so a resume
   answering a requirements-drift park's reply or `/orchestrator continue` -- which resumes on this road, not the drift
   road -- is handed on or withdrawn only once its admission reads again behind the strict edit's walk to the comment.
   A reviewer's change request's owner is the fixing stage's (`fixing/captured_fixes.recovers`), which both
@@ -2455,7 +2455,7 @@ and handed off -- and this is what it guarantees and what stops it.
   (`implementing/drift_disposition`); a reply or continue to a drift park, recovered through the stage's ordinary
   disposition, is answered on the head its capture names and held over a branch count that did not return alike
   (`implementing/disposition._run_left_commits`). That
-  disposition runs inside `implementing/captured_rereads.rereads`, which
+  disposition runs inside `dev_session/captured_rereads.rereads`, which
   hands the GitHub client a question its strict edit asks of every edit, behind its walk to the comment and
   immediately before the edit goes out (`github/edit_questions`), answering for the edit that moves the pending
   capture -- its transfer into the delivery, or its invalidation beside a park: every reading a handoff's effect
@@ -3295,7 +3295,7 @@ and handed off -- and this is what it guarantees and what stops it.
      reused; flipping `DEV_AGENT` in env does not migrate in-flight issues. An issue with no `dev_agent` pinned has no
      session to resume: the reply opens a fresh conversation under the configured spec, which the resume pins before
      it runs (`session._pin_dev_command`), dropping a `dev_session_id` that stood with no command first. When parked on
-     `agent_timeout` with **no** new reply (the `implementing/parked_replies.py` cut the resume delivers from, so our
+     `agent_timeout` with **no** new reply (the `dev_session/parked_replies.py` cut the resume delivers from, so our
      own recorded notice, a pasted marker, or an answered `add-agent-runs` does not count), first attempt
      `_try_recover_implementing_timeout_park`
      (the implementing counterpart to validating's transient-park recovery): on a clean worktree whose HEAD advanced
@@ -3489,7 +3489,7 @@ and handed off -- and this is what it guarantees and what stops it.
      ([the record](../state-machine.md#_handle_implementing-label-workflowimplementing)); the attempt that leaves an
      arming unsettled is never held by it, its disposition and publication going on.
      The first implementation, an awaiting-human resume, and an `/orchestrator continue` retry each freeze their road
-     before the launch (`implementing/completion_roads.py`): the route, the requirements the run is handed, the input
+     before the launch (`dev_session/completion_roads.py`): the route, the requirements the run is handed, the input
      its prompt delivers -- the thread stretch the spawn quoted and an edit it answers, the reply batch, or the
      commands a retry consumes -- and the checkout, branch, and head it runs from. A retry hands its conversation no
      requirements, so its road freezes the baseline the issue records, which the run's report is stamped with
@@ -3508,7 +3508,7 @@ and handed off -- and this is what it guarantees and what stops it.
      capture carries, superseding that delivery with its own report once handed on. The ordinary disposition hands
      the capture on: where the run's report is recorded, it is transferred into `developer_report_delivery`, with what
      the tick settled -- the session, the delivered input, the park it answered -- riding that very commit, so a lost
-     process leaves both or neither and nothing is settled twice (`implementing/captured_report.py`).
+     process leaves both or neither and nothing is settled twice (`dev_session/captured_report.py`).
      A transfer refused for the report itself withdraws the capture and records or parks the run as ever, and a park
      that hands the report to nobody -- a run that committed nothing past where it started, a tree no push may
      publish -- withdraws it first. While a report a capture handed off is owed, the size gate holds the head to the
@@ -4323,7 +4323,7 @@ request when an issue that has one is relabelled to `workflow:implementing`, and
 - the shared dev-fix publication `validating/dev_fix._publish_dev_fix` (the reviewer's `CHANGES_REQUESTED` loop, the
   awaiting-human resume, and the body-edit drift resume an open PR takes). It proves the checkout's tree for itself
   before the push, in both halves — paths git named and a `git status` that established nothing — and parks through
-  `implementing/checkout_parks._on_unpublishable_tree` on either. The gate's own tree proof rides the entry it
+  `dev_session/checkout_parks._on_unpublishable_tree` on either. The gate's own tree proof rides the entry it
   freezes, which `DECOMPOSE=off` never takes, so the unreadable half would otherwise reach the remote on exactly the
   installs that measure nothing and be answered by the post-push proof, which holds the handoff over a commit the
   pull request already has;
@@ -5584,7 +5584,7 @@ no such debt.
        the damage the reconciliation would only hold on, with nobody told), one that does not name the rewritten
        head, or a checkout not standing on it clean parks under `report_undeliverable`, naming what to repair; a
        reading nobody could take holds. The checkout is the one the resume runs in, read where it stands and
-       recreated only where it is gone (`implementing/worktree._ensure_resume_worktree`), since `_ensure_worktree`
+       recreated only where it is gone (`dev_session/worktree._ensure_resume_worktree`), since `_ensure_worktree`
        reclaims an existing directory whose branch carries nothing past the base, loose work included. The
        locked session is then resumed on `_build_report_refresh_prompt` with the live-pause guard, on the
        `report_refresh` road (`refresh_road.road`): the frozen baseline, the rewritten head as the head the run
@@ -5604,7 +5604,7 @@ no such debt.
        gone, with no developer run. What the run left is read by `report_refresh_outcomes.py`, the checkout's HEAD
        the one the capture names, read as the run returned: a `REPORT: READY` over a checkout still clean on the
        head, with the pull request's head and the requirements read again unchanged, is recorded by handing the
-       capture to the delivery (`implementing/captured_report.recording_stops_the_tick`), or by the delivery's own
+       capture to the delivery (`dev_session/captured_report.recording_stops_the_tick`), or by the delivery's own
        recording where no capture stands, under the frozen baseline with no round or watermarks riding it, then
        bound to the receipt's publication and settled through the reconciliation, all on this tick -- so a refused
        post, a lost response, a crash before the binding, or one on the settlement write is finished by the
@@ -6031,7 +6031,7 @@ no such debt.
        declaration set aside once that is read, each check they keep as its diagnostic, and the very words
        the fix prompt quotes (`engine/review_findings.py`) -- then flips the label to `workflow:fixing` BEFORE spawning
        the dev so the active job is observably "fixing reviewer-requested changes". Resume the dev with the fix
-       prompt (routed via `implementing/developer_run.py`'s bounded coordinator to recover premature AGY command exits
+       prompt (routed via `dev_session/developer_run.py`'s bounded coordinator to recover premature AGY command exits
        before disposition), and read what it hands back through `validating/fix_reports.py`, which holds the round to
        the developer report contract as the requirements-drift disposition holds a body-edit resume to it: on a new
        commit + clean tree the report is recorded as `developer_report_delivery` BEFORE the
@@ -6223,7 +6223,7 @@ no such debt.
        a digest of the request as handed, the pull request the issue points at, and the feedback anchor. A return that
        finished on its report is captured as `developer_completion` as it comes back, live hold or not, beside the run's
        accounting and nothing else, so the request stays handed beside it. The round's report is recorded by handing
-       that capture to the delivery (`implementing/captured_report.py`), decided on the frozen records and on
+       that capture to the delivery (`dev_session/captured_report.py`), decided on the frozen records and on
        everything `HandedRun.decided_on` names, with the request's retirement and what the tick settled around the run
        riding the same commit: the request's retirement and the durable ownership of its answer land together or not
        at all. A report alone parked over loose work, or a head the branch or the receipt refused, is recorded nowhere,
@@ -6545,7 +6545,7 @@ requirements revision it answers — the fingerprint of the frozen read through 
 settlement records it as `user_content_hash`, so a delivered reply never comes back as an edit, on this stage or the one
 a handoff reaches. Every classifier on the thread — the parked-continue classifier, the measurement park's
 `_answers_the_measurement_park`, the quiet timeout recovery's no-reply gate, and the reservation inside the freeze —
-reads the batch a developer would be HANDED, cut by `implementing/parked_replies.py`: `prompt_delivery.human_replies`
+reads the batch a developer would be HANDED, cut by `dev_session/parked_replies.py`: `prompt_delivery.human_replies`
 less a bare `/orchestrator add-agent-runs`. A park notice lands ABOVE a command written while the agent was out, and a
 forged `<!--orchestrator-comment-->` can be pasted over one; counted as somebody's words, either makes the batch look
 mixed, and the resume then delivers the bare command to a developer as prose. A grant's command the grant left unread is
@@ -7027,7 +7027,7 @@ of those recoverable without telling a human twice
      (`stages/fixing/reporting._PARK_FLAGS`), since the write that hands the report on takes that park down: a park
      recorded meanwhile -- a spent run ledger's among them -- refuses the record and stands, rather than coming down
      behind it. Resumed developer runs execute through
-     `implementing/developer_run.py`'s bounded coordinator, recovering premature AGY command exits with unfinished
+     `dev_session/developer_run.py`'s bounded coordinator, recovering premature AGY command exits with unfinished
      steps in the existing worktree before inspecting commits or reports; runs that exit with unfinished steps across
      the continuation do not count as valid reports and park under retryable `agent_execution_failed` while
      preserving reviewer context, feedback watermarks, and uncommitted edits until a completed fix is published.

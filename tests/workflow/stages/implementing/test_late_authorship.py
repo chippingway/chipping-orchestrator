@@ -22,10 +22,10 @@ from unittest.mock import patch
 
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_authorship as _authorship,
-    late_command as _command,
     state as _state,
 )
 from tests.workflow.stages.implementing import (
@@ -380,7 +380,7 @@ class RestartedParkNoticeTest(_SaidCase, unittest.TestCase):
         )
         owing.set(_pinned_keys.AWAITING_HUMAN, True)
         owing.set(
-            _pinned_keys.PARK_REASON, _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.PARK_REASON, _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.github.write_pinned_state(self.issue, owing)
 

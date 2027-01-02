@@ -24,17 +24,17 @@ from pathlib import Path
 from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.github import pinned_refusal as _pinned_refusal
+from orchestrator.workflow.dev_session import (
+    captured_report as _captured_report,
+    parks as _dev_parks,
+    session_read as _session_read,
+)
 from orchestrator.workflow.engine import (
     guards as _guards,
     report_delivery as _report_delivery,
     report_outcome_models as _outcome_models,
     report_outcomes as _outcomes,
     report_records as _records,
-)
-from orchestrator.workflow.stages.implementing import (
-    captured_report as _captured_report,
-    parks as _dev_parks,
-    session_read as _session_read,
 )
 from orchestrator.workflow.stages.validating import (
     report_refresh_models as _models,
@@ -143,7 +143,7 @@ def _left_the_head(refresh: _models._ReportRefresh, refusal: str | None, agent_r
     """Park a run that committed or left loose work, with what it committed owed a report; hold over an unread one.
 
     The run's own capture, where one stands, is settled first
-    (`implementing/captured_report.parks_beside_the_capture`):
+    (`dev_session/captured_report.parks_beside_the_capture`):
     a checkout nobody could read (`refusal` None) keeps it, the tick held
     with nothing written; loose work withdraws it, and a withdrawal that does not
     settle parks nothing. With no capture, an unread checkout holds with what

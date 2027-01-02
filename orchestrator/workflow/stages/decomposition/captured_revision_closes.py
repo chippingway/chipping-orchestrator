@@ -19,6 +19,7 @@ from dataclasses import replace
 from functools import partial
 
 from orchestrator.github import client as _client
+from orchestrator.workflow.dev_session import captured_rereads as _rereads
 from orchestrator.workflow.engine import (
     completion_closes as _completion_closes,
     completion_recovery_models as _recovery_models,
@@ -31,7 +32,6 @@ from orchestrator.workflow.stages.decomposition import (
     late_owner_settlement as _late_owner_settlement,
 )
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
-from orchestrator.workflow.stages.implementing import captured_rereads as _rereads
 
 log = logging.getLogger("orchestrator.workflow")
 

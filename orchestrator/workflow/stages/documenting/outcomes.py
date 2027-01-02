@@ -19,6 +19,7 @@ from dataclasses import replace
 from orchestrator import config
 from orchestrator.git.verification import probes as _verification_probes, status as _worktree_status
 from orchestrator.git.worktrees import paths as _worktree_paths
+from orchestrator.workflow.dev_session import session_read as _session_read
 from orchestrator.workflow.engine import completion_verdicts as _completion_verdicts
 from orchestrator.workflow.stages.documenting import (
     failed_pass as _failed_pass,
@@ -26,7 +27,6 @@ from orchestrator.workflow.stages.documenting import (
     parks as _parks,
     publication as _publication,
 )
-from orchestrator.workflow.stages.implementing import session_read as _session_read
 
 
 def _dispose_documenting_clean(

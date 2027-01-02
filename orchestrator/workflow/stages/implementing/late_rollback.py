@@ -22,13 +22,13 @@ from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session_read as _session_read
 from orchestrator.workflow.stages.implementing import (
     candidate_recovery as _candidate_recovery,
     checkout_recovery as _checkout_recovery,
     late_authorship as _authorship,
     late_command as _late_command,
     models as _models,
-    session_read as _session_read,
     state as _state,
 )
 

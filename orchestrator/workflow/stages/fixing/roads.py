@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -42,7 +43,6 @@ from orchestrator.workflow.stages.fixing import (
     reporting as _reporting,
 )
 from orchestrator.workflow.stages.implementing import late_gate_models as _late_gate_models
-from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.state import WorkflowLabel
 
 # The records each route's resume is decided on, frozen as the comment spells

@@ -28,8 +28,6 @@ from orchestrator.git.measurement.models import FingerprintFailure, FrozenCommit
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.stages.implementing import (
-    late_command as _late_command,
-    late_measurement_state as _late_measurement_state,
     late_park_retirement as _late_park_retirement,
     state as _state,
 )
@@ -296,7 +294,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
         self._seed(**{
-            _pinned_keys.PARK_REASON: _late_measurement_state.PARK_MEASUREMENT_FAILED,
+            _pinned_keys.PARK_REASON: _consent_payloads.PARK_MEASUREMENT_FAILED,
             **_consent_payloads.measured_pair(),
         })
 
@@ -372,7 +370,7 @@ class MeasurementParkRecoveryTest(_consent_case._ParkedCase, unittest.TestCase):
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
             pinned[_pinned_keys.PARK_REASON],
-            _late_measurement_state.PARK_MEASUREMENT_FAILED,
+            _consent_payloads.PARK_MEASUREMENT_FAILED,
         )
         self.assertEqual(len(self.github.posted_comments), 1)
 
@@ -478,20 +476,20 @@ class UnpublishableCheckoutHoldTest(_consent_case._ParkedCase, unittest.TestCase
 # lost base counting a quiet retry, which must leave an operator who has not
 # replied exactly where it found them.
 _RETIREMENTS = (
-    (_late_park_retirement._retire_spent_park, _late_measurement_state.PARK_MEASUREMENT_FAILED, False),
+    (_late_park_retirement._retire_spent_park, _consent_payloads.PARK_MEASUREMENT_FAILED, False),
     (
         _late_park_retirement._retire_spent_park,
-        _late_command.PARK_UNAUTHORIZED_EXEMPTION,
+        _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
         True,
     ),
     (
         _late_park_retirement._retire_authorized_park,
-        _late_command.PARK_UNAUTHORIZED_EXEMPTION,
+        _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
         False,
     ),
     (
         _late_park_retirement._retire_authorized_park,
-        _late_measurement_state.PARK_MEASUREMENT_FAILED,
+        _consent_payloads.PARK_MEASUREMENT_FAILED,
         True,
     ),
 )

@@ -28,10 +28,14 @@ from unittest.mock import MagicMock, patch
 from orchestrator.github import developer_reports
 from orchestrator.workflow.engine import report_outcomes
 from orchestrator.workflow.stages.implementing import captured_completion
-from tests.support import task_snapshots
-from tests.support.fakes import FakeComment, FakeUser
+from tests.support import fakes, task_snapshots
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import _agent, _reported, accounted
-from tests.workflow.stages.implementing import held_capture_test_support as _held, report_test_support
+from tests.workflow.stages.implementing import (
+    report_test_support,
+)
 
 _PARKED_AT = 900
 _ANSWER_ID = 1100
@@ -79,9 +83,9 @@ def _finished(supplied: str = ""):
     return _agent(session_id=_SESSION, last_message=f"{supplied}{_reported()}")
 
 
-def _answered(answer: str, comment_id: int = _ANSWER_ID) -> FakeComment:
+def _answered(answer: str, comment_id: int = _ANSWER_ID) -> fakes.FakeComment:
     """A trusted human's reply above the park, saying `answer`."""
-    return FakeComment(id=comment_id, body=answer, user=FakeUser("alice"))
+    return fakes.FakeComment(id=comment_id, body=answer, user=fakes.FakeUser("alice"))
 
 
 class HeldResumeTest(unittest.TestCase, _held.HeldCaptureTicks):

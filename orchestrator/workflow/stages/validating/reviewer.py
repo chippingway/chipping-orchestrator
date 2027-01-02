@@ -24,6 +24,7 @@ from orchestrator.agents import models as _agent_models
 from orchestrator.git.worktrees import creation as _worktree_creation, naming as _naming
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session_read as _dev_session_read
 from orchestrator.workflow.engine import (
     completion_verdicts as _completion_verdicts,
     delivery_records as _delivery_records,
@@ -34,7 +35,6 @@ from orchestrator.workflow.engine import (
     run_charge_state as _run_charge_state,
     usage as _usage,
 )
-from orchestrator.workflow.stages.implementing import session_read as _dev_session_read
 from orchestrator.workflow.stages.validating import (
     provider_stops as _provider_stops,
     requested_changes as _requested_changes,

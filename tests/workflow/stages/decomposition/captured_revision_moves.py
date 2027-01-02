@@ -142,7 +142,7 @@ class InTheLastRead:
 
     The question a strict edit asks behind its walk to the comment reads the
     pinned comment once more after the admission's own requests
-    (`implementing/captured_rereads`) -- the first reading of the comment
+    (`dev_session/captured_rereads`) -- the first reading of the comment
     behind a walk -- and the aside lands right behind it: after the comment
     that read returns, ahead of everything the question asks after it.
     """

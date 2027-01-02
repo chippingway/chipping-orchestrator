@@ -21,13 +21,13 @@ from orchestrator.agents import runner as _agent_runner
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.observability.usage import cost_evidence as _usage_cost, token_evidence as _usage_tokens
+from orchestrator.workflow.dev_session import resume as _resume, resume_request as _resume_request
 from orchestrator.workflow.engine import (
     content_hash as _content_hash,
     issue_usage as _issue_usage,
     pinned_commit_models as _commit_models,
     usage_counters as _usage_counters,
 )
-from orchestrator.workflow.stages.implementing import resume as _resume, resume_request as _resume_request
 from tests.workflow.engine import (
     usage_accumulator_test_support as support,
     usage_checkpoint_test_support as _accounting,

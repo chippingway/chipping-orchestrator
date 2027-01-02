@@ -18,13 +18,13 @@ from unittest.mock import patch
 
 from orchestrator import config
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.dev_session import session_read as _dev_session_read
 from orchestrator.workflow.engine import locked_session as _locked_session
 from orchestrator.workflow.stages.decomposition import (
     late_run_reading as _late_run_reading,
     session as _decomposer_session,
 )
 from orchestrator.workflow.stages.discussion import session as _discussion_session
-from orchestrator.workflow.stages.implementing import session_read as _dev_session_read
 from orchestrator.workflow.stages.question import session as _question_session
 
 _Locked = _locked_session.LockedSession

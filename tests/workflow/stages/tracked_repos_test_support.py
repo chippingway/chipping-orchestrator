@@ -9,14 +9,10 @@ from unittest.mock import MagicMock, patch
 
 from orchestrator import config
 from orchestrator.agents import runner as _agent_runner
-from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import creation as _worktree_creation
+from orchestrator.workflow.dev_session import resume as _dev_resume, resume_request as _resume_request
 from orchestrator.workflow.stages.decomposition import run as _decomposing
-from orchestrator.workflow.stages.implementing import (
-    handler as _implementing,
-    resume as _implementing_resume,
-    resume_request as _resume_request,
-)
+from orchestrator.workflow.stages.implementing import handler as _implementing
 from tests.support import fakes as _fakes
 from tests.workflow import fixtures as _helpers, verified_approvals as _verified
 
@@ -57,7 +53,7 @@ _RESUME_WATERMARK = 51000
 _DOCUMENTATION_WATERMARK = 6000
 _DOCUMENTATION_REPLY_ID = 6100
 
-_OTHER_SPEC = _config_models.RepoSpec(
+_OTHER_SPEC = config.RepoSpec(
     slug=_OTHER_REPO_SLUG,
     target_root=Path("/srv/sibling-checkout"),
     base_branch="develop",
@@ -147,7 +143,7 @@ def _resume_prompt(github, issue, *, threshold: int) -> str:
         patch.object(_worktree_creation, "_ensure_worktree", _fake_worktree),
         patch.object(_agent_runner, _RUN_AGENT_ATTR, run_mock),
     ):
-        _implementing_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
+        _dev_resume._resume_dev_with_text(_resume_request._DevResumeRequest(
             github,
             _TEST_SPEC,
             issue,

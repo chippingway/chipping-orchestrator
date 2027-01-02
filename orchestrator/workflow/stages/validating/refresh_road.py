@@ -23,6 +23,8 @@ from pathlib import Path
 
 from orchestrator.agents.models import AgentResult
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session_read as _session_read
+from orchestrator.workflow.dev_session.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -31,8 +33,6 @@ from orchestrator.workflow.engine import (
     report_rewrite_debt as _rewrite_debt,
     verification_records as _evidence_records,
 )
-from orchestrator.workflow.stages.implementing import session_read as _session_read
-from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad, RoadCheckout
 from orchestrator.workflow.stages.validating import (
     report_refresh_models as _models,
     report_refresh_outcomes as _outcomes,

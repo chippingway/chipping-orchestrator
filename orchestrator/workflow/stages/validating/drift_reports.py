@@ -20,6 +20,7 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.dev_session import captured_report as _captured_report
 from orchestrator.workflow.engine import (
     report_delivery as _report_delivery,
     report_delivery_state as _delivery_state,
@@ -27,7 +28,6 @@ from orchestrator.workflow.engine import (
     report_outcomes as _outcomes,
     report_record_state as _record_state,
 )
-from orchestrator.workflow.stages.implementing import captured_report as _captured_report
 from orchestrator.workflow.stages.validating import models as _models, stranded as _stranded
 
 _REPORTS = (_outcome_models._ReadyReport, _outcome_models._VerifiedReport)

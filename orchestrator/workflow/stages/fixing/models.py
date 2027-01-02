@@ -175,7 +175,7 @@ class _FixingContext:
 class _FixingResumeRun:
     """The outcome of one locked dev resume: the worktree it ran in, the agent
     result, whether the resume held the tick
-    (`implementing/resume._resume_dev_with_text`), and the HEAD before/after.
+    (`dev_session/resume._resume_dev_with_text`), and the HEAD before/after.
 
     `reported` is whether the run finished on a report, taken once where this
     is built rather than by each reader parsing the message again and risking a

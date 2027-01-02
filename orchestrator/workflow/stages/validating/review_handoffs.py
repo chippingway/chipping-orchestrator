@@ -19,6 +19,7 @@ from orchestrator.agents.models import is_shutdown_sweep_interrupted
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.github import PinnedState, client as _client
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import developer_run as _developer_run, worktree as _dev_worktree
 from orchestrator.workflow.engine import (
     pinned_commit_models as _commit_models,
     report_commits as _commits,
@@ -28,7 +29,6 @@ from orchestrator.workflow.engine import (
     run_ledger_models as _run_ledger_models,
     run_ledger_values as _run_ledger_values,
 )
-from orchestrator.workflow.stages.implementing import developer_run as _developer_run, worktree as _dev_worktree
 from orchestrator.workflow.stages.validating import (
     feedback_posts as _feedback_posts,
     models as _models,
@@ -163,7 +163,7 @@ def _hands_it_off(
     answer nobody's ask.
 
     Both callers have admitted the branch and checkout the developer would be
-    handed first (`implementing/worktree._admitted_resume`).
+    handed first (`dev_session/worktree._admitted_resume`).
     """
     gh, issue = context.gh, context.issue
     if context.state.get(_pinned_keys.AWAITING_HUMAN):
@@ -296,10 +296,9 @@ class HandedLaunch:
         `handed` is kept exactly as read -- the handoff, the launch hold, and
         every drop compare the pinned record against it.
 
-        The branch and the checkout the launch hands on
-        are admitted first, reading only (`implementing/worktree.
-        _admitted_resume`), and a refusal raises `naming.BranchRefused` with
-        the comment exactly as it reads.
+        The branch and the checkout the launch hands on are admitted first,
+        reading only (`dev_session/worktree._admitted_resume`), and a refusal
+        raises `naming.BranchRefused` with the comment exactly as it reads.
         """
         _dev_worktree._admitted_resume(spec, issue, state)
         return cls(_models._RequestedChanges(

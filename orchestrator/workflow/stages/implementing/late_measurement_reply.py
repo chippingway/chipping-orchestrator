@@ -1,10 +1,10 @@
 # Copyright 2026 Geser Dugarov
 # SPDX-License-Identifier: Apache-2.0
-"""Reserve human bare-continue replies for an active measurement park.
+"""Read the human bare-continue replies that answer an active measurement park.
 
 The current reason and wait must agree before a thread read can answer
-this park. Mixed feedback stays with its stage; only a batch consisting
-entirely of bare continue commands belongs to measurement recovery.
+this park. Which batch belongs to measurement recovery rather than to the
+stage is `reserved_replies`' to say.
 
 Which replies are a human's is `parked_replies`' one cut, the one the frozen
 reply batch is cut by. Read any wider here and this park's own notice --
@@ -22,11 +22,7 @@ from orchestrator.github import (
     pinned_state as _pinned_state,
 )
 from orchestrator.typed_values import pinned_keys as _pinned_keys
-from orchestrator.workflow.engine import messages as _messages
-from orchestrator.workflow.stages.implementing import (
-    late_measurement_state as _late_measurement_state,
-    parked_replies as _parked_replies,
-)
+from orchestrator.workflow.dev_session import parked_replies as _parked_replies, reserved_replies as _reserved_replies
 
 
 def _answers_the_measurement_park(
@@ -37,28 +33,9 @@ def _answers_the_measurement_park(
     Empty for an issue not parked on a measurement, a thread with nothing new
     on it, and a batch `_reserved_for_the_measurement_park` does not reserve.
     """
-    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
+    if state.get(_pinned_keys.PARK_REASON) != _reserved_replies.PARK_MEASUREMENT_FAILED:
         return []
     if not state.get(_pinned_keys.AWAITING_HUMAN):
         return []
     replies = _parked_replies._fresh_replies(gh, issue, state)
-    return replies if _reserved_for_the_measurement_park(replies, state) else []
-
-
-def _reserved_for_the_measurement_park(replies: list, state) -> bool:
-    """Whether this batch is one only this park's own road may consume.
-
-    ALL of them, which is this park's own rule rather than the last-reply one
-    the authorization command is read by. A reading is retried by a reply that
-    asks for nothing else; a batch carrying real words is guidance, and the
-    ordinary resume feeding it to the developer is exactly what it is owed.
-    """
-    if state.get(_pinned_keys.PARK_REASON) != _late_measurement_state.PARK_MEASUREMENT_FAILED:
-        return False
-    if not state.get(_pinned_keys.AWAITING_HUMAN):
-        return False
-    if not _messages._parse_orchestrator_continue(replies):
-        return False
-    return all(
-        _messages._is_bare_orchestrator_continue(reply) for reply in replies
-    )
+    return replies if _reserved_replies._reserved_for_the_measurement_park(replies, state) else []

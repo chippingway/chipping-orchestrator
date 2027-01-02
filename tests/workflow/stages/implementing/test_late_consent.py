@@ -21,7 +21,6 @@ from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.implementing import (
     late_approval_reading as _late_approval_reading,
-    late_command as _command,
     late_consent as _consent,
     late_verdict as _verdict_owner,
 )
@@ -144,7 +143,7 @@ class MeasuredAfreshTest(support._ConsentCase, unittest.TestCase):
 
         self.assertEqual(
             self._pinned()[_pinned_keys.PARK_REASON],
-            _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_candidate_under_the_ceiling_settles(self) -> None:
@@ -244,7 +243,7 @@ class AuthorizationParkTest(support._ConsentCase, unittest.TestCase):
         pinned = self._pinned()
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def test_a_standing_park_is_not_announced_twice(self) -> None:

@@ -376,8 +376,8 @@ still publish what the run committed. The notice tells the operator to reply `/o
 resets.
 
 An Antigravity quota stop also retires the developer conversation it stopped, on every stage and whether or not the
-run committed, at the one boundary every developer launch returns through: `implementing/developer_run.py`'s
-coordinator, deciding through `implementing/quota_retirement.py`. The conversation its failure names, or the one it
+run committed, at the one boundary every developer launch returns through: `dev_session/developer_run.py`'s
+coordinator, deciding through `dev_session/quota_retirement.py`. The conversation its failure names, or the one it
 was launched to resume where it names none, is recorded in `dev_session_retirement` and unpinned through that record's
 guarded commit before the result is handed back, so the next permitted developer run on any stage is a fresh
 conversation over the same worktree and issue context under the pinned `dev_agent` command, re-grounded on a
@@ -391,7 +391,7 @@ a live pause does, and every developer launch on the issue after it is refused, 
 the retirement; the record's lifecycle is in
 [`state-machine/labels-and-state.md#pinned-state`](state-machine/labels-and-state.md#pinned-state).
 
-The owed retirement is kept on the host (`implementing/quota_record.py`), in a record beside the issue's writer claim,
+The owed retirement is kept on the host (`dev_session/quota_record.py`), in a record beside the issue's writer claim,
 from before the launch that could owe it: every Antigravity launch arms it first, refused where the host will not take
 that write, and the attempt's return settles it where no quota stopped it, while a quota stop resolves it to the
 conversation that must be retired. Each change is flushed to the host's disk, with the directory entries that reach

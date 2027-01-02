@@ -18,6 +18,7 @@ from dataclasses import replace
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import captured_report as _captured_report
 from orchestrator.workflow.engine import (
     completion_commits as _commits,
     completion_handoff as _handoff,
@@ -31,7 +32,6 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.engine.pinned_commit_models import ABSENT, CommitStatus, loaded, spelled
 from orchestrator.workflow.late_split import phases as _late_phases, state as _late_state
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
-from orchestrator.workflow.stages.implementing import captured_report as _captured_report
 from orchestrator.workflow.state import WorkflowLabel
 
 log = logging.getLogger("orchestrator.workflow")

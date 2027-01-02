@@ -86,14 +86,14 @@ per-stage behavior is in
   no retirement a poller can land. A Claude quota notice retires nothing: that conversation resumes past the reset.
   The record's lifecycle is in
   [the pinned-state reference](../state-machine/labels-and-state.md#pinned-state). `_resume_dev_with_text` on
-  `workflow/stages/implementing/resume.py` is the one module every one of those resumes goes through; each caller
-  hands it one frozen `_DevResumeRequest` (`workflow/stages/implementing/resume_request.py`) naming the state, the
+  `workflow/dev_session/resume.py` is the one module every one of those resumes goes through; each caller
+  hands it one frozen `_DevResumeRequest` (`workflow/dev_session/resume_request.py`) naming the state, the
   text, the stage override, and the run's options, and the resume builds its context from that request before it
   runs.
 - **A held developer return.** The first implementation, a human reply's resume, and an `/orchestrator continue`
   retry on `workflow:implementing` freeze their road on that request -- or, for the spawn, beside its launch -- so
   every attempt the coordinator makes that finishes on its report is captured as it returns, unless that is refused
-  (`workflow/stages/implementing/completion_roads.py`), whatever the session it named. An operator's `paused` or
+  (`workflow/dev_session/completion_roads.py`), whatever the session it named. An operator's `paused` or
   `backlog` landing during the run then withholds everything else that run would have written, and once the control
   is removed the dispatcher's recovery pins the command it ran, settles the session as that run's tick would have --
   a retired id never restored -- consumes exactly what it was handed, and carries its commit on under the captured
@@ -108,7 +108,7 @@ per-stage behavior is in
   quoted alone, the round reset once, and no developer run. So does every requirements-drift resume -- on
   `workflow:implementing`, `workflow:validating`, `in_review`, and `workflow:resolving_conflict`, the reply
   `workflow:validating` or `workflow:resolving_conflict` answers as its continuation included
-  (`workflow/stages/implementing/drift_road.py`) -- whose held report the recovery finishes through that stage's own
+  (`workflow/dev_session/drift_road.py`) -- whose held report the recovery finishes through that stage's own
   drift disposition, from the one frozen reading the run was handed, with no developer run; a reply or continue to an
   implementing drift park is the implementing resume above, finished as that resume is. So does the resume
   `workflow:validating` asks for the fresh report a head this orchestrator rewrote is owed

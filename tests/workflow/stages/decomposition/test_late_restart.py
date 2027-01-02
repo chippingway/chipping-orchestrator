@@ -8,12 +8,12 @@ from dataclasses import replace
 from unittest.mock import Mock, patch
 
 from orchestrator import config
+from orchestrator.workflow.dev_session import session_retirement as _session_retirement
 from orchestrator.workflow.late_split import obligations as _obligations, state as _late_state
 from orchestrator.workflow.stages.decomposition import (
     late_restart_effects as _late_restart_effects,
     late_restart_state as _late_restart_state,
 )
-from orchestrator.workflow.stages.implementing import session_retirement as _session_retirement
 from orchestrator.workflow.state import WorkflowLabel
 from tests.workflow.stages.decomposition import captured_revision_support as _captured, late_restart_support as _fix
 from tests.workflow.stages.decomposition.late_seam_support import (

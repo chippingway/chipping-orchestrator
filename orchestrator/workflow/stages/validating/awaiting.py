@@ -24,19 +24,19 @@ from orchestrator import config
 from orchestrator.agents.models import AgentResult
 from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    drift_road as _drift_road,
+    resume as _dev_resume,
+    resume_request as _dev_resume_request,
+    worktree as _dev_worktree,
+)
+from orchestrator.workflow.dev_session.completion_roads import CompletionRoad
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
     prompt_notes as _prompt_notes,
     report_delivery as _report_delivery,
 )
-from orchestrator.workflow.stages.implementing import (
-    drift_road as _drift_road,
-    resume as _dev_resume,
-    resume_request as _dev_resume_request,
-    worktree as _dev_worktree,
-)
-from orchestrator.workflow.stages.implementing.completion_roads import CompletionRoad
 from orchestrator.workflow.stages.validating import (
     models as _models,
     provider_stops as _provider_stops,
@@ -211,7 +211,7 @@ def _run_awaiting_dev(
 
     `drifting` is a reply the caller reads as the rest of a drift resume --
     over a drift park or a report this issue owes -- which is launched on the
-    drift road, frozen over that batch (`implementing/drift_road`).
+    drift road, frozen over that batch (`dev_session/drift_road`).
     """
     worktree = _dev_worktree._ensure_resume_worktree(context.spec, context.issue, context.state)
     before_sha = _verification_probes._head_sha(worktree)

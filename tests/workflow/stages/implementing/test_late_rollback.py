@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 from orchestrator.git.verification.status import _WorktreeStatus
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import reserved_replies as _reserved_replies
 from orchestrator.workflow.stages.implementing import (
     late_command as _command,
     late_rollback as _rollback,
@@ -106,7 +107,7 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
 
         self.assertEqual(saying.park, [{
             _pinned_keys.AWAITING_HUMAN: True,
-            _pinned_keys.PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.PARK_REASON: _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
             _pinned_keys.LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
         }])
         self.assertEqual(len(saying.owed), 1)
@@ -127,7 +128,7 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
             pinned[_pinned_keys.PARK_REASON],
-            _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.assertEqual(
             pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],
@@ -160,7 +161,7 @@ class SeamCrashRollbackTest(_consent_case._ParkedCase, unittest.TestCase):
             _state._HELD_PARK: {
                 _pinned_keys.AWAITING_HUMAN: True,
                 _pinned_keys.PARK_REASON:
-                    _command.PARK_UNAUTHORIZED_EXEMPTION,
+                    _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
                 _pinned_keys.LAST_ACTION_COMMENT_ID:
                     _consent_payloads.PRIOR_ACTION_COMMENT_ID,
             },
@@ -314,7 +315,7 @@ class HeldSeamOutcomeTest(_consent_case._ParkedCase, unittest.TestCase):
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
             pinned[_pinned_keys.PARK_REASON],
-            _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _reserved_replies.PARK_UNAUTHORIZED_EXEMPTION,
         )
         self.assertEqual(
             pinned[_pinned_keys.LAST_ACTION_COMMENT_ID],

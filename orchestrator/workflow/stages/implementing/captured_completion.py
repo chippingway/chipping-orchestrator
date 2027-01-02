@@ -17,6 +17,7 @@ from pathlib import Path
 from orchestrator.agents.models import AgentResult
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import captured_rereads as _rereads, session as _session, state as _dev_state
 from orchestrator.workflow.engine import (
     completion_records as _records,
     completion_recovery_models as _recovery_models,
@@ -27,13 +28,7 @@ from orchestrator.workflow.engine import (
     thread_delivery as _thread_delivery,
     usage as _usage,
 )
-from orchestrator.workflow.stages.implementing import (
-    captured_rereads as _rereads,
-    disposition as _disposition,
-    models as _models,
-    session as _session,
-    state as _state,
-)
+from orchestrator.workflow.stages.implementing import disposition as _disposition, models as _models
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -96,7 +91,7 @@ def _settles_the_session(
         state,
         rebuilt,
         fresh_spawn=fresh,
-        resume_count=int(state.get(_state._DEV_RESUME_COUNT) or 0),
+        resume_count=int(state.get(_dev_state._DEV_RESUME_COUNT) or 0),
         resumed_session_id=run.resumed,
     )
 

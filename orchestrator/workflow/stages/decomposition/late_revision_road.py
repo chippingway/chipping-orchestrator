@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import completion_roads as _completion_roads, drift_road as _drift_road
 from orchestrator.workflow.engine import (
     completion_frozen as _frozen,
     completion_records as _records,
@@ -25,7 +26,6 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.late_split import keys as _late_keys
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSignal
 from orchestrator.workflow.stages.decomposition.late_models import _LateContext
-from orchestrator.workflow.stages.implementing import completion_roads as _completion_roads, drift_road as _drift_road
 from orchestrator.workflow.state import WorkflowLabel
 
 # The records a revision's handoff is frozen over: which candidate the run

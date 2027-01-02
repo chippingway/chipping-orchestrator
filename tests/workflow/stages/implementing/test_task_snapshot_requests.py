@@ -24,9 +24,11 @@ from orchestrator.workflow.engine import (
     report_outcome_models as _outcomes,
 )
 from tests.support.fakes import FakeGitHubClient, make_issue
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import LABEL_IMPLEMENTING, _agent
 from tests.workflow.stages.implementing import (
-    held_capture_test_support as _held,
     report_test_support as _support,
     retry_test_support as _retry,
 )

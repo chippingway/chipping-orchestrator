@@ -14,6 +14,7 @@ import logging
 
 from orchestrator import config
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
+from orchestrator.workflow.dev_session import session as _dev_session
 from orchestrator.workflow.engine import (
     comments as _comments,
     messages as _messages,
@@ -25,7 +26,6 @@ from orchestrator.workflow.stages.fixing import (
     feedback as _feedback,
     models as _models,
 )
-from orchestrator.workflow.stages.implementing import session as _dev_session
 from orchestrator.workflow.stages.validating import feedback_posts as _feedback_posts
 
 log = logging.getLogger("orchestrator.workflow")

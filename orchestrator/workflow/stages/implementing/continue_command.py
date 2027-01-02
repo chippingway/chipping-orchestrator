@@ -20,6 +20,13 @@ from orchestrator.git.worktrees import naming as _naming
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import state as _base_sync_state
+from orchestrator.workflow.dev_session import (
+    completion_roads as _completion_roads,
+    resume as _resume,
+    resume_batch as _resume_batch,
+    resume_request as _resume_request,
+    worktree as _worktree,
+)
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
@@ -30,13 +37,8 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.implementing import (
     disposition as _disposition,
     models as _models,
-    resume as _resume,
-    resume_batch as _resume_batch,
-    resume_request as _resume_request,
     retry_cap as _retry_cap,
-    worktree as _worktree,
 )
-from orchestrator.workflow.stages.implementing.completion_roads import RoadCheckout, retry_road
 
 
 def _retry_parked_dev_session(
@@ -63,7 +65,7 @@ def _retry_parked_dev_session(
         _pinned_keys.LAST_ACTION_COMMENT_ID,
         max(comment.id for comment in batch.comments),
     )
-    checkout = RoadCheckout(
+    checkout = _completion_roads.RoadCheckout(
         wt,
         _naming._resolve_branch_name(state, spec, issue.number),
         _verification_probes._head_sha(wt),
@@ -71,7 +73,7 @@ def _retry_parked_dev_session(
     wt, agent_result, paused = _resume._resume_dev_with_text(_resume_request._DevResumeRequest(
         gh, spec, issue, state, _prompt_notes._DEVELOPER_CONTINUE_RETRY_PROMPT,
         regrounding=batch.retrying,
-        completion=retry_road(batch, checkout),
+        completion=_completion_roads.retry_road(batch, checkout),
     ))
     state.set(_pinned_keys.LAST_AGENT_ACTION_AT, _usage._now_iso())
     state.set(_pinned_keys.BRANCH, checkout.branch)

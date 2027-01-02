@@ -31,7 +31,7 @@ class CompletionRoute(StrEnum):
     # A fix round answering a pull request's human feedback.
     PR_FEEDBACK = "pr_feedback"
     # A resume a requirements edit bought, or one of the replies that remain its
-    # continuation (`stages/implementing/drift_road`).
+    # continuation (`dev_session/drift_road`).
     REQUIREMENTS_DRIFT = "requirements_drift"
     # The fresh report of a head this orchestrator rewrote the pull request onto.
     REPORT_REFRESH = "report_refresh"
@@ -63,7 +63,7 @@ class RouteContract:
     answers a handoff its caller froze before the launch; `settles_input` is
     whether the road settles the input its run was handed for itself, so the
     report its capture becomes carries none of it, for the reason
-    `stages/implementing/drift_road` gives; and
+    `dev_session/drift_road` gives; and
     `stretches` is how many delivered stretches its capture may freeze -- the
     issue thread's, and on a two-surface prompt the pull request
     conversation's beside it (`completion_frozen.delivered_stretch`).

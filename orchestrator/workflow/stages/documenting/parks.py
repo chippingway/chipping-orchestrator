@@ -20,13 +20,13 @@ from orchestrator.agents.models import AgentResult
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import checkout_parks as _checkout_parks, parks as _dev_parks
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.documenting import (
     failed_pass as _failed_pass,
     models as _models,
     state as _state,
 )
-from orchestrator.workflow.stages.implementing import checkout_parks as _checkout_parks, parks as _dev_parks
 from orchestrator.workflow.state import WorkflowLabel
 
 # A retryable reason: a bare continue reruns the docs pass on it.

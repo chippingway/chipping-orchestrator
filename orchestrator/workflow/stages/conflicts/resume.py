@@ -18,6 +18,13 @@ from orchestrator.git.verification import probes as _verification_probes
 from orchestrator.git.worktrees import naming as _naming, paths as _worktree_paths
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.auto_rebase import state as _base_sync_state
+from orchestrator.workflow.dev_session import (
+    completion_roads as _completion_roads,
+    drift_road as _drift_road,
+    resume as _dev_resume,
+    resume_batch as _resume_batch,
+    resume_request as _dev_resume_request,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_settlement as _delivery_settlement,
@@ -37,13 +44,6 @@ from orchestrator.workflow.stages.conflicts import (
     outcomes as _outcomes,
     parks as _conflict_parks,
     resume_reports as _resume_reports,
-)
-from orchestrator.workflow.stages.implementing import (
-    completion_roads as _completion_roads,
-    drift_road as _drift_road,
-    resume as _dev_resume,
-    resume_batch as _resume_batch,
-    resume_request as _dev_resume_request,
 )
 from orchestrator.workflow.state import WorkflowLabel
 

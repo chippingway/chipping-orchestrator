@@ -17,13 +17,10 @@ import unittest
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
+from orchestrator.workflow.dev_session import resume as _resume, resume_request as _resume_request
 from orchestrator.workflow.engine import comments as _comments
 from orchestrator.workflow.stages.decomposition import blocked as _blocked
-from orchestrator.workflow.stages.implementing import (
-    handler as _implementing,
-    resume as _resume,
-    resume_request as _resume_request,
-)
+from orchestrator.workflow.stages.implementing import handler as _implementing
 from tests.support.fakes import FakeGitHubClient, FakeIssue, make_issue
 from tests.workflow.fixtures import (
     _TEST_SPEC,
@@ -35,8 +32,10 @@ from tests.workflow.fixtures import (
     _agent,
     _manifest,
 )
-from tests.workflow.stages.decomposition import late_restart_support as _restart
-from tests.workflow.stages.decomposition.decomposing_test_support import _DecomposingWorkflowMixin
+from tests.workflow.stages.decomposition import (
+    decomposing_test_support as _decomposing,
+    late_restart_support as _restart,
+)
 
 KEY_SPLIT_RATIONALE = "split_rationale"
 KEY_SPLIT_ATTEMPT = "split_attempt"
@@ -116,7 +115,7 @@ def _spawned_prompt(run_agent: MagicMock) -> str:
     return run_agent.call_args.args[1]
 
 
-class _HandoffCase(unittest.TestCase, _DecomposingWorkflowMixin):
+class _HandoffCase(unittest.TestCase, _decomposing._DecomposingWorkflowMixin):
     """A parent the developer is about to be spawned on, and what it is handed."""
 
     def _assert_handed(self, prompt: str) -> None:

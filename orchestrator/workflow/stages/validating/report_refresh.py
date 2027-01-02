@@ -25,9 +25,13 @@ from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
 from orchestrator.git.worktrees import naming as _naming
-from orchestrator.github.client import GitHubClient
-from orchestrator.github.pinned_state import PinnedState
+from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    resume as _dev_resume,
+    resume_request as _dev_resume_request,
+    worktree as _resume_worktree,
+)
 from orchestrator.workflow.engine import (
     delivery_records as _delivery_records,
     drift as _drift,
@@ -38,12 +42,7 @@ from orchestrator.workflow.engine import (
     report_rewrite_debt as _rewrite_debt,
     usage as _usage,
 )
-from orchestrator.workflow.stages.implementing import (
-    late_receipt_damage as _receipt_damage,
-    resume as _dev_resume,
-    resume_request as _dev_resume_request,
-    worktree as _resume_worktree,
-)
+from orchestrator.workflow.stages.implementing import late_receipt_damage as _receipt_damage
 from orchestrator.workflow.stages.validating import (
     refresh_road as _refresh_road,
     report_refresh_models as _models,

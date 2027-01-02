@@ -29,19 +29,19 @@ from orchestrator.config import models as _config_models
 from orchestrator.git.verification import status as _worktree_status
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
+from orchestrator.workflow.dev_session import (
+    captured_report as _captured_report,
+    checkout_parks as _checkout_parks,
+    parks as _dev_parks,
+    session_read as _session_read,
+)
 from orchestrator.workflow.engine import (
     guards as _guards,
     messages as _messages,
     report_commits as _commits,
     report_delivery as _report_delivery,
 )
-from orchestrator.workflow.stages.implementing import (
-    captured_report as _captured_report,
-    checkout_parks as _checkout_parks,
-    drift_disposition as _dev_drift_disposition,
-    parks as _dev_parks,
-    session_read as _session_read,
-)
+from orchestrator.workflow.stages.implementing import drift_disposition as _dev_drift_disposition
 from orchestrator.workflow.stages.validating import (
     dev_fix as _dev_fix,
     drift_reports as _drift_reports,
@@ -132,7 +132,7 @@ class FixRoad:
         """Record the report the run wrote, ahead of the gate; True where nothing may be published.
 
         A report the run wrote is recorded -- by handing on the run's own
-        capture where one stands pending (`implementing/captured_report`) --
+        capture where one stands pending (`dev_session/captured_report`) --
         and the gate reads the candidate behind it. A run that finished with no report this
         build can record parks as it does on every road, and a recording that does not
         settle holds the tick. A run that did not FINISH, which that recorder exempts,

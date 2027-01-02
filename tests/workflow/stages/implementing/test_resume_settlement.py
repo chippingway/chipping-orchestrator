@@ -33,7 +33,6 @@ from dataclasses import replace
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
-from orchestrator.git.measurement.models import MeasurementFailure
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import (
@@ -46,8 +45,10 @@ from orchestrator.workflow.engine import (
 from orchestrator.workflow.stages.implementing import (
     disposition as _disposition,
     late_command as _late_command,
-    late_measurement_state as _late_measurement_state,
     state as _state,
+)
+from tests.workflow.dev_session import (
+    resume_batch_test_support as _support,
 )
 from tests.workflow.fixtures import (
     _TEST_SPEC,
@@ -61,7 +62,6 @@ from tests.workflow.stages.implementing import (
     late_consent_case as _consent_case,
     late_consent_payloads as _consent_payloads,
     report_test_support as _report_support,
-    resume_batch_test_support as _support,
 )
 
 # A reply written while the agent was out -- the minutes nothing reads the
@@ -76,14 +76,16 @@ _COMMITTED_UNREPORTED = "implemented"
 _BEFORE_RUN = "before-run"
 _AFTER_RUN = "after-run"
 
-# The locked session a resume needs to be one.
+# The locked session a resume needs to be one, and the fields that pin it.
+_DEV_AGENT = "dev_agent"
+_DEV_SESSION_ID = "dev_session_id"
 _BACKEND = "claude"
 _SESSION = "dev-sess"
 
 # The two ways publishing a committed candidate fails: a count the ceiling
 # lets through whose push refuses, and a diff this host could not read.
 _UNDER_THE_CEILING = 12
-_DIFF_FAILED = MeasurementFailure.DIFF_FAILED
+_DIFF_FAILED = _consent_payloads.UNCOUNTABLE.failure
 
 # How the seeded agent result is named to the resume helper, spelled once
 # because the table below hands it over for most of its cases.
@@ -143,16 +145,16 @@ _QUIET_RECOVERY = "_try_recover_implementing_timeout_park"
 # nothing resumes, because a command road owns the batch or nothing in it is
 # the developer's.
 _OWNED = (
-    ("an authorization command", _late_command.PARK_UNAUTHORIZED_EXEMPTION, (
+    ("an authorization command", _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION, (
         _consent_payloads.AUTHORIZE,
     ), False, None),
-    ("guidance over one", _late_command.PARK_UNAUTHORIZED_EXEMPTION, (
+    ("guidance over one", _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION, (
         _consent_payloads.AUTHORIZE, _support.GUIDANCE,
     ), False, 1),
-    ("a forged marker over one", _late_command.PARK_UNAUTHORIZED_EXEMPTION, (
+    ("a forged marker over one", _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION, (
         _consent_payloads.AUTHORIZE, _support.FORGED,
     ), False, None),
-    ("a measurement retry", _late_measurement_state.PARK_MEASUREMENT_FAILED, (
+    ("a measurement retry", _consent_payloads.PARK_MEASUREMENT_FAILED, (
         _consent_payloads.CONTINUE,
     ), False, None),
     ("a claimed retry", _state._AGENT_TIMEOUT, (_consent_payloads.CONTINUE,), True, None),
@@ -282,8 +284,8 @@ class ContinueReservationTest(_support._ParkedThread, unittest.TestCase):
         # may not decide who owns the batch either.
         self._seed(**{
             _pinned_keys.PARK_REASON: _state._AGENT_TIMEOUT,
-            _state._DEV_AGENT: _BACKEND,
-            _state._DEV_SESSION_ID: _SESSION,
+            _DEV_AGENT: _BACKEND,
+            _DEV_SESSION_ID: _SESSION,
         })
         self._they_say(_consent_payloads.CONTINUE)
         self._they_say(_support.FORGED)
@@ -302,8 +304,8 @@ class ContinueReservationTest(_support._ParkedThread, unittest.TestCase):
         command unread under a notice of ours that the mark stops below.
         """
         self._seed(**{
-            _state._DEV_AGENT: _BACKEND,
-            _state._DEV_SESSION_ID: _SESSION,
+            _DEV_AGENT: _BACKEND,
+            _DEV_SESSION_ID: _SESSION,
         })
         guided = self._they_say(_support.GUIDANCE)
         landing = _RunsWhileOneLands(
@@ -353,8 +355,8 @@ class RunLimitCycleTest(_support._ParkedThread, unittest.TestCase):
         # record that either was delivered, so the poll after it hands the
         # developer the same reply again.
         self._seed(**{
-            _state._DEV_AGENT: _BACKEND,
-            _state._DEV_SESSION_ID: _SESSION,
+            _DEV_AGENT: _BACKEND,
+            _DEV_SESSION_ID: _SESSION,
             **_SPENT_LEDGER,
         })
         guided = self._they_say(_support.GUIDANCE)
@@ -416,8 +418,8 @@ class RunLimitCycleTest(_support._ParkedThread, unittest.TestCase):
     def _parked_again(self, park) -> None:
         """The cycle, its grant's resume parking again on `park`."""
         self._seed(**{
-            _state._DEV_AGENT: _BACKEND,
-            _state._DEV_SESSION_ID: _SESSION,
+            _DEV_AGENT: _BACKEND,
+            _DEV_SESSION_ID: _SESSION,
             **_SPENT_LEDGER,
         })
         self._they_say(_support.GUIDANCE)
@@ -526,8 +528,8 @@ class RunLimitAuthorizationTest(_consent_case._ParkedCase, unittest.TestCase):
     def _cycle(self, pair: dict) -> None:
         """The park, the reply a spent ledger refuses to resume on, the hold."""
         self._seed(**pair, **{
-            _state._DEV_AGENT: _BACKEND,
-            _state._DEV_SESSION_ID: _SESSION,
+            _DEV_AGENT: _BACKEND,
+            _DEV_SESSION_ID: _SESSION,
             **_SPENT_LEDGER,
         })
         self._reply(_consent_payloads.GUIDANCE)
@@ -663,8 +665,8 @@ class CommittedRunParkTest(_support._ParkedThread, unittest.TestCase):
         It answers with `answers`, a report ready for publication by default.
         """
         self._seed(**{
-            _state._DEV_AGENT: _BACKEND,
-            _state._DEV_SESSION_ID: _SESSION,
+            _DEV_AGENT: _BACKEND,
+            _DEV_SESSION_ID: _SESSION,
         })
         spoke = self._they_say(_support.GUIDANCE)
         landing = _RunsWhileOneLands(self, answers=answers)

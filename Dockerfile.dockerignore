@@ -73,6 +73,7 @@ orchestrator/*/py
 !orchestrator/observability/trajectory_viewer
 !orchestrator/observability/usage
 !orchestrator/workflow/auto_rebase
+!orchestrator/workflow/dev_session
 !orchestrator/workflow/engine
 !orchestrator/workflow/late_split
 !orchestrator/workflow/stages

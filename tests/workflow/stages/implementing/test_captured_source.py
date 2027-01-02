@@ -19,9 +19,11 @@ from unittest.mock import MagicMock, patch
 from orchestrator.git.measurement import commits as _commits
 from orchestrator.git.measurement.models import FrozenCommit
 from orchestrator.git.verification import probes as _probes
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import _agent, _reported
 from tests.workflow.repo_values import HEAD_BEFORE_RUN
-from tests.workflow.stages.implementing import held_capture_test_support as _held
 
 # A commit something landed over the checkout after the capture.
 _MOVED = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"

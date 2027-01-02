@@ -10,8 +10,6 @@ this owner's attribution back off a pull request of unknown provenance.
 
 What the body carries is in `docs/state-machine.md#_handle_implementing-label-workflowimplementing`.
 """
-from __future__ import annotations
-
 import logging
 from pathlib import Path
 
@@ -23,17 +21,13 @@ from orchestrator.git.publication import titles as _titles
 from orchestrator.git.worktrees import creation as _worktree_creation
 from orchestrator.github import client as _client, pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import session_read as _session_read, state as _dev_state
 from orchestrator.workflow.engine import (
     comments as _comments,
     report_delivery as _report_delivery,
     report_settlement_state as _report_settlement,
 )
-from orchestrator.workflow.stages.implementing import (
-    late_overflow as _overflow,
-    models as _models,
-    session_read as _session_read,
-    state as _state,
-)
+from orchestrator.workflow.stages.implementing import late_overflow as _overflow, models as _models, state as _state
 
 log = logging.getLogger("orchestrator.workflow")
 
@@ -157,7 +151,7 @@ def _announce_opened_pr(
     gh.emit_event(
         "pr_opened",
         issue_number=issue.number,
-        stage=_state._IMPLEMENTING_STAGE,
+        stage=_dev_state._IMPLEMENTING_STAGE,
         pr_number=pr.number,
         branch=branch,
         sha=getattr(pr.head, "sha", None) or None,

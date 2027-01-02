@@ -15,7 +15,7 @@ from unittest.mock import patch
 from orchestrator import workflow as _workflow
 from orchestrator.workflow import state as _state, transition_guard as _transition_guard
 from tests.support.import_probes import probe_import
-from tests.support.package_owners import package_owners
+from tests.support.package_owners import package_owners, stage_side_modules
 
 _TICK = "tick"
 
@@ -280,17 +280,17 @@ class EngineImportGraphTest(unittest.TestCase):
 
     def test_no_stage_reaches_a_dispatch_only_owner(self) -> None:
         # An owner that reaches one of them is held off too, since a stage
-        # importing it closes the same cycle.
+        # importing it closes the same cycle, and so does a developer session
+        # owner: the stages import those.
         graph = self._owner_imports()
         self.assertLessEqual(_DISPATCH_ONLY, graph.keys())
         closing = _DISPATCH_ONLY.union(
             owner for owner in graph if self._reached_from(owner, graph) & _DISPATCH_ONLY
         )
-        stages = Path(_workflow.__file__).with_name("stages")
-        sources = sorted(stages.rglob("*.py"))
+        sources = stage_side_modules()
         self.assertTrue(sources, msg="read no stage module")
         for source in sources:
-            with self.subTest(stage=str(source.relative_to(stages))):
+            with self.subTest(stage=source.parts[-2:]):
                 self.assertEqual(sorted(self._named_in(source) & closing), [])
 
     def _owner_imports(self) -> dict[str, frozenset[str]]:

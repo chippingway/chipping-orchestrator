@@ -24,9 +24,13 @@ from orchestrator.git.worktrees import (
 )
 from orchestrator.github import GitHubClient, PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    captured_report as _captured_report,
+    checkout_parks as _checkout_parks,
+    state as _dev_state,
+)
 from orchestrator.workflow.engine import guards as _guards
 from orchestrator.workflow.stages.implementing import (
-    checkout_parks as _checkout_parks,
     late_approval_reading as _late_approval_reading,
     late_evidence as _late_evidence,
     late_gate as _late_gate,
@@ -35,7 +39,6 @@ from orchestrator.workflow.stages.implementing import (
     state as _state,
     unreported_recovery as _unreported_recovery,
 )
-from orchestrator.workflow.stages.implementing.captured_report import parks_beside_the_capture, recording_stops_the_tick
 from orchestrator.workflow.stages.implementing.models import _AgentWork, _ApprovedWork, _RecoveredWork
 
 
@@ -49,9 +52,9 @@ def _publish_committed_work(
     """Publish a worktree that carries a new commit, or stop at the first step that holds it.
 
     Stages the read-only baseline's retirement whichever way the tree reads. A tree not provably clean parks
-    where `parks_beside_the_capture` lets it, and only holds the tick otherwise. A recording that ends the tick
-    and each hold `unreported_recovery` takes stop it ahead of the size gate, with nothing measured, pushed, or
-    opened. What goes on to the push is the commit the gate let through, where it proved one.
+    where `captured_report.parks_beside_the_capture` lets it, and only holds the tick otherwise. A recording that
+    ends the tick and each hold `unreported_recovery` takes stop it ahead of the size gate, with nothing measured,
+    pushed, or opened. What goes on to the push is the commit the gate let through, where it proved one.
     """
     state.set(_state._READ_ONLY_BASELINE_SHA, None)
     tree = _worktree_status._worktree_status(work.worktree)
@@ -59,7 +62,7 @@ def _publish_committed_work(
         # A status that did not read is no proof of a loose tree: a capture the
         # run left pending is kept and the tick held for a reading that returns.
         unread = not (tree.readable or tree.paths)
-        if parks_beside_the_capture(gh, issue, state, work.agent_result, unread=unread):
+        if _captured_report.parks_beside_the_capture(gh, issue, state, work.agent_result, unread=unread):
             _checkout_parks._on_unpublishable_tree(
                 gh, issue, state,
                 _guards._ParkedRun(
@@ -70,7 +73,7 @@ def _publish_committed_work(
             )
         return
     _unreported_recovery._waives_an_incomplete_run(gh, issue, state, work)
-    if recording_stops_the_tick(gh, issue, state, work.agent_result):
+    if _captured_report.recording_stops_the_tick(gh, issue, state, work.agent_result):
         return
     if _unreported_recovery._holds_an_unfinished_run(gh, issue, state, work):
         return
@@ -107,7 +110,7 @@ def _carries_a_late_commit(
         return False
     if not _worktree_status._worktree_status(worktree).is_clean:
         return False
-    pre_sha = state.get(_state._PRE_IMPLEMENT_SHA)
+    pre_sha = state.get(_dev_state._PRE_IMPLEMENT_SHA)
     if not isinstance(pre_sha, str) or not pre_sha:
         return False
     now_sha = _verification_probes._head_sha(worktree)

@@ -20,10 +20,8 @@ from orchestrator.github.client import GitHubClient
 from orchestrator.github.issues import issue_is_closed
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys, pinned_values as _pinned_values
-from orchestrator.workflow.stages.implementing import (
-    late_overflow as _overflow,
-    worktree as _dev_worktree,
-)
+from orchestrator.workflow.dev_session import worktree as _dev_worktree
+from orchestrator.workflow.stages.implementing import late_overflow as _overflow
 
 log = logging.getLogger("orchestrator.workflow")
 

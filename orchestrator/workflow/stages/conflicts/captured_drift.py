@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Finish a captured requirements-drift resume on `resolving_conflict` the recovery admitted, with no developer run.
 
-Two of this stage's resumes leave one here (`implementing/drift_road`): the
+Two of this stage's resumes leave one here (`dev_session/drift_road`): the
 body edit that lands while the pull request is being rebased, and the reply
 that answers a park over a report still owed.
 Each is finished by the road both share (`resume_reports._disposes`), as its
@@ -16,9 +16,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from orchestrator.workflow.dev_session import captured_rereads as _rereads
 from orchestrator.workflow.engine import completion_recovery_models as _recovery_models
 from orchestrator.workflow.stages.conflicts import models as _models, resume_reports as _resume_reports
-from orchestrator.workflow.stages.implementing import captured_drift as _captured_drift, captured_rereads as _rereads
+from orchestrator.workflow.stages.implementing import captured_drift as _captured_drift
 
 
 def recovers(admitted: _recovery_models.AdmittedCompletion) -> bool:

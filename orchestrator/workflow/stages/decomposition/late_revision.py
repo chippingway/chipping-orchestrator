@@ -26,6 +26,11 @@ from orchestrator import config
 from orchestrator.agents import models as _agent_models, provider_failures as _provider_failures
 from orchestrator.git.worktrees import paths as _worktree_paths
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    resume as _dev_resume,
+    resume_request as _dev_resume_request,
+    session_read as _session_read,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     delivery_records as _delivery_records,
@@ -48,11 +53,6 @@ from orchestrator.workflow.stages.decomposition import (
 )
 from orchestrator.workflow.stages.decomposition.late_content_models import _LateContentSettlement, _LateContentSignal
 from orchestrator.workflow.stages.decomposition.late_result_models import _LateDisposition
-from orchestrator.workflow.stages.implementing import (
-    resume as _dev_resume,
-    resume_request as _dev_resume_request,
-    session_read as _session_read,
-)
 
 log = logging.getLogger("orchestrator.workflow")
 

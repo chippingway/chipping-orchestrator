@@ -19,8 +19,10 @@ from unittest.mock import MagicMock
 
 from orchestrator.git.measurement.models import FrozenCommit
 from tests.support.fakes import FakeComment, FakeUser
+from tests.workflow.dev_session import (
+    held_capture_test_support as _held,
+)
 from tests.workflow.fixtures import _agent, _reported
-from tests.workflow.stages.implementing import held_capture_test_support as _held
 from tests.workflow.stages.implementing.late_gate_test_support import recorded_generation
 
 # The candidate the late record names, which the checkout stands on.

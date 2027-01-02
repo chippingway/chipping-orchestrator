@@ -14,12 +14,13 @@ import logging
 from pathlib import Path
 
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import captured_rereads as _rereads
 from orchestrator.workflow.engine import (
     completion_recovery_models as _recovery_models,
     delivery_records as _delivery_records,
     drift_delivery as _drift_delivery,
 )
-from orchestrator.workflow.stages.implementing import captured_drift as _captured_drift, captured_rereads as _rereads
+from orchestrator.workflow.stages.implementing import captured_drift as _captured_drift
 from orchestrator.workflow.stages.in_review import drift as _drift, models as _models, state as _state
 
 log = logging.getLogger("orchestrator.workflow")

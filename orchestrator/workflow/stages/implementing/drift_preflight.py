@@ -24,19 +24,17 @@ from orchestrator.git.worktrees import (
 from orchestrator.github.client import GitHubClient
 from orchestrator.github.pinned_state import PinnedState
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.dev_session import (
+    completion_roads as _completion_roads,
+    resume as _resume,
+    resume_batch as _resume_batch,
+    worktree as _worktree,
+)
 from orchestrator.workflow.engine import (
     comments as _comments,
     guards as _guards,
 )
-from orchestrator.workflow.stages.implementing import (
-    completion_roads as _completion_roads,
-    disposition as _disposition,
-    models as _models,
-    resume as _resume,
-    resume_batch as _resume_batch,
-    state as _state,
-    worktree as _worktree,
-)
+from orchestrator.workflow.stages.implementing import disposition as _disposition, models as _models, state as _state
 
 
 def _handle_pre_session_drift(

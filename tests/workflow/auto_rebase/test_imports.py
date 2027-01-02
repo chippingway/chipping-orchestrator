@@ -5,12 +5,10 @@
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
-from orchestrator import workflow as _workflow
 from tests.repository.import_test_support import every_import, names_any
 from tests.support.import_probes import probe_import
-from tests.support.package_owners import package_owners
+from tests.support.package_owners import package_owners, stage_side_modules
 
 _PACKAGE = "orchestrator.workflow.auto_rebase"
 
@@ -51,9 +49,8 @@ _ROUTE = (
 
 
 def _read_by_stages() -> tuple[str, ...]:
-    """Every owner of the package a stage module names, at any scope."""
-    stages = Path(_workflow.__file__).with_name("stages")
-    named = {target for source in stages.rglob("*.py") for target in every_import(source)}
+    """Every owner of the package a module a stage is made of names, at any scope."""
+    named = {target for source in stage_side_modules() for target in every_import(source)}
     owners = (f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE))
     return tuple(
         owner for owner in owners if any(names_any(target, (owner,)) for target in named)

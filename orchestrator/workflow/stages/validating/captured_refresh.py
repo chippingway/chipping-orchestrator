@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from orchestrator.workflow.dev_session import captured_rereads as _rereads
 from orchestrator.workflow.engine import (
     completion_checkpoint as _checkpoint,
     completion_effect as _effect,
@@ -24,10 +25,7 @@ from orchestrator.workflow.engine import (
     report_docs_lineage as _docs_lineage,
     report_rewrite_debt as _rewrite_debt,
 )
-from orchestrator.workflow.stages.implementing import (
-    captured_completion as _captured_completion,
-    captured_rereads as _rereads,
-)
+from orchestrator.workflow.stages.implementing import captured_completion as _captured_completion
 from orchestrator.workflow.stages.validating import (
     refresh_road as _refresh_road,
     report_refresh_models as _models,

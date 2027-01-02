@@ -19,7 +19,6 @@ from orchestrator.github.pinned_state import (
 from orchestrator.typed_values import pinned_keys as _pinned_keys
 from orchestrator.workflow.engine import content_hash as _content_hash
 from orchestrator.workflow.stages.implementing import (
-    late_command as _command,
     late_gate_models as _late_gate_models,
 )
 from tests.support.fakes import FakeGitHubClient, make_issue
@@ -56,7 +55,7 @@ class _ParkedTickAssertions:
         pinned = self._pinned()
         self.assertTrue(pinned[_pinned_keys.AWAITING_HUMAN])
         self.assertEqual(
-            pinned[_pinned_keys.PARK_REASON], _command.PARK_UNAUTHORIZED_EXEMPTION,
+            pinned[_pinned_keys.PARK_REASON], _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
         )
 
     def _assert_no_agent(self, mocks) -> None:
@@ -185,7 +184,7 @@ class _ParkedCase(
         """
         standing = {
             _pinned_keys.AWAITING_HUMAN: True,
-            _pinned_keys.PARK_REASON: _command.PARK_UNAUTHORIZED_EXEMPTION,
+            _pinned_keys.PARK_REASON: _consent_payloads.PARK_UNAUTHORIZED_EXEMPTION,
         } if parked else {}
         self.github.seed_state(_consent_payloads.ISSUE_NUMBER, **{
             _pinned_keys.LAST_ACTION_COMMENT_ID: _consent_payloads.PRIOR_ACTION_COMMENT_ID,
