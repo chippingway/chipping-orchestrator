@@ -1262,7 +1262,7 @@ dependency scanning: on a weekly `schedule` and on `workflow_dispatch` it audits
 OpenSSF Scorecard and [`../.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) analyzes the Python source,
 each uploading its results to code scanning.
 Three ClusterFuzzLite workflows fuzz the [parser targets](development.md#fuzzing-the-parsers): every pull request for
-600 seconds from the committed seeds, the default branch daily for an hour from the corpus earlier runs left, and a
+120 seconds from the committed seeds, the default branch daily for an hour from the corpus earlier runs left, and a
 daily prune of that corpus, with no secret, and with the job's token reaching only the batch and prune source
 checkout and the steps reading artifacts and logs back. Every `uses:` in
 every workflow names a full commit SHA with its release in a trailing comment, and Dependabot's `github-actions`

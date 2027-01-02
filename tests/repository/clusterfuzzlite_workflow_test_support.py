@@ -36,7 +36,7 @@ class Fuzzing(NamedTuple):
 # Each workflow's file, run job, run step, mode, fuzzing seconds, and the days
 # its artifacts are kept.
 FUZZING = tuple(map(Fuzzing._make, (
-    ("clusterfuzzlite-pr.yml", "fuzz", "Fuzz the change", "code-change", 600, 14),
+    ("clusterfuzzlite-pr.yml", "fuzz", "Fuzz the change", "code-change", 120, 14),
     ("clusterfuzzlite-batch.yml", "fuzz", "Fuzz the targets", "batch", 3600, 30),
     ("clusterfuzzlite-prune.yml", "prune", "Prune the corpora", "prune", 600, 30),
 )))

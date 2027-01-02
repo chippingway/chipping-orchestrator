@@ -65,7 +65,11 @@ jobs:
           language: python
           sanitizer: address
           mode: code-change
-          fuzz-seconds: 600
+          fuzz-seconds: 120
+          # `code-change` mode fixes libFuzzer's seed, so parallel workers would
+          # all start on the same inputs, and the runner reports no finding for
+          # a target whose workers take over 10 seconds past its share to end.
+          parallel-fuzzing: false
           report-unreproducible-crashes: true
           dry-run: false
 

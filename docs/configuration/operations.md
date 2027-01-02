@@ -2551,9 +2551,12 @@ dictionaries, and fuzzes them with the 64 KiB, 2048 MiB, and 10-second limits th
 [hold every run](../development.md#seeds-limits-and-dictionaries), a prune's corpus merge included:
 
 - [`../../.github/workflows/clusterfuzzlite-pr.yml`](../../.github/workflows/clusterfuzzlite-pr.yml) runs on every
-  pull request, a fork's included, in `code-change` mode for 600 seconds from the committed seeds alone. Its build
-  step clones this repository anonymously and checks out `refs/pull/<n>/merge` as it stands then, not the commit the
-  run was started for. A second push cancels the run its earlier push started.
+  pull request, a fork's included, in `code-change` mode for 120 seconds from the committed seeds alone, with one
+  worker. That mode fixes libFuzzer's seed, so parallel workers would all start on the same inputs; and they start only
+  once the process launching them has, which can take a target over 10 seconds past its share of the budget, where the
+  runner stops it and reports no finding. Its build step clones this repository anonymously and checks out
+  `refs/pull/<n>/merge` as it stands then, not the commit the run was started for. A second push cancels the run its
+  earlier push started.
 - [`../../.github/workflows/clusterfuzzlite-batch.yml`](../../.github/workflows/clusterfuzzlite-batch.yml) runs in
   `batch` mode for 3,600 seconds, daily at 02:23 UTC and on `workflow_dispatch`.
 - [`../../.github/workflows/clusterfuzzlite-prune.yml`](../../.github/workflows/clusterfuzzlite-prune.yml) prunes the
@@ -2650,11 +2653,19 @@ against local stand-ins. Only runs on GitHub show a finding failing a run with a
 getting no secret or write grant, and one run's corpus reaching the next. After a change to the fuzzing integration
 merges, record that evidence on the issue tracking it, beside the [Scorecard result](#scorecard-fuzzing-detection):
 
-1. **A finding.** On a throwaway branch, make `test_one_input` in `fuzz/manifest_reply.py` raise, and open a draft pull
-   request. Its `fuzz` job fails and keeps `clusterfuzzlite-pr-findings-1`; download the input and replay it on the
-   fuzzed commit as [`../development.md#fuzzing-in-ci`](../development.md#fuzzing-in-ci) describes, and it prints the
-   traceback and exits non-zero. Revert the change: the next run passes, and so does
-   `env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests/repository/test_fuzz_targets.py`.
+1. **A finding.** On a throwaway branch, add these lines to `test_one_input` in `fuzz/manifest_reply.py`, right after
+   the one that decodes `reply`, and open a draft pull request:
+
+        if "split" in reply:
+            raise RuntimeError("fuzz drill")
+
+    Keep the condition, which several committed seeds meet: the build step checks that each target runs, and one that
+    raises on every input fails there, before any fuzzing and with no input kept. The `fuzz` job fails in its
+    `Fuzz the change` step and keeps `clusterfuzzlite-pr-findings-1`; download the input and replay it on the fuzzed
+    commit as [`../development.md#fuzzing-in-ci`](../development.md#fuzzing-in-ci) describes, and it prints the
+    traceback and exits non-zero. Revert the change: the next run passes, and so does
+    `env -u VIRTUAL_ENV -u CONDA_PREFIX poetry run python -m pytest tests/repository/test_fuzz_targets.py`.
+
 2. **A fork's pull request.** Open one from a fork, approving its run if the contributor-approval setting holds it.
    The run passes, and each job's `Set up job` log lists only `read` grants under `GITHUB_TOKEN Permissions`.
 3. **The corpus line.** On `main`, start a batch run, a prune run, and a batch run again, each once the one before has
