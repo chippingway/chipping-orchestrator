@@ -14,14 +14,14 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import replace
-from functools import partial
 from itertools import product
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 from orchestrator.git import commands
-from orchestrator.git.base_sync import persistence, recovery_holds
+from orchestrator.git.base_sync import persistence
 from orchestrator.github.pinned_wire_format import MAX_PINNED_BODY, pinned_state_body
+from orchestrator.workflow.auto_rebase import recovery_holds
 from tests.git.base_sync import base_sync_helpers as fixtures
 from tests.support.checkout_identity import stated_identity
 
@@ -494,8 +494,7 @@ def _resets(owed: _Owed):
     """A recovery context carrying `owed`, and the reset-and-park tail it takes."""
     context = fixtures._recovery_context(**_IN_FLIGHT)
     owed.state = context.state
-    return context, partial(
-        persistence._reset_clear_and_park,
+    return context, lambda: persistence._reset_clear_and_park(
         replace(context, settles_over_a_reset=owed),
         fixtures.PRE_REBASE_SHA,
         message=PARK_MESSAGE,
@@ -507,6 +506,6 @@ def _aborts(owed: _Owed):
     """A refresh's context over a checkout nobody could count, and the abort it takes, handed `owed`."""
     context = fixtures._sync_context(pending_pre_rebase_sha=fixtures.PRE_REBASE_SHA, **_IN_FLIGHT)
     owed.state = context.state
-    return context, partial(
-        recovery_holds._answers_an_unreadable_checkout, context, None, settles_over_a_reset=owed,
+    return context, lambda: recovery_holds._answers_an_unreadable_checkout(
+        context, None, settles_over_a_reset=owed,
     )

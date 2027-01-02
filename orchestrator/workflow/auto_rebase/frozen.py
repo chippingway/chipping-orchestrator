@@ -10,12 +10,20 @@ record, what each record protects, and what ends its freeze are in
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
-from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA, log
+from orchestrator.git.base_sync.state import _PENDING_PUSH_SHA
 from orchestrator.git.verification import probes as _probes
 from orchestrator.github import pinned_state as _pinned_state
 from orchestrator.typed_values import pinned_keys as _pinned_keys
+from orchestrator.workflow.engine import (
+    completion_state as _completion_state,
+    final_docs_keys as _final_docs_keys,
+    report_record_keys as _record_keys,
+)
+
+log = logging.getLogger("orchestrator.base_sync")
 
 # A key `typed_values/pinned_keys.py` holds is read from there; the rest are
 # spelled here, since what this gate pins down is how the refresh reads state
@@ -148,7 +156,6 @@ def _completion_unresolved(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     """
     if _pinned_keys.DEVELOPER_COMPLETION not in state.state_data:
         return ()
-    from orchestrator.workflow.engine import completion_state as _completion_state
     captured = _completion_state.read(state)
     return () if captured is not None and captured.stage != _PENDING else (_pinned_keys.DEVELOPER_COMPLETION,)
 
@@ -161,9 +168,8 @@ def _docs_verification_owed(state: _pinned_state.PinnedState) -> tuple[str, ...]
     completion's run still unsettled, and any other road's transaction leaves the
     branch to whatever else holds it.
     """
-    # A second spelling of the workflow's keys here could
-    # release a branch over a completion whose writer moved the key.
-    from orchestrator.workflow.engine import final_docs_keys as _final_docs_keys, report_record_keys as _record_keys
+    # Named by the owners the writers take them from, since a second spelling
+    # here could release a branch over a completion whose writer moved the key.
     final = state.get(_pinned_keys.DOCS_FINAL_PROVENANCE)
     pending = state.get(_pinned_keys.VERIFICATION_EVIDENCE_PENDING)
     named = final.get(_final_docs_keys.EVIDENCE) if isinstance(final, dict) else None
@@ -187,7 +193,8 @@ def _claimed_by(state: _pinned_state.PinnedState) -> tuple[str, ...]:
     Every one of them, except that an approval leased to the anchor still pinned is
     set aside, as the one this refresh's own interrupted push leaves has to be. The
     lease is the whole test, and does not say whose commit the approval names
-    (`transfer_publication._foreign_debt`). The reading group is never set aside.
+    (`git/base_sync/transfer_publication._foreign_debt`). The reading group is never
+    set aside.
     """
     anchor = state.get(_PENDING_PUSH_SHA)
     if anchor and state.get(_pinned_keys.LATE_APPROVED_LEASE) == anchor:

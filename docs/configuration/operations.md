@@ -2394,12 +2394,12 @@ and it is in the default set beside `PLC0414`, so those answers are what `ruff c
 handler missing one fails CI. No per-file entry would fit: what earns a waiver is one handler rather than the file
 around it, so each carries an inline `# noqa: BLE001 - <reason>` naming what its blanket catch protects, and every
 other handler beside it stays held to the rule. Three families earn one. The GitHub-API calls — the issue and
-pull-request reads, and the child-issue create under `orchestrator/git/base_sync/` and
-`orchestrator/workflow/` — catch blind because PyGithub raises its own `GithubException` and the transport errors
-underneath it alike, and a narrower handler would turn a connection reset into a stranded run. The fail-open guards
-under `orchestrator/observability/analytics/` and in `orchestrator/workflow/late_split/telemetry.py` catch blind so a
-parser bug or an unwritable sink costs the record and never the tick that produced it. And two test helpers keep
-whatever escapes a worker thread so the main thread can assert on it. Ruff exempts a blind handler that reports
+pull-request reads, and the child-issue create under `orchestrator/workflow/` — catch blind because PyGithub raises its
+own `GithubException` and the transport errors underneath it alike, and a narrower handler would turn a connection
+reset into a stranded run. The fail-open guards under `orchestrator/observability/analytics/` and in
+`orchestrator/workflow/late_split/telemetry.py` catch blind so a parser bug or an unwritable sink costs the record and
+never the tick that produced it. And two test helpers keep whatever escapes a worker thread so the main thread can
+assert on it. Ruff exempts a blind handler that reports
 through a logger it can resolve back to `logging` itself, which is why a guard logging through an imported `log`
 carries a directive where the identical one beside its own `getLogger` call does not.
 

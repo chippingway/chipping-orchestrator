@@ -14,6 +14,14 @@ from orchestrator.git.base_sync.models import (
     _AutoRebaseContext,
     _AutoRebaseRecoveryContext,
 )
+from orchestrator.workflow.stages.implementing import (
+    late_approval_state as _late_approval_state,
+    late_publication_state as _late_publication_state,
+    late_records as _records,
+    late_rotation as _rotation,
+    late_transfer as _transfer,
+    late_transfer_telemetry as _transfer_telemetry,
+)
 
 
 def _retires_the_terminal_handoff(
@@ -36,11 +44,6 @@ def _retires_the_terminal_handoff(
     made first. A write that did not land leaves its proof, where the comment
     carries it, for the dispatcher's reconciliation to report (`late_reconcile`).
     """
-    from orchestrator.workflow.stages.implementing import (
-        late_approval_state as _late_approval_state,
-        late_records as _records,
-        late_transfer_telemetry as _transfer_telemetry,
-    )
     if not checkpoints._still_owns_the_attempt(
         context.gh, context.issue, context.state, "ending the handoff of a pull request that is over",
     ):
@@ -71,11 +74,6 @@ def _settles_or_drops(gate, published: str, anchor: str, pr_number: int):
     replaced and the one it ended on would be covered by nothing. Otherwise dropped
     where the rollback would drop it, and left standing everywhere else.
     """
-    from orchestrator.workflow.stages.implementing import (
-        late_publication_state as _late_publication_state,
-        late_rotation as _rotation,
-        late_transfer as _transfer,
-    )
     rotation = _rotation._settles_a_merged_transfer(
         gate, published, anchor, pr_number,
     )

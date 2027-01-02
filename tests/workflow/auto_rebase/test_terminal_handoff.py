@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from orchestrator.git.base_sync import terminal_handoff as _terminal_handoff
+from orchestrator.workflow.auto_rebase import terminal_handoff as _terminal_handoff
 from orchestrator.workflow.late_split import (
     exemption_reading as _exemption_reading,
     rewrite_reading as _rewrite_reading,

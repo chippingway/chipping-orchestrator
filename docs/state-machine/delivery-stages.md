@@ -3994,8 +3994,8 @@ and handed off -- and this is what it guarantees and what stops it.
        pinned and reported), dropping the record in its write, with nothing launched or pushed, for the
        `/orchestrator continue` that reruns the pass — in a fresh conversation where one is owed (step 10); only a
        pass that succeeds publishes what it left. The pre-tick base refresh holds the branch still while the record
-       stands (`git/base_sync/frozen`), so a base that advanced meanwhile is not rebased under the pass's commit and
-       pushed — nor, with no commit, pushed and the issue handed back to review — ahead of that park.
+       stands (`workflow/auto_rebase/frozen`), so a base that advanced meanwhile is not rebased under the pass's commit
+       and pushed — nor, with no commit, pushed and the issue handed back to review — ahead of that park.
      - `(0, 0)` → fall through.
   8. **A pass whose commit the pull request already carries** (`_finished_settled_docs`), asked between the reading
      above and the run below. A `docs_settled_sha` receipt is left by any tick that published and did not finish. The
@@ -4017,8 +4017,8 @@ and handed off -- and this is what it guarantees and what stops it.
      reads level with its remote too. A receipt whose publication the code-publication receipt proves reaches this
      step only behind a park, or a checkout step 0 found standing elsewhere, since step 0 completes an unparked one
      first; a park the reply answers is ended by the completion that answers it. While the receipt stands the pre-tick
-     base refresh holds the branch still (`git/base_sync/frozen`): rebased first, the docs commit the pass completed
-     on would be rewritten before anything verified it.
+     base refresh holds the branch still (`workflow/auto_rebase/frozen`): rebased first, the docs commit the pass
+     completed on would be rewritten before anything verified it.
   9. Whichever shape runs below, the `docs_verdict` an EARLIER pass left is dropped as this one begins. Every shape
      re-anchors `docs_checked_sha` to the head it is about — the resumed dev that adds nothing to a commit already
      waiting anchors on that very head — so a stale verdict beside it would say a pass has FINISHED for the head this
@@ -6895,7 +6895,7 @@ of those recoverable without telling a human twice
      transient-reason branch above — an `unsettled` answer stops in the dispatch instead — so the
      park that arrives is one whose self-recovery could not clear the condition, and whose
      underlying cause may be a base advance that landed mid-park (under a park a stage left, as these are, the
-     per-tick base sync starts no rebase — `base_sync/eligibility._auto_rebase_retry_decision` — so nobody else brings
+     per-tick base sync starts no rebase — `auto_rebase/eligibility._auto_rebase_retry_decision` — so nobody else brings
      this worktree onto it). On a worktree listing no loose path the breaker routes to `workflow:resolving_conflict` —
      seeding `conflict_round` when absent, clearing the park, posting a PR notice, emitting `conflict_round`
      `action="entered"` (`stage="fixing"`) — in either of two shapes, both handed to the conflict handler, which owns

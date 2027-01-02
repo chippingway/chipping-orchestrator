@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hold a dispatch behind an auto-rebase anchor no recovery has ended.
 
-Whether the anchor holds the tick and what a held tick is owed are the base
-sync's answers, asked here once a captured completion beside the anchor is
+Whether the anchor holds the tick and what a held tick is owed are
+`auto_rebase/recovery_holds`' answers, asked here once a captured completion beside the anchor is
 decided and a live adjudication of the replay is offered it. Where this guard
 stands among the others is `dispatch_guards.py`'s to order, and its stage owner
 is bound at module scope under the rule that module states.
@@ -18,9 +18,10 @@ import logging
 from github.Issue import Issue
 
 from orchestrator.config import models as _config_models
-from orchestrator.git.base_sync import recovery_holds as _recovery_holds, state as _base_sync_state
+from orchestrator.git.base_sync import state as _base_sync_state
 from orchestrator.github import labels as _labels
 from orchestrator.github.client import GitHubClient
+from orchestrator.workflow.auto_rebase import recovery_holds as _recovery_holds
 from orchestrator.workflow.engine import rewrite_takeover as _takeover
 from orchestrator.workflow.engine.completion_recovery import capture_holds_the_tick
 from orchestrator.workflow.engine.rewrite_landing_moved import abandons_unproved
@@ -58,7 +59,7 @@ def _anchor_holds_the_tick(
     left to the hold.
 
     Whether the anchor then holds the tick, and what a held tick is owed, are
-    the base sync's to say (`recovery_holds`).
+    `auto_rebase/recovery_holds`' to say.
     """
     if state.get(_ANCHOR) and capture_holds_the_tick(gh, spec, issue, label, state):
         return True

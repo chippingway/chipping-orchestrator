@@ -1,8 +1,9 @@
 # Workflow modules
 
-This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that start and
-refuse the rebase of a published branch, the `engine/` owners one tick is composed of, the `late_split/` domain the
-late size gate is defined by, and the stage subpackages the label dispatch routes into. It is split out of
+This page maps `orchestrator/workflow/`: the state and transition owners, the `auto_rebase/` owners that decide which
+branches the base refresh may touch and that start and refuse the rebase of a published one, the `engine/` owners one
+tick is composed of, the `late_split/` domain the late size gate is defined by, and the stage subpackages the label
+dispatch routes into. It is split out of
 [`../architecture.md#top-level-layout`](../architecture.md#top-level-layout), which keeps the top-level map and the
 naming rules that hold for the tree as a whole. The packages this one decides with are in
 [`platform-modules.md`](platform-modules.md).
@@ -90,7 +91,15 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             the rewrite evidence read
   transition_guard.py       the same-label allowance and off/warn/enforce write guard, with strict rejection details and
                             the literal `orchestrator.state_machine` channel operators filter on
-  auto_rebase/              one attempt at rebasing a published branch, from its anchor to a refusal ahead of its push
+  auto_rebase/              which branches the base refresh may touch, and one attempt at rebasing a published branch,
+                            from its gates and its anchor to a refusal ahead of its push
+    refresh_selection.py    which discovered directories name an issue, whether that issue reads at all, and the order
+                            the refusals that end a sync before any rewrite are asked in
+    frozen.py               which records and parks hold a checkout still; when each does, and what ends it, is under
+                            "Base refresh" in `docs/state-machine/labels-and-state.md`
+    eligibility.py          the label, park, open-PR, and dirty-path gates one PR sync clears, the clear or park an
+                            anchor under a label the refresh does not drive takes, and whether a park a stage left
+                            still owes a standing anchor its recovery
     startup.py              the pre-rebase HEAD guard, and the anchor, the attempt's terms, and the base tip the rebase
                             will replay onto, persisted before git runs
     conflicts.py            the counter, notice, event, and relabel that hand a genuinely conflicted rebase to its stage
@@ -98,6 +107,10 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             write the conflict and validating stages both retire it with
     guards.py               the no-op completion and the unreadable-HEAD, dirty-tree, and failed-push refusals the
                             engine's publication ends an attempt with
+    terminal_handoff.py     the end of an attempt whose PR merged or closed: the attempt and its debt dropped and its
+                            permission settled or dropped, in one write landed as the attempt's checkpoint
+    recovery_holds.py       what no recovery road reaches: the reset and park over a checkout whose base lag cannot be
+                            counted, and the dispatch hold -- whether a standing anchor keeps a stage handler back
   engine/                   what every stage is driven by
     agent_diagnostics.py    what a park comment and a WARNING say about a run that left no usable message: its stderr,
                             exit code, and the provider's own words for a quota or usage-limit stop
@@ -563,9 +576,8 @@ workflow/                   publishes labels, transition guards, and the lazy pe
                             skill-catalog emission, and scheduler handoff or, called directly, the sequential loop
     base_refresh.py         the per-tick base refresh: the fetch of `<remote>/<base>`, the worktree walk under the
                             issue's writer claim, and the route to the `pre_pr` rebase or the base-rewrite coordinator
-    base_rewrite.py         the base-rewrite coordinator for a PR-having worktree: the order the git `base_sync` gates,
-                            the `auto_rebase/` startup, the publication, and an anchor's recovery are asked in, writing
-                            nothing itself
+    base_rewrite.py         the base-rewrite coordinator for a PR-having worktree: the order the `auto_rebase/` gates
+                            and startup, the publication, and an anchor's recovery are asked in, writing nothing itself
     rewrite_publication.py  the ordinary publication of a clean rebase, from the candidate the git owner reads to the
                             shared finish, through the size gate and the leased push (`CandidatePush`)
     rewrite_recovery.py     the recovery an interrupted attempt is owed: the decision the coordinator takes ahead of any
@@ -1499,3 +1511,17 @@ workflow/                   publishes labels, transition guards, and the lazy pe
       state.py              the pinned-state keys, park reasons, and outcome tokens they share, with the grouping of the
                             reviewer-side parks whose reply buys a fresh reviewer
 ```
+
+## Inside `auto_rebase/`
+
+- **The refresh's selection.** The per-tick refresh asks `refresh_selection` before either route, and that owner asks
+  `frozen` alone which records hold a branch. The base-rewrite coordinator asks `refresh_selection` again behind a
+  recovery that took the anchor down.
+- **The gates and the start.** The coordinator asks `eligibility` ahead of `startup`, and a clean rebase goes on to the
+  engine's publication, which ends an attempt it refuses through `guards`. `eligibility` hands an anchor under a label
+  the refresh does not drive to `git/base_sync/replay_cleanup.py`, and one whose pull request is over to
+  `terminal_handoff`.
+- **Held anchors.** `recovery_holds` reads the refusals the dispatch hold releases for off `refresh_selection` and
+  `frozen`, and answers a held anchor through `git/base_sync/replay_cleanup.py` and `replay_publication_parks.py`. The
+  dispatcher reaches it through `engine/dispatch_anchor.py`, and the recovery through `engine/rewrite_recovery.py` over
+  a checkout whose base lag cannot be counted.

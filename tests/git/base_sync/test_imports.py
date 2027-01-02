@@ -29,7 +29,7 @@ _REWRITE_OWNERS = (
 # below the day it lands.
 _OWNERS = tuple(f"{_PACKAGE}.{owner}" for owner in package_owners(_PACKAGE))
 
-# The workflow package an attempt is started, handed on, and refused in.
+# The workflow package an attempt is selected, started, handed on, and refused in.
 _AUTO_REBASE = "orchestrator.workflow.auto_rebase"
 
 # The module paths inside the package a second import site would take. The

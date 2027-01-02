@@ -711,8 +711,8 @@ Two paths depending on whether the issue records a PR (`pr_number`), not on whet
   local branch stays linear without publishing a rewrite, and a conflict is left unresolved, with no relabel.
 - **PR-having worktrees** in `workflow:validating` / `workflow:documenting` / `in_review` / `workflow:fixing` go
   through `_sync_pr_worktree_to_base`, the workflow's base-rewrite coordinator (`workflow/engine/base_rewrite.py`),
-  which orders the git `base_sync` gates and the anchored rebase (`workflow/auto_rebase/startup.py`) and hands a pinned
-  anchor to the workflow's recovery coordinator
+  which orders the gates (`workflow/auto_rebase/eligibility.py`) and the anchored rebase
+  (`workflow/auto_rebase/startup.py`) and hands a pinned anchor to the workflow's recovery coordinator
   (`workflow/engine/rewrite_recovery.py`) — reached even when the checkout is no longer behind base, so a pinned
   anchor's recovery is still answered. The recovery asks its readings, refusals, and parks of the git owners in the
   order they have always been asked; a replay its crash kept off the pull request is retried by the workflow
@@ -745,16 +745,16 @@ The skip outlives the label. An unconsumed `question_*` / `discussion_*` park is
 labeled now, so a rebase cannot convict a branch nobody touched in the tick between an operator's relabel and the
 read-only guard's ruling ([`_handle_discussion`](conversation-stages.md#_handle_discussion-label-discussion)). So are
 the five records that freeze a branch on their own
-([`git/base_sync/frozen.py`](../../orchestrator/git/base_sync/frozen.py)): the two a discussion tick writes BEFORE the
-thing they describe (`discussion_round_open` and `discussion_publishing_sha`, which a tick that died mid-round leaves
-standing with no park at all, and with the commit it died holding on the branch), the `read_only_baseline_sha` the
-guard writes in place of a park it clears, which stands until the dev run commits, and the two commits the late size
-gate is deciding about — `late_candidate_sha`, the pair it froze, and `late_approved_sha`, the commit an approval has
-still to publish, each dropped by the step that spends it. The `late_collapse_*` group joins them on stricter terms:
-a squash mid-rewrite is proved by the TREE the commit on the branch carries, which a rebase replaces with one
-carrying the base advance too, so any member of the group being on the comment at all — `null` included, since that
-is what the squash's own reader refuses to resume — holds the branch until whatever finishes or undoes the collapse
-drops it. So does a developer report recorded and not yet settled — `developer_report_delivery` or
+([`workflow/auto_rebase/frozen.py`](../../orchestrator/workflow/auto_rebase/frozen.py)): the two a discussion tick
+writes BEFORE the thing they describe (`discussion_round_open` and `discussion_publishing_sha`, which a tick that died
+mid-round leaves standing with no park at all, and with the commit it died holding on the branch), the
+`read_only_baseline_sha` the guard writes in place of a park it clears, which stands until the dev run commits, and the
+two commits the late size gate is deciding about — `late_candidate_sha`, the pair it froze, and `late_approved_sha`,
+the commit an approval has still to publish, each dropped by the step that spends it. The `late_collapse_*` group joins
+them on stricter terms: a squash mid-rewrite is proved by the TREE the commit on the branch carries, which a rebase
+replaces with one carrying the base advance too, so any member of the group being on the comment at all — `null`
+included, since that is what the squash's own reader refuses to resume — holds the branch until whatever finishes or
+undoes the collapse drops it. So does a developer report recorded and not yet settled — `developer_report_delivery` or
 `developer_report_pending` holding anything but `null`, a record nobody can read included. A delivery names no commit
 and is bound to whichever one the code-publication receipt names when the binding runs, and a transaction names the
 head it was written about, so a rebase in that window would bind a report to a head no developer read or leave one
@@ -809,14 +809,14 @@ group is never set aside: a generation the gate froze and did not answer is a qu
 Beside a pinned anchor the rest of those freezes are set aside as well, and only the late claims — the reading
 group, and an approval not leased to the anchor — and a captured developer completion nothing has resolved keep the
 refresh away. The anchor is this refresh's own interrupted work, and while it stands the dispatcher holds the stage
-handler back (`recovery_holds._recovery_holds_dispatch`, see [Pinned state](#pinned-state)): a `question_*` /
-`discussion_*` park, the two discussion records, `read_only_baseline_sha`, the `late_collapse_*` group, a developer
-report recorded and not yet settled, `late_measurement_failed`, and `agent_timeout` are each ended by a handler, or
-the report reconciliation, that hold keeps back, so a freeze on any of them as well would leave neither side able to
-move. A capture is answered ahead of that hold instead: the anchor's recovery resets the checkout onto the anchor, or
-pushes a replay, whenever it cannot prove the attempt — an unreadable remote is enough — which would take the commit
-the captured report is about off the branch before anything decided on it, so the dispatcher decides the capture
-first and, on its own road, retires it `invalidated` (no road hands a report on over a rewrite no recovery
+handler back (`workflow/auto_rebase/recovery_holds._recovery_holds_dispatch`, see [Pinned state](#pinned-state)): a
+`question_*` / `discussion_*` park, the two discussion records, `read_only_baseline_sha`, the `late_collapse_*` group,
+a developer report recorded and not yet settled, `late_measurement_failed`, and `agent_timeout` are each ended by a
+handler, or the report reconciliation, that hold keeps back, so a freeze on any of them as well would leave neither
+side able to move. A capture is answered ahead of that hold instead: the anchor's recovery resets the checkout onto the
+anchor, or pushes a replay, whenever it cannot prove the attempt — an unreadable remote is enough — which would take
+the commit the captured report is about off the branch before anything decided on it, so the dispatcher decides the
+capture first and, on its own road, retires it `invalidated` (no road hands a report on over a rewrite no recovery
 finished), and the next refresh answers the anchor as it always would. A capture waiting through a dependency hold,
 the `ready` decision, or an unlabeled issue is left captured: none of those labels is one this refresh drives, so
 the dispatcher's hold answers the anchor itself, by a clear or a stranded park that leaves the checkout where it
@@ -1070,10 +1070,10 @@ reading the tick last confirmed, so no field here is written twice for one landi
 Before rebasing, the flow fetches `gh.get_pr(pr_number)` and skips when `pr_state != "open"`: a just-merged PR advances
 `<remote>/<base>`, so the stale worktree is naturally behind base; without this gate the refresh would push and relabel
 a PR the next handler would finalize; an attempt still anchored to a PR that merged or closed has its whole handoff
-ended there first, through `terminal_handoff`, in a write landed as the attempt's checkpoint once the comment still
-spells the attempt and its evidence as the tick last confirmed them; the transfer it settles is reported only behind a
-write that landed. A `gh.get_pr` failure is treated as "leave alone"; where an anchor is
-pinned the dispatcher then holds the stage handler until a later refresh reaches the recovery. A base lag that cannot be
+ended there first, through `workflow/auto_rebase/terminal_handoff`, in a write landed as the attempt's checkpoint once
+the comment still spells the attempt and its evidence as the tick last confirmed them; the transfer it settles is
+reported only behind a write that landed. A `gh.get_pr` failure is treated as "leave alone"; where an anchor is pinned
+the dispatcher then holds the stage handler until a later refresh reaches the recovery. A base lag that cannot be
 counted ends the sync the same way, except over a pinned anchor, where the checkout is reset and parked instead.
 
 ### Pollable issues and finalization
@@ -4115,13 +4115,13 @@ The keys that matter for the state machine fall into a few groups:
   value on entry means a previous tick rebased and died
   before the post-push write, and the workflow's recovery (`workflow/engine/rewrite_recovery.py`) keys off it to
   either no-op, push the recovered head, or park, on the record described below. While it stands, the dispatcher
-  holds the stage handler back (`recovery_holds._recovery_holds_dispatch`): a refresh that could not reach the
-  recovery — a failed base fetch, a pull request that would not read — would otherwise hand a reviewer, a developer,
-  or a decomposer a replay no push has published. An anchor beside a live adjudication is first offered to it, with
-  the exceptions [Base refresh](#base-refresh) names (`workflow/engine/rewrite_takeover.py`): a pair whose records
-  describe one replay
-  is handed over, the attempt and any `auto_base_rebase_*` park it left retired in one write with the replies that only
-  asked that park for a retry recorded read, and the anchor no longer holds anything; a handoff write nobody confirmed
+  holds the stage handler back (`workflow/auto_rebase/recovery_holds._recovery_holds_dispatch`): a refresh that could
+  not reach the recovery — a failed base fetch, a pull request that would not read — would otherwise hand a reviewer, a
+  developer, or a decomposer a replay no push has published. An anchor beside a live adjudication is first offered to
+  it, with the exceptions [Base refresh](#base-refresh) names (`workflow/engine/rewrite_takeover.py`): a pair whose
+  records describe one replay is handed over, the attempt and any `auto_base_rebase_*` park it left retired in one
+  write with the replies that only asked that park for a retry recorded read, and the anchor no longer holds anything;
+  a handoff write nobody confirmed
   holds the tick for the next to prove again, and a park the handoff leaves that nothing on the adjudication's road
   answers holds it until a trusted reply stands past `last_action_comment_id`. On a label the refresh
   does not drive — the read-only stages it skips and a generation an

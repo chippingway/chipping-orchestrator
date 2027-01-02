@@ -95,7 +95,7 @@ def _unstarted_attempt(
 
     The TREE is not asked about: a checkout `_worktree_dirty_files` names any path in is one
     the dirty-path gate ahead of the rebase refuses
-    (`eligibility._normal_auto_rebase_can_start`).
+    (`workflow/auto_rebase/eligibility._normal_auto_rebase_can_start`).
 
     Costs no git and no request.
     """

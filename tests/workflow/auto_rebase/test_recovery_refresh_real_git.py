@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 from orchestrator.git import branch_transport
-from orchestrator.git.base_sync import recovery_holds
+from orchestrator.workflow.auto_rebase import recovery_holds
 from orchestrator.workflow.engine import base_refresh
 from tests.git.base_sync import recovery_git_support as fixtures
 from tests.git.base_sync.vouched_replay_git_support import (
